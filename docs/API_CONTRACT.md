@@ -1,0 +1,93 @@
+# API contract
+**Approved v1 contract (17 Dec 2026, WB-P1-T04), ready for Phase 3/4 implementation.**
+
+## Transport, Auth & Conventions
+- **Protocol & Format:** HTTPS, JSON (`application/json`). Webhook route (`POST /payments/webhook`) validates raw request body before JSON parsing.
+- **Authentication:** `Authorization: Bearer <CognitoAccessToken>` (`token_use === "access"`, validated against Cognito JWKS, `iss`, `exp`, `client_id`). Server calls Cognito `GetUser` (requires `aws.cognito.signin.user.admin` scope) on `/auth/profile-sync` and `/memberships/invitations/accept` to verify `email` (`email_verified === true`) and profile attributes.
+- **Tenant Context:** Protected organisation operations read `X-Organisation-Id` as an untrusted candidate context selector. Backend verifies active membership and entity ownership against DynamoDB base records; cross-tenant access returns `403` or `404` (avoiding existence leaks).
+- **Idempotency:** State-changing `POST` routes require `Idempotency-Key` header (UUID/opaque string <= 128 chars), bound to `(actorId, orgScope, operation, requestHash)`. Replays with matching `requestHash` return the stored response without re-executing mutations; same key with different payload returns `409 IDEMPOTENCY_CONFLICT`.
+- **Pagination:** List endpoints accept `?limit=20&cursor=<opaqueBase64>` (`1 <= limit <= 100`, default `20`) and optional `?status=...` filter; return `{ data: { items: [...], nextCursor: string | null } }`.
+- **Success Envelope:** `200 OK` (reads/actions) or `201 Created` (creates): `{ data: ... }`.
+- **Error Envelope:** `{ error: { code, message, requestId, details? } }`.
+  - Status & Codes: `400 VALIDATION_ERROR` / `OTP_INVALID` / `OTP_EXPIRED`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` / `STOCK_INSUFFICIENT` / `IDEMPOTENCY_CONFLICT`, `429 RATE_LIMITED` / `OTP_LOCKED`, `500 INTERNAL_ERROR`.
+- **Identifiers & Quantities:** All IDs are opaque strings. Quantities are integers `> 0` (`acceptedQty`/`rejectedQty` may be `0` provided `acceptedQty + rejectedQty === receivedQty > 0`). Primary MVP category: `"blankets"`.
+
+## P0 Endpoints
+
+### Health, Auth & Uploads
+| Method & Path | Input (Body / Query) → Response `data` | Authorization |
+|---|---|---|
+| `GET /health` | none → `{ status: "ok", timestamp }` | Public (no internal secrets/details) |
+| `POST /auth/profile-sync` | `{}` (attributes read from Cognito `GetUser`, optional fallback `{ name?, phone? }`) → `{ user }` | Authenticated |
+| `GET /me/memberships` | none → `{ items: Membership[] }` | Authenticated (own memberships across orgs) |
+| `POST /uploads/presign` | `{ purpose: "NGO_EVIDENCE", contentType: "image/jpeg"\|"image/png"\|"application/pdf", sizeBytes: 1..5242880 }` → `{ uploadId, s3Key, uploadUrl, expiresAt }` | Authenticated |
+| `GET /uploads/:uploadId/download` | none → `{ downloadUrl, expiresAt }` | Owning uploader (`APPLICANT`) or `SUPER_ADMIN` |
+
+### NGO Onboarding & Platform Review
+| Method & Path | Input → Response `data` | Authorization |
+|---|---|---|
+| `POST /organisations/applications` | `{ name, registrationType?, registrationNumber?, representative, contact, address, evidenceKeys: string[] }` → `{ organisation }` (`201`) | Authenticated (validates uploaded S3 objects <=5 MB & magic bytes) |
+| `GET /organisations/applications/me` | `?limit&cursor` → `{ items, nextCursor }` | Authenticated (own applications) |
+| `POST /organisations/:orgId/resubmit` | `{ name?, registrationType?, registrationNumber?, representative?, contact?, address?, evidenceKeys? }` → `{ organisation }` | `APPLICANT` owning org in `NEEDS_INFO` |
+| `GET /admin/organisations` | `?status&limit&cursor` → `{ items, nextCursor }` | `SUPER_ADMIN` |
+| `POST /admin/organisations/:orgId/review` | `{ decision: "APPROVE"\|"REJECT"\|"NEEDS_INFO"\|"SUSPEND", reason? }` → `{ organisation, membership? }` | `SUPER_ADMIN` (`reason` required for `REJECT`/`NEEDS_INFO`/`SUSPEND`) |
+
+### Public Discovery, Centres, Shelters & Memberships
+| Method & Path | Input → Response `data` | Authorization |
+|---|---|---|
+| `GET /public/centres` | `?limit&cursor` → `{ items: PublicCentre[], nextCursor }` | Public / `DONOR` (`APPROVED` org + `ACTIVE` centre only, no PII) |
+| `GET /organisations/:orgId` | none → `{ organisation }` | `SUPER_ADMIN` or active org member (applicant if own pending/rejected) |
+| `POST /organisations/:orgId/centres` | `{ name, address, city }` → `{ centre }` (`201`) | `NGO_ADMIN` (own `APPROVED` org) |
+| `GET /organisations/:orgId/centres` | `?limit&cursor` → `{ items, nextCursor }` | Active member of own `APPROVED` org |
+| `POST /organisations/:orgId/shelters` | `{ name, address, city }` → `{ shelter }` (`201`) | `NGO_ADMIN` (own `APPROVED` org) |
+| `GET /organisations/:orgId/shelters` | `?limit&cursor` → `{ items, nextCursor }` | Active member of own `APPROVED` org |
+| `POST /memberships/invitations` | `{ email, role: "NGO_ADMIN"\|"CENTRE_MANAGER"\|"SHELTER_MANAGER"\|"VOLUNTEER", scopeId }` → `{ invitation, inviteToken }` (`201`; 24h TTL) | `NGO_ADMIN` (`X-Organisation-Id` `APPROVED`; valid scopeId for role) |
+| `GET /memberships/invitations` | `?status&limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`) |
+| `POST /memberships/invitations/accept` | `{ token }` → `{ membership }` | Authenticated; Cognito `GetUser` `email_verified=true` must match invite email |
+| `POST /volunteer-applications` | `{ organisationId, availability, transport? }` → `{ application }` (`201`) | Authenticated (`organisationId` must be `APPROVED`) |
+| `GET /volunteer-applications` | `?status&limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`), or own via `?mine=true` |
+| `POST /volunteer-applications/:applicationId/review` | `{ decision: "APPROVE"\|"REJECT", reason? }` → `{ application, membership? }` | `NGO_ADMIN` (`X-Organisation-Id`) |
+| `GET /memberships` | `?role&status&limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`) |
+| `POST /memberships/:membershipId/status` | `{ status: "ACTIVE"\|"SUSPENDED"\|"REVOKED", reason? }` → `{ membership }` | `NGO_ADMIN` (`X-Organisation-Id`; cannot revoke last active `NGO_ADMIN` or `SUPER_ADMIN`) |
+
+### Donations & Inventory
+| Method & Path | Input → Response `data` | Authorization |
+|---|---|---|
+| `POST /donations/pledges` | `{ organisationId, centreId, category, pledgedQty }` → `{ donation }` (`201`) | Authenticated `DONOR`; target org `APPROVED` & centre `ACTIVE` |
+| `GET /donations` | `?centreId&status&mine&limit&cursor` → `{ items, nextCursor }` | `DONOR` (`mine=true`), `NGO_ADMIN` (`X-Organisation-Id`), `CENTRE_MANAGER` (assigned centre) |
+| `POST /centres/:centreId/donations/walk-in` | `{ category, receivedQty, acceptedQty, rejectedQty, donorNote? }` → `{ donation, balance }` (`201`) | Assigned `CENTRE_MANAGER` (`X-Organisation-Id`) |
+| `POST /donations/:donationId/inspect-and-receive` | `{ receivedQty, acceptedQty, rejectedQty }` → `{ donation, balance }` | Assigned `CENTRE_MANAGER` (`X-Organisation-Id`; donation must be `PLEDGED`) |
+| `GET /inventory` | `?centreId&category` → `{ items: InventoryBalance[] }` | `NGO_ADMIN` (`X-Organisation-Id`) or assigned `CENTRE_MANAGER` |
+| `GET /inventory/movements` | `?centreId&category&limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`) or assigned `CENTRE_MANAGER` |
+
+### Shelter Requests & Allocations
+| Method & Path | Input → Response `data` | Authorization |
+|---|---|---|
+| `POST /shelter-requests` | `{ shelterId, category, requestedQty }` → `{ request }` (`201`) | Assigned `SHELTER_MANAGER` (`X-Organisation-Id`) |
+| `GET /shelter-requests` | `?shelterId&status&limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`) or assigned `SHELTER_MANAGER` |
+| `POST /shelter-requests/:requestId/review` | `{ decision: "APPROVE"\|"PARTIALLY_APPROVE"\|"REJECT", approvedQty?, reason? }` → `{ request }` | `NGO_ADMIN` (`X-Organisation-Id`; `approvedQty <= requestedQty`) |
+| `POST /shelter-requests/:requestId/cancel` | `{ reason? }` → `{ request }` | Assigned `SHELTER_MANAGER` or `NGO_ADMIN` (cancels unallocated remaining qty only) |
+| `POST /allocations/suggestions` | `{ requestId }` → `{ request, remainingQty, sources: [{ centreId, centreName, available }] }` | `NGO_ADMIN` (`X-Organisation-Id`) |
+| `POST /allocations` | `{ requestId, centreId, quantity }` → `{ allocation, task, balance, request }` (`201`) | `NGO_ADMIN` (`X-Organisation-Id`; atomic reserve) |
+| `GET /allocations` | `?requestId&centreId&status&limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`) |
+| `POST /allocations/:allocationId/cancel` | `{ reason? }` → `{ allocation, task, balance, request }` | `NGO_ADMIN` (`X-Organisation-Id`; only while `RESERVED` / pre-handover) |
+
+### Pickups & Delivery Verification (`:taskId` consistently)
+| Method & Path | Input → Response `data` | Authorization |
+|---|---|---|
+| `GET /pickups` | `?status&mine&limit&cursor` → `{ items: PickupTask[], nextCursor }` | Active `VOLUNTEER`, `NGO_ADMIN`, `CENTRE_MANAGER` (centre-scoped), or `SHELTER_MANAGER` (shelter-scoped) in `X-Organisation-Id` |
+| `POST /pickups/:taskId/claim` | none → `{ task }` | Active `VOLUNTEER` (`X-Organisation-Id`); sets 2h `claimExpiresAt` |
+| `POST /pickups/:taskId/release` | `{ reason? }` → `{ task }` | Claiming `VOLUNTEER` or `NGO_ADMIN` (`X-Organisation-Id`); only while `CLAIMED` (never `IN_TRANSIT`) |
+| `POST /pickups/:taskId/confirm-handover` | none → `{ task, allocation, balance }` | Assigned `CENTRE_MANAGER` (`X-Organisation-Id`; transitions `CLAIMED → IN_TRANSIT`) |
+| `POST /deliveries/:taskId/code` | none → `{ taskId, code, expiresAt }` | Assigned `VOLUNTEER` only (`X-Organisation-Id`); requires task `IN_TRANSIT`; issues 6-digit OTP (10m TTL, max 5 attempts) |
+| `POST /deliveries/:taskId/verify` | `{ otp }` → `{ task, allocation, request, balance }` | Assigned `SHELTER_MANAGER` (`X-Organisation-Id`); verifies OTP & completes delivery atomically |
+
+### Payments (Razorpay Test Mode, Separate Ledger), Analytics & Audit
+| Method & Path | Input → Response `data` | Authorization |
+|---|---|---|
+| `POST /payments/orders` | `{ organisationId, amount, currency: "INR" }` (`100 <= amount <= 5000000` paise, i.e., ₹1–₹50,000) → `{ payment, providerOrder }` (`201`) | Authenticated `DONOR`; `organisationId` must be `APPROVED` |
+| `POST /payments/verify` | `{ orderId, paymentId, signature }` → `{ payment }` | Owning `DONOR`; constant-time HMAC signature verified server-side |
+| `POST /payments/webhook` | Raw Razorpay JSON body + `X-Razorpay-Signature` + `X-Razorpay-Event-Id` → `{ received: true }` | Public endpoint authenticated strictly by Razorpay webhook signature + event deduplication |
+| `GET /payments` | `?mine&limit&cursor` → `{ items, nextCursor }` | `DONOR` (`mine=true`) or `NGO_ADMIN` (`X-Organisation-Id`) |
+| `GET /analytics/overview` | `?centreId&shelterId` → `{ counts }` (pledges, stock buckets, requests, tasks, test payment totals) | `NGO_ADMIN`, `CENTRE_MANAGER`, or `SHELTER_MANAGER` (`X-Organisation-Id`, scoped) |
+| `GET /audit-events` | `?limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`) or `SUPER_ADMIN` (`PLATFORM`) |
