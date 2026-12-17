@@ -23,6 +23,7 @@ coverage/
 .turbo/
 .cache/
 *.tsbuildinfo
+next-env.d.ts
 
 # AWS SAM & Serverless artifacts
 .aws-sam/

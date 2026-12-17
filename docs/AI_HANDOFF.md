@@ -1,34 +1,34 @@
 # AI HANDOFF - WarmBridge
-Updated: 17 Dec 2026 ~16:15 IST; Agent: Antigravity; Phase/task: WB-P2-T09; status: PENDING_HUMAN_REVIEW (Phase 2 design handoff complete; Phase 3 scaffolding prepared).
+Updated: 17 Dec 2026 ~17:35 IST; Agent: Antigravity; Phase/task: WB-P3-T02A; status: DONE (pending human review/commit).
 
 ## Goal / acceptance
-Inventory, audit, and organize all 105 Google Stitch export files under `design-references/`, create `design-references/INDEX.md`, verify brand palette/tokens and contract alignment, define reusable component strategy, update control docs, and prepare Phase 3 scaffolding without writing app code, installing dependencies, provisioning AWS, or making Git commits.
+Implement the complete, authoritative Google Stitch design system in `apps/web` (typography, colors, spacing, radii, shadows, breakpoints, icon sizes, layout/component primitives, font self-hosting, and permanent design-fidelity rules) without rewriting backend logic, touching AWS, or scaffolding again.
 
 ## Completed
-- Verified exact `design-references/` counts: `105` original files (`52` desktop `1440px` HTML, `52` mobile `390px` HTML, `1` `warmbridge_design_system.md`, `0` PNGs, `0` duplicate hashes).
-- Organized into 9 folders (`design-system`, `public`, `authentication`, `donor`, `ngo-admin`, `collection-centre`, `shelter`, `volunteer`, `super-admin`) with verified SHA-256 parity.
-- Created `design-references/INDEX.md` with all 52 screen groups, routes, priorities, and discrepancies (plus missing `/invitations/accept` and `@components/*.html` notes).
-- Audited all 104 HTML files: confirmed 100% alignment on approved Coolors palette + supporting tokens; flagged only Tailwind CDN, Lucide UMD, and Google Fonts `<link>` tags plus preview inline scripts (`0` `<img>`, `0` `data:image/`, `0` secrets).
-- Updated `docs/UI_UX_GUIDE.md`, `docs/DECISIONS.md` (superseding Phase 1 draft palette), `docs/PROGRESS.md`, and `docs/AI_HANDOFF.md`.
+- Audited existing Phase 3 skeleton and 14 representative desktop/mobile Stitch HTML files (`public`, `login`, `donor`, `ngo-admin`, `collection-centre`, `volunteer`, `super-admin`).
+- Fixed Tailwind v4 token collisions discovered during audit: renamed custom spacing utilities to `wb-*` (`--spacing-wb-xs`..`--spacing-wb-4xl`) so `max-w-sm`..`max-w-4xl` retain Tailwind `--container-*` widths; added `rounded-default` (`8px`) and `shadow-card`/`--shadow-sm` (`0 1px 2px 0 rgb(0 0 0 / 0.05)`) + `shadow-elevated`; configured custom `createCn` in `apps/web/src/lib/utils.ts` so `cn()` never drops `text-on-*` colors alongside custom `text-*` typography classes.
+- Centralized 15 typography utilities, 30 explicit colors + semantic aliases (light-mode only), 9 spacing tokens, 7 radii, 2 shadows, `text-numeric`, `Plus Jakarta Sans` (600/700) & `Inter` (400/500/600) in `apps/web/src/app/{globals.css,layout.tsx}`.
+- Built/updated shared primitives in `apps/web/src/components/`: `ui/{button,input,card,badge}.tsx`, `shared/{icon,status-pill,metric-card,alert-banner}.tsx`, `layout/{containers,header,sidebar,app-shell}.tsx`, and `apps/web/src/app/page.tsx`.
+- Updated `docs/UI_UX_GUIDE.md`, `docs/DECISIONS.md`, `AGENTS.md`, `apps/web/AGENTS.md`, `docs/PROGRESS.md`, and `docs/AI_HANDOFF.md`.
 
 ## Remaining / unverified
-- Phase 2 human review and Git commit pending (`main` at `858ee44`; `design-references/` untracked + doc edits uncommitted).
-- Phase 3 prerequisites still unverified: IAM creation permissions, SAM/Node.js 22 Lambda feasibility in `ap-south-1`, CloudFront restriction check, Vercel eligibility/limits, and Razorpay Test Mode keys.
-- No application code (`apps/web`, `apps/api`, `infra`), dependencies, or tests created/run.
+- **Font build-time limitation:** `next/font/google` requires outbound HTTPS during `next build` to fetch `.woff2` files (then self-hosts in `.next/static/media/`, 0 runtime CDN requests).
+- **Inter 500 runtime trigger:** Configured in `layout.tsx`, not directly rendered on `page.tsx` (placeholder uses 400/600/700).
+- **Unchanged pending items:** Node.js 22 runtime check (`NOT RUN` locally, Node `v24.22.1`), AWS SAM/IAM/CloudFront/Vercel preflight, and temporary Root auth risk recorded in `docs/AWS_RUNBOOK.md`.
+- **Git state:** `main` at `65258dc`; `WB-P3-T02` and `WB-P3-T02A` changes remain uncommitted pending human review.
 
 ## Files
-- Created: `design-references/INDEX.md`
-- Reorganized: `design-references/{design-system,public,authentication,donor,ngo-admin,collection-centre,shelter,volunteer,super-admin}/` (105 original files preserved)
-- Modified: `docs/UI_UX_GUIDE.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, `docs/AI_HANDOFF.md`
+- Frontend: `apps/web/src/app/{globals.css,layout.tsx,page.tsx}`, `apps/web/src/lib/utils.ts`, `apps/web/src/components/ui/{button,input,card,badge}.tsx`, `apps/web/src/components/shared/{icon,status-pill,metric-card,alert-banner}.tsx`, `apps/web/src/components/layout/{containers,header,sidebar,app-shell}.tsx`, `apps/web/AGENTS.md`
+- Root & Docs: `AGENTS.md`, `docs/{UI_UX_GUIDE.md,DECISIONS.md,PROGRESS.md,AI_HANDOFF.md}`
 
 ## Commands / verification
-- Inspected `git status --short`, `git branch -a`, `git log -5 --oneline` (`main` at `858ee44`).
-- Programmatically audited file counts, pairs, SHA-256 hashes (before & after move), tokens, external URLs, inline scripts, images, and secret patterns across all 104 HTML files.
-- No build, lint, test, or AWS CLI commands run.
+- `npm run typecheck` — PASS (`apps/web` & `apps/api`)
+- `npm run lint` — PASS (`apps/web` & `apps/api`)
+- `npm run test:api` — PASS (`4/4` tests)
+- `npm run build:web` — PASS (`next build`, static `/` & `/_not-found`)
+- Clean HTTP smoke (`http://localhost:3005/`) — PASS (`200`, zero Google Fonts CDN links in HTML)
+- Headless Chrome CDP (`1440px`, `1024px`, `390px`) — PASS (loaded `Plus Jakarta Sans` 600/700 & `Inter` 400/600, `0` external font requests, zero horizontal overflow, visible Tab focus, exact computed token values across temporary fixture and clean production build)
 
-## Resume point (Phase 3: Application Scaffolding)
-1. Human team reviews `design-references/INDEX.md`, `docs/UI_UX_GUIDE.md`, `docs/DECISIONS.md`, and `git status`, then approves/commits Phase 2.
-2. **Next task — Phase 3 (Application Skeleton & Health Path):**
-   - Run read-only AWS (`ap-south-1` IAM/SAM/Node 22) and Vercel eligibility preflight.
-   - Scaffold monorepo `apps/web` (Next.js TS + Tailwind tokens + shadcn/ui + Lucide), `apps/api` (Express TS modular monolith + `/health`), and `infra` (AWS SAM template) per `docs/ARCHITECTURE.md` and `docs/UI_UX_GUIDE.md`.
-   - Keep `design-references/` strictly as visual blueprints; add `/invitations/accept` and strip non-MVP categories/public shelter exposure/PII fields flagged in `design-references/INDEX.md`.
+## Resume point
+1. Human team reviews `WB-P3-T02` + `WB-P3-T02A` diff, verification results, and `git status`, then commits.
+2. **Next task — `WB-P3-T06` (AWS SAM Health Path Preparation):** Create `infra/template.yaml` + Lambda adapter (`apps/api/src/lambda.ts`), complete IAM/SAM/Node.js 22/Vercel feasibility preflight, and prove the AWS `/health` endpoint. Do not start automatically.

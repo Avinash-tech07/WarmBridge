@@ -1,0 +1,29 @@
+{
+  "name": "warmbridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WarmBridge winter-relief coordination and delivery platform monorepo",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@warmbridge/web",
+    "dev:api": "npm run dev --workspace=@warmbridge/api",
+    "build": "npm run build --workspaces",
+    "build:web": "npm run build --workspace=@warmbridge/web",
+    "build:api": "npm run build --workspace=@warmbridge/api",
+    "lint": "npm run lint --workspaces",
+    "lint:web": "npm run lint --workspace=@warmbridge/web",
+    "lint:api": "npm run lint --workspace=@warmbridge/api",
+    "typecheck": "npm run typecheck --workspaces",
+    "typecheck:web": "npm run typecheck --workspace=@warmbridge/web",
+    "typecheck:api": "npm run typecheck --workspace=@warmbridge/api",
+    "test": "npm run test --workspaces --if-present",
+    "test:api": "npm run test --workspace=@warmbridge/api"
+  }
+}

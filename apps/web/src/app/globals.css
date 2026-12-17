@@ -1,0 +1,299 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@theme inline {
+  /* Typography Font Families (No Geist/Roboto/Arial primary substitution) */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-label: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* 30 Explicit WarmBridge Color Tokens */
+  --color-primary-blue: #006BA6;
+  --color-on-primary-blue: #FFFFFF;
+  --color-primary-tint: #E8F2FF;
+  --color-on-primary-tint: #003353;
+
+  --color-bright-blue: #0496FF;
+  --color-on-bright-blue: #0F172A;
+  --color-bright-blue-tint: #EAF1FF;
+  --color-on-bright-blue-tint: #00325A;
+
+  --color-warm-amber: #FFBC42;
+  --color-on-warm-amber: #0F172A;
+  --color-amber-tint: #FFEEDA;
+  --color-on-amber-tint: #432C00;
+
+  --color-raspberry-pink: #D81159;
+  --color-on-raspberry-pink: #FFFFFF;
+  --color-raspberry-tint: #FFECEE;
+  --color-on-raspberry-tint: #670025;
+
+  --color-deep-berry: #8F2D56;
+  --color-on-deep-berry: #FFFFFF;
+  --color-berry-tint: #FFECF0;
+  --color-on-berry-tint: #630534;
+
+  --color-success: #15803D;
+  --color-on-success: #FFFFFF;
+  --color-success-tint: #DCFCE7;
+  --color-on-success-tint: #14532D;
+
+  --color-light-surface: #FFFFFF;
+  --color-light-surface-subtle: #F8FAFC;
+  --color-light-on-surface: #0F172A;
+  --color-light-on-surface-muted: #475569;
+  --color-light-border: #E2E8F0;
+  --color-light-border-strong: #CBD5E1;
+
+  /* Semantic Status Aliases (mapped directly to approved values) */
+  --color-warning: #FFBC42;
+  --color-on-warning: #0F172A;
+  --color-warning-tint: #FFEEDA;
+  --color-on-warning-tint: #432C00;
+  --color-error: #D81159;
+  --color-on-error: #FFFFFF;
+  --color-error-tint: #FFECEE;
+  --color-on-error-tint: #670025;
+  --color-info: #006BA6;
+  --color-on-info: #FFFFFF;
+  --color-info-tint: #E8F2FF;
+  --color-on-info-tint: #003353;
+
+  /* shadcn/ui Light-Mode-Only Semantic Bindings */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* 9 Centralized WarmBridge Spacing Tokens (wb-* prefix prevents max-w-* / text-* collisions) */
+  --spacing-wb-xs: 4px;
+  --spacing-wb-sm: 8px;
+  --spacing-wb-md: 12px;
+  --spacing-wb-base: 16px;
+  --spacing-wb-lg: 24px;
+  --spacing-wb-xl: 32px;
+  --spacing-wb-2xl: 48px;
+  --spacing-wb-3xl: 64px;
+  --spacing-wb-4xl: 96px;
+
+  /* 7 Exact Border Radii Tokens */
+  --radius-sm: 4px;
+  --radius-default: 8px;
+  --radius-btn: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* 2 Exact Shadow Variants */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-elevated: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
+
+  /* Exact Responsive Breakpoints */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+}
+
+:root {
+  color-scheme: light;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-base: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+  --space-4xl: 96px;
+  --background: #F8FAFC;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  --primary: #006BA6;
+  --primary-foreground: #FFFFFF;
+  --secondary: #FFBC42;
+  --secondary-foreground: #0F172A;
+  --muted: #F8FAFC;
+  --muted-foreground: #475569;
+  --accent: #E8F2FF;
+  --accent-foreground: #003353;
+  --destructive: #D81159;
+  --border: #E2E8F0;
+  --input: #E2E8F0;
+  --ring: #0496FF;
+  --radius: 8px;
+}
+
+/* 15 Exact WarmBridge Typography Utilities */
+@utility text-display-xl {
+  font-family: var(--font-heading);
+  font-size: 52px;
+  line-height: 60px;
+  font-weight: 700;
+  letter-spacing: -1.2px;
+}
+
+@utility text-display-xl-mobile {
+  font-family: var(--font-heading);
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+}
+
+@utility text-display-lg {
+  font-family: var(--font-heading);
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+
+@utility text-display-lg-mobile {
+  font-family: var(--font-heading);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+@utility text-headline-lg {
+  font-family: var(--font-heading);
+  font-size: 34px;
+  line-height: 42px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+@utility text-headline-lg-mobile {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+@utility text-headline-md {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+@utility text-title-lg {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+@utility text-title-md {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0px;
+}
+
+@utility text-body-lg {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 400;
+  letter-spacing: 0px;
+}
+
+@utility text-body-md {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0px;
+}
+
+@utility text-body-sm {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0px;
+}
+
+@utility text-label-lg {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0px;
+}
+
+@utility text-label-md {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+@utility text-label-sm {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+}
+
+/* Default 8px radius utility matching Stitch rounded-DEFAULT */
+@utility rounded {
+  border-radius: 8px;
+}
+
+/* Numeric tabular figures utility */
+@utility text-numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-light-surface-subtle text-light-on-surface font-sans text-body-md antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading;
+  }
+}

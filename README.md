@@ -2,12 +2,27 @@
 
 Winter-relief coordination and delivery platform. One auditable journey: pledge → receipt/inspection → stock → request → allocation → pickup → shelter verification.
 
-**Status:** Phase 1 control pack approved (17 Dec 2026, WB-P1-T04), subject to remaining AWS/Vercel deployment feasibility checks; no application implementation, AWS provisioning, or deployment performed yet. Baseline: Master Execution Playbook v1.2, 17 December 2026 (external reference not stored in repo).
+**Status:** Phase 3 application skeleton complete locally (`WB-P3-T02`, 17 Dec 2026); Phase 1 & Phase 2 committed (`65258dc` on `main`). No AWS resources provisioned or deployed yet; Node.js 22 Lambda runtime verification is **NOT RUN** locally (local runtime is Node.js `v24.22.1`). Baseline: Master Execution Playbook v1.2, 17 December 2026 (external reference not stored in repo).
 
-## Approved baseline setup
-Single monorepo; Next.js (TypeScript, Tailwind CSS, shadcn/ui, Lucide) frontend on Vercel (subject to eligibility/preflight), TypeScript Express modular monolith on AWS Lambda (Node.js 22), API Gateway HTTP API, Cognito User Pools, DynamoDB single-table, private S3, CloudWatch, and AWS SAM in `ap-south-1` (Mumbai). Directories `apps/web`, `apps/api`, `infra` are approved in layout and will be scaffolded in Phase 3 after preflight. Verify IAM creation permissions, Node.js 22 adapter, and Vercel limits before scaffolding/provisioning. Install/run/build/deploy commands will be added after package scripts and SAM configuration actually exist. Do not run invented scripts.
+## Monorepo Setup
+- `apps/web`: Next.js `16.5.3` (App Router, TypeScript, Tailwind CSS `4.3.3`, shadcn/ui `4.24.1`, `lucide-react` `0.511.0`) on port `3000`.
+- `apps/api`: Express `4.22.3` (TypeScript, Node.js `>=22` compatible ESM/NodeNext configuration, Vitest `3.2.7`, Supertest `7.3.2`) on port `4000`.
+- `infra`: Reserved for AWS SAM infrastructure (`template.yaml`, `samconfig.toml`) in `ap-south-1`.
+- `design-references`: 52 desktop/mobile HTML screen pairs (`104` HTMLs), design system Markdown, and [INDEX.md](design-references/INDEX.md).
 
-Candidate environment variable names (no values): `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, `NEXT_PUBLIC_COGNITO_CLIENT_ID`, `AWS_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `DYNAMODB_TABLE_NAME`, `UPLOAD_BUCKET_NAME`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `OTP_HMAC_SECRET`, `INVITE_HMAC_SECRET`, `APP_ORIGIN`. Configure Cognito app client with `aws.cognito.signin.user.admin` scope for server-side `GetUser` lookups. Use local ignored env files and managed deployment secrets; never put credentials in the browser.
+## Actual Workspace Commands
+```bash
+npm install
+npm run dev:api      # Express API on http://localhost:4000 (GET /health)
+npm run dev:web      # Next.js frontend on http://localhost:3000
+npm run typecheck    # TypeScript checks across apps/web and apps/api
+npm run lint         # ESLint across apps/web and apps/api
+npm run test:api     # Vitest + Supertest API tests
+npm run build        # Production builds for apps/web and apps/api
+```
+
+Environment variables (copy placeholders from `.env.example`, `apps/web/.env.example`, and `apps/api/.env.example` into local ignored `.env` / `.env.local` files; never commit secrets or put server secrets in the browser):
+`NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, `NEXT_PUBLIC_COGNITO_CLIENT_ID`, `PORT`, `NODE_ENV`, `APP_ORIGIN`, `AWS_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `DYNAMODB_TABLE_NAME`, `UPLOAD_BUCKET_NAME`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `OTP_HMAC_SECRET`, `INVITE_HMAC_SECRET`. Configure Cognito app client with `aws.cognito.signin.user.admin` scope for server-side `GetUser` lookups.
 
 ## Control documents
 - Product: [PRD](docs/PRD.md), [scope](docs/MVP_SCOPE.md), [flows](docs/USER_FLOWS.md)

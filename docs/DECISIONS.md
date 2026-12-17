@@ -17,15 +17,26 @@ Approved jointly by the human team (Member A & Member B) on **17 Dec 2026** (`WB
 | Private S3 uploads: max `5 MB`, `image/jpeg`, `image/png`, `application/pdf` with server authorization and content validation | **Approved** (17 Dec 2026) | Bounds storage and blocks spoofed uploads |
 | Team ownership (Member A: backend & AWS; Member B: frontend, Stitch & UI integration) & rebaselined Phase 1–10 schedule (`EXECUTION_PLAN.md`) | **Approved** (17 Dec 2026) | Parallel tracks preserving 16h submission buffer (20 Dec 08:00–24:00 IST) |
 | Brand palette (`#006BA6`, `#0496FF`, `#FFBC42`, `#D81159`, `#8F2D56`) & supporting tokens (`#F8FAFC`, `#FFFFFF`, `#0F172A`, `#475569`, `#E2E8F0`, `#15803D`, `Plus Jakarta Sans`, `Inter`, `Lucide`, card `12–16px`, button `8–10px`) | **Approved** (17 Dec 2026, `WB-P2-T09`) | Supersedes Phase 1 draft palette ("navy/blue, restrained warm orange"); matches `warmbridge_design_system.md` & Coolors baseline |
+| Complete Google Stitch Design System specification (`WB-P3-T02A`: all 15 typography tokens, 30 color tokens, 9 spacing tokens, 7 radii, 2 shadow tokens, light-mode-only, container widths, header `80px`/`64px`, sidebar `256px`/`288px`, padding-derived button/input/card sizing, 5 Lucide icon sizes, `tabular-nums`, and mandatory design fidelity rules in `UI_UX_GUIDE.md` & `AGENTS.md`) | **Approved** (17 Dec 2026, `WB-P3-T02A`) | Centralizes Stitch system into Tailwind v4 `globals.css` and shared React primitives (`apps/web/src/components/{ui,shared,layout}`) |
 | **Superseded:** Phase 1 draft UI palette ("navy/blue, restrained warm orange" in `UI_UX_GUIDE.md`) | **Superseded** (17 Dec 2026, `WB-P2-T09`) | Replaced by approved 5-color Coolors brand palette above |
 
-## Confirmed AWS Account Baseline (17 Dec 2026)
+## Design System Implementation Interpretations & Discrepancies (`WB-P3-T02A`)
+- **Card shadow discrepancy (`warmbridge_design_system.md` vs. Stitch HTML exports):** `warmbridge_design_system.md` specifies two-layer shadow (`0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04)`), whereas exported Stitch HTML cards predominantly use Tailwind v3 `shadow-sm` (`0 1px 2px 0 rgb(0 0 0 / 0.05)`). Both are preserved (`shadow-card` / overridden `--shadow-sm` as default; `shadow-elevated` for two-layer elevation).
+- **Tailwind v4 radius & spacing overrides:** Tailwind v4 default `--radius-md`/`--radius-lg`/`--radius-xl` and `--shadow-sm` differ from Stitch's Tailwind v3 config; overridden explicitly in `apps/web/src/app/globals.css` while preserving Tailwind `--container-*` max-widths (`max-w-sm`..`max-w-7xl`).
+- **Font loading (`next/font/google`):** Self-hosts `Plus Jakarta Sans` (600, 700) and `Inter` (400, 500, 600) into `.next/static/media/` at build time (zero runtime CDN requests), with an explicit build-time network requirement documented in `UI_UX_GUIDE.md`.
+- **Missing `@components/*.html` sticker sheets:** Referenced in `warmbridge_design_system.md` but absent from export; implemented directly as React/shadcn primitives.
+
+## Confirmed AWS Account Baseline & Environment Notes (17 Dec 2026)
+- Phase 1 & Phase 2 control pack/design handoff committed on `main` (`65258dc`).
 - AWS Free Plan active for 6 months; `$100` available credits reported by account owner.
-- Required core AWS service consoles accessible; target deployment region is `ap-south-1` (Mumbai).
+- Browser-based authentication and read-only core AWS service checks completed by human owner; target deployment region is `ap-south-1` (Mumbai); local tools include AWS CLI `2.44.2` and AWS SAM CLI `1.175.0` (profile `warmbridge`).
+- **Temporary Root Auth Risk:** Human owner chose temporary Root authentication for manual AWS operations. Root holds unrestricted account privileges; transition to least-privilege IAM credentials before regular deployments and never expose credentials to repo or agent sessions.
+- **Runtime Note:** Approved Lambda runtime remains **Node.js 22**; local development environment uses Node.js `v24.22.1` (Node.js 22 runtime execution is **NOT RUN** locally).
 - **Constraint:** No paid AWS plan upgrade authorized.
 
 ## Pending Deployment Verification Items & Unverified Assumptions
 - Actual IAM resource creation/deployment permissions (CloudFormation/SAM, Lambda, API Gateway, Cognito, DynamoDB, S3, CloudWatch) are **not yet verified**.
 - End-to-end AWS SAM / Node.js 22 Lambda Express adapter deployment feasibility and CloudFront restriction status in `ap-south-1` are **not yet verified**.
+- Node.js 22 exact runtime execution test is **NOT RUN** locally (tested under Node.js `v24.22.1`).
 - Vercel hosting eligibility, plan limits, and domain/CORS behavior are **not yet verified**.
 - Razorpay Test Mode merchant keys/webhook setup and external hackathon student/fast-track verification remain **not yet verified**.
