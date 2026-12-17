@@ -1,0 +1,83 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  WarmBridge Phase 3 health path infrastructure (API Gateway HTTP API,
+  Lambda Node.js 22, and CloudWatch Logs).
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: production
+    AllowedValues:
+      - development
+      - staging
+      - production
+    Description: Runtime NODE_ENV value passed to the Express API.
+  AllowedOrigin:
+    Type: String
+    Default: http://localhost:3000
+    Description: >
+      Comma-separated origin(s) allowed by Express CORS middleware.
+      Override with the deployed frontend origin before production use.
+
+Resources:
+  WarmBridgeApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+
+  WarmBridgeHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      FailOnWarnings: true
+
+  WarmBridgeApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../apps/api
+      Handler: lambda.handler
+      Runtime: nodejs22.x
+      Architectures:
+        - x86_64
+      MemorySize: 256
+      Timeout: 10
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref WarmBridgeApiLogGroup
+      Environment:
+        Variables:
+          NODE_ENV: !Ref EnvironmentName
+          APP_ORIGIN: !Ref AllowedOrigin
+      Policies:
+        - Statement:
+            - Sid: WriteToWarmBridgeApiLogGroup
+              Effect: Allow
+              Action:
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource: !GetAtt WarmBridgeApiLogGroup.Arn
+      Events:
+        HealthCheck:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmBridgeHttpApi
+            Path: /health
+            Method: GET
+            PayloadFormatVersion: "2.0"
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: node22
+        Sourcemap: false
+        Format: cjs
+        EntryPoints:
+          - src/lambda.ts
+
+Outputs:
+  ApiBaseUrl:
+    Description: Base URL for the WarmBridge HTTP API ($default stage)
+    Value: !Sub "https://${WarmBridgeHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  HealthEndpointUrl:
+    Description: Public GET /health verification endpoint URL
+    Value: !Sub "https://${WarmBridgeHttpApi}.execute-api.${AWS::Region}.amazonaws.com/health"

@@ -18,6 +18,7 @@ Approved jointly by the human team (Member A & Member B) on **17 Dec 2026** (`WB
 | Team ownership (Member A: backend & AWS; Member B: frontend, Stitch & UI integration) & rebaselined Phase 1–10 schedule (`EXECUTION_PLAN.md`) | **Approved** (17 Dec 2026) | Parallel tracks preserving 16h submission buffer (20 Dec 08:00–24:00 IST) |
 | Brand palette (`#006BA6`, `#0496FF`, `#FFBC42`, `#D81159`, `#8F2D56`) & supporting tokens (`#F8FAFC`, `#FFFFFF`, `#0F172A`, `#475569`, `#E2E8F0`, `#15803D`, `Plus Jakarta Sans`, `Inter`, `Lucide`, card `12–16px`, button `8–10px`) | **Approved** (17 Dec 2026, `WB-P2-T09`) | Supersedes Phase 1 draft palette ("navy/blue, restrained warm orange"); matches `warmbridge_design_system.md` & Coolors baseline |
 | Complete Google Stitch Design System specification (`WB-P3-T02A`: all 15 typography tokens, 30 color tokens, 9 spacing tokens, 7 radii, 2 shadow tokens, light-mode-only, container widths, header `80px`/`64px`, sidebar `256px`/`288px`, padding-derived button/input/card sizing, 5 Lucide icon sizes, `tabular-nums`, and mandatory design fidelity rules in `UI_UX_GUIDE.md` & `AGENTS.md`) | **Approved** (17 Dec 2026, `WB-P3-T02A`) | Centralizes Stitch system into Tailwind v4 `globals.css` and shared React primitives (`apps/web/src/components/{ui,shared,layout}`) |
+| **Proposed SAM Health Path Defaults (`WB-P3-T06`):** `@codegenie/serverless-express@4.17.1`, `x86_64` architecture, `256 MB` memory, `10s` timeout, `7`-day CloudWatch log retention, `esbuild` CJS single-file bundle (`lambda.js`) | **Proposed** (17 Dec 2026, `WB-P3-T06`) | `@codegenie/serverless-express@4.17.1` preserves Node.js 22 support (v5.0.0 requires Node `>=24`); single-file CJS `esbuild` artifact cleanly solves npm workspace hoisting; `256 MB` / `10s` / `7d` minimize cost exposure |
 | **Superseded:** Phase 1 draft UI palette ("navy/blue, restrained warm orange" in `UI_UX_GUIDE.md`) | **Superseded** (17 Dec 2026, `WB-P2-T09`) | Replaced by approved 5-color Coolors brand palette above |
 
 ## Design System Implementation Interpretations & Discrepancies (`WB-P3-T02A`)
@@ -27,16 +28,16 @@ Approved jointly by the human team (Member A & Member B) on **17 Dec 2026** (`WB
 - **Missing `@components/*.html` sticker sheets:** Referenced in `warmbridge_design_system.md` but absent from export; implemented directly as React/shadcn primitives.
 
 ## Confirmed AWS Account Baseline & Environment Notes (17 Dec 2026)
-- Phase 1 & Phase 2 control pack/design handoff committed on `main` (`65258dc`).
+- Phase 1, Phase 2, and foundation scaffolding/design-system commits completed on `main` (`858ee44`, `65258dc`, `2d2447d`).
 - AWS Free Plan active for 6 months; `$100` available credits reported by account owner.
 - Browser-based authentication and read-only core AWS service checks completed by human owner; target deployment region is `ap-south-1` (Mumbai); local tools include AWS CLI `2.44.2` and AWS SAM CLI `1.175.0` (profile `warmbridge`).
 - **Temporary Root Auth Risk:** Human owner chose temporary Root authentication for manual AWS operations. Root holds unrestricted account privileges; transition to least-privilege IAM credentials before regular deployments and never expose credentials to repo or agent sessions.
-- **Runtime Note:** Approved Lambda runtime remains **Node.js 22**; local development environment uses Node.js `v24.22.1` (Node.js 22 runtime execution is **NOT RUN** locally).
+- **Runtime & Local Container Note:** Approved Lambda runtime remains **Node.js 22**; local development environment uses Node.js `v24.22.1` and Docker daemon is not running locally (`Node.js 22 runtime execution — NOT RUN`; `sam local invoke` not run).
 - **Constraint:** No paid AWS plan upgrade authorized.
 
 ## Pending Deployment Verification Items & Unverified Assumptions
-- Actual IAM resource creation/deployment permissions (CloudFormation/SAM, Lambda, API Gateway, Cognito, DynamoDB, S3, CloudWatch) are **not yet verified**.
-- End-to-end AWS SAM / Node.js 22 Lambda Express adapter deployment feasibility and CloudFront restriction status in `ap-south-1` are **not yet verified**.
+- Actual IAM/deployment permissions (CloudFormation/SAM, Lambda, API Gateway, Cognito, DynamoDB, S3, CloudWatch) and live `warmbridge-dev` deployment (`WB-P3-T07`) are **NOT RUN**.
+- End-to-end AWS SAM / Node.js 22 Lambda execution and CloudFront restriction status in `ap-south-1` are **not yet verified**.
 - Node.js 22 exact runtime execution test is **NOT RUN** locally (tested under Node.js `v24.22.1`).
-- Vercel hosting eligibility, plan limits, and domain/CORS behavior are **not yet verified**.
+- Vercel hosting eligibility, plan limits, and domain/CORS behavior remain **not yet verified**.
 - Razorpay Test Mode merchant keys/webhook setup and external hackathon student/fast-track verification remain **not yet verified**.
