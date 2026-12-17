@@ -1,0 +1,312 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — My Donations</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Shared Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:shrink-0 bg-light-surface border-r border-light-border min-h-[1024px] flex-col justify-between p-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-xl">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="flex items-center gap-md px-sm">
+          <svg width="34" height="34" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+            <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+            <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+            <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+          </svg>
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+        </a>
+        <nav aria-label="Donor navigation" class="flex flex-col gap-xs">
+          <a href="../donor-dashboard-desktop/WarmBridgeDonorDashboardDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-primary-blue font-label text-label-md">
+            <i data-lucide="layout-dashboard" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Overview</span>
+          </a>
+          <a href="../donor-pledge-desktop/WarmBridgePhysicalPledgeDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-primary-blue font-label text-label-md">
+            <i data-lucide="package-plus" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Donate Essentials</span>
+          </a>
+          <a href="../donor-money-desktop/WarmBridgeMoneyDonationDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-primary-blue font-label text-label-md">
+            <i data-lucide="indian-rupee" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Donate Money</span>
+          </a>
+          <a href="../donor-history-desktop/WarmBridgeMyDonationsDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">
+            <i data-lucide="history" class="w-4 h-4" aria-hidden="true"></i>
+            <span>My Donations</span>
+          </a>
+        </nav>
+      </div>
+      <div class="flex flex-col gap-xs pt-base border-t border-light-border">
+        <button type="button" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md text-left">
+          <i data-lucide="settings" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Profile Settings</span>
+        </button>
+        <a href="../workspace-switcher-desktop/WarmBridgeSwitcherDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+          <i data-lucide="arrow-left-right" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Switch Workspace</span>
+        </a>
+        <a href="../auth-login-desktop/WarmBridgeLoginDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-raspberry-pink hover:bg-raspberry-tint font-label text-label-md">
+          <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Sign Out</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-20 bg-light-surface border-b border-light-border px-base lg:px-xl flex items-center justify-between gap-md">
+        <div>
+          <p class="font-label text-label-sm text-light-on-surface-muted">Donor Workspace / My Donations</p>
+          <h1 class="font-headline text-title-lg text-light-on-surface">Donation History</h1>
+        </div>
+        <div class="w-9 h-9 rounded-full bg-primary-blue text-on-primary-blue font-label text-label-sm flex items-center justify-center">MP</div>
+      </header>
+
+      <main class="flex-1 p-base lg:p-xl max-w-6xl w-full mx-auto flex flex-col gap-lg">
+
+        <!-- Tabs & Filters -->
+        <div class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col lg:flex-row lg:items-center justify-between gap-base">
+          <div class="flex flex-wrap items-center gap-xs" role="tablist">
+            <button type="button" onclick="setHistoryTab(&#39;all&#39;, this)" class="h-tab px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">All Donations</button>
+            <button type="button" onclick="setHistoryTab(&#39;physical&#39;, this)" class="h-tab px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">Physical Donations</button>
+            <button type="button" onclick="setHistoryTab(&#39;money&#39;, this)" class="h-tab px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">Money Donations</button>
+            <button type="button" onclick="setHistoryTab(&#39;empty&#39;, this)" class="h-tab px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">Empty State</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-sm">
+            <select aria-label="Filter by status" class="px-md py-sm rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-sm">
+              <option>All Statuses</option>
+              <option>Accepted into Inventory</option>
+              <option>Awaiting Drop-Off</option>
+              <option>Captured (Test)</option>
+            </select>
+            <select aria-label="Filter by date" class="px-md py-sm rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-sm">
+              <option>Last 30 Days</option>
+              <option>Last 90 Days</option>
+              <option>All Time</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Physical + All Table -->
+        <div id="physical-section" class="bg-light-surface border border-light-border rounded-lg shadow-sm overflow-hidden">
+          <div class="px-lg py-base border-b border-light-border">
+            <h2 class="font-headline text-title-md text-light-on-surface">Physical Blanket Pledges</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-light-surface-subtle border-b border-light-border">
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">Donation ID</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">NGO &amp; Collection Centre</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">Pledged</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">Accepted / Rejected</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">Status</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">Date</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-border">
+                <tr>
+                  <td class="px-lg py-md font-label text-label-md text-primary-blue tabular-nums">WB-DON-8412</td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface">Hope Foundation • Central Hub</td>
+                  <td class="px-lg py-md font-body text-body-sm tabular-nums">10 blankets</td>
+                  <td class="px-lg py-md font-body text-body-sm tabular-nums">9 accepted / 1 rejected</td>
+                  <td class="px-lg py-md"><span class="px-md py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">Accepted</span></td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface-muted tabular-nums">Dec 12, 2026</td>
+                  <td class="px-lg py-md text-right"><a href="../donor-tracking-desktop/WarmBridgeDonationTrackingDesktop.html" class="font-label text-label-md text-primary-blue hover:underline">View Details</a></td>
+                </tr>
+                <tr>
+                  <td class="px-lg py-md font-label text-label-md text-primary-blue tabular-nums">WB-DON-8490</td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface">Northside Warmth • North Depot</td>
+                  <td class="px-lg py-md font-body text-body-sm tabular-nums">6 blankets</td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface-muted">Pending inspection</td>
+                  <td class="px-lg py-md"><span class="px-md py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">Awaiting Drop-Off</span></td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface-muted tabular-nums">Dec 16, 2026</td>
+                  <td class="px-lg py-md text-right"><a href="../donor-tracking-desktop/WarmBridgeDonationTrackingDesktop.html" class="font-label text-label-md text-primary-blue hover:underline">View Details</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Money Table -->
+        <div id="money-section" class="bg-light-surface border border-light-border rounded-lg shadow-sm overflow-hidden">
+          <div class="px-lg py-base border-b border-light-border flex items-center justify-between">
+            <h2 class="font-headline text-title-md text-light-on-surface">Financial Contributions</h2>
+            <span class="px-md py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">Test Mode</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-light-surface-subtle border-b border-light-border">
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">Payment Reference</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">NGO</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">Amount</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">Payment Status</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted">Date</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-on-surface-muted text-right">Mode</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-border">
+                <tr>
+                  <td class="px-lg py-md font-label text-label-md text-deep-berry tabular-nums">pay_Test92841</td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface">Hope Foundation</td>
+                  <td class="px-lg py-md font-body text-body-sm tabular-nums">₹500</td>
+                  <td class="px-lg py-md"><span class="px-md py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm">Captured</span></td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface-muted tabular-nums">Dec 10, 2026</td>
+                  <td class="px-lg py-md text-right font-label text-label-sm text-on-amber-tint">Test Mode</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-section" hidden class="bg-light-surface border border-light-border rounded-lg p-3xl text-center flex flex-col items-center gap-md">
+          <div class="w-12 h-12 rounded-full bg-primary-tint text-primary-blue flex items-center justify-center">
+            <i data-lucide="package-open" class="w-6 h-6" aria-hidden="true"></i>
+          </div>
+          <h2 class="font-headline text-title-lg text-light-on-surface">No donations recorded yet</h2>
+          <p class="font-body text-body-md text-light-on-surface-muted max-w-md">
+            Start by pledging blankets to an approved collection centre or making a simulated contribution in Test Mode.
+          </p>
+          <a href="../donor-pledge-desktop/WarmBridgePhysicalPledgeDesktop.html" class="px-lg py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-lg">Donate Essentials</a>
+        </div>
+
+        <!-- Pagination -->
+        <div id="pagination-bar" class="flex items-center justify-between">
+          <p class="font-body text-body-sm text-light-on-surface-muted">Showing 1–3 of 3 records</p>
+          <div class="flex items-center gap-xs">
+            <button type="button" disabled class="px-md py-xs rounded-DEFAULT border border-light-border bg-light-surface text-light-on-surface-muted opacity-50 font-label text-label-sm">Previous</button>
+            <button type="button" class="px-md py-xs rounded-DEFAULT bg-primary-blue text-on-primary-blue font-label text-label-sm">1</button>
+            <button type="button" disabled class="px-md py-xs rounded-DEFAULT border border-light-border bg-light-surface text-light-on-surface-muted opacity-50 font-label text-label-sm">Next</button>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function setHistoryTab(tab, btn) {
+      document.querySelectorAll('.h-tab').forEach(b => {
+        b.classList.remove('bg-primary-blue', 'text-on-primary-blue');
+        b.classList.add('text-light-on-surface-muted');
+      });
+      btn.classList.add('bg-primary-blue', 'text-on-primary-blue');
+      btn.classList.remove('text-light-on-surface-muted');
+      document.getElementById('physical-section').hidden = !(tab === 'all' || tab === 'physical');
+      document.getElementById('money-section').hidden = !(tab === 'all' || tab === 'money');
+      document.getElementById('empty-section').hidden = tab !== 'empty';
+      document.getElementById('pagination-bar').hidden = tab === 'empty';
+    }
+  </script>
+
+
+</body></html>

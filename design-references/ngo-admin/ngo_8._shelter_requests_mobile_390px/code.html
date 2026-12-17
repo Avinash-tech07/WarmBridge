@@ -1,0 +1,215 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — Shelter Request Allocation (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="h-16 bg-light-surface border-b border-light-border px-base flex items-center justify-between">
+      <div class="flex items-center gap-sm">
+        <button type="button" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=false" class="p-xs rounded-btn border border-light-border text-light-on-surface" aria-label="Open navigation">
+          <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+        <div>
+          <p class="font-label text-label-sm text-light-on-surface-muted">Hope Foundation</p>
+          <h1 class="font-headline text-title-md text-light-on-surface">Shelter Requests</h1>
+        </div>
+      </div>
+      <span class="px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">2 Pending</span>
+    </header>
+
+    <main class="flex-1 p-base flex flex-col gap-md">
+      <!-- Selected Request Allocation Workbench -->
+      <section class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col gap-md">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="font-label text-label-sm text-primary-blue">REQ-3091 • HIGH URGENCY</p>
+            <h2 class="font-headline text-title-lg">Harborview Night Shelter</h2>
+          </div>
+          <span class="px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">Pending</span>
+        </div>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-on-surface-muted">Source Centre</span>
+          <select class="rounded-btn border-light-border font-body text-body-sm">
+            <option>Central Collection Centre (9 available)</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-on-surface-muted">Quantity to Allocate</span>
+          <input type="number" value="5" class="rounded-btn border-light-border font-body text-body-md tabular-nums">
+        </label>
+
+        <div class="bg-light-surface-subtle border border-light-border rounded-md p-md flex flex-col gap-xs font-body text-body-sm">
+          <div class="flex justify-between"><span class="text-light-on-surface-muted">Requested</span><span class="font-label tabular-nums">5 blankets</span></div>
+          <div class="flex justify-between"><span class="text-light-on-surface-muted">Available before</span><span class="font-label tabular-nums">9 blankets</span></div>
+          <div class="flex justify-between"><span class="text-light-on-surface-muted">Allocate</span><span class="font-label text-primary-blue tabular-nums">5 blankets</span></div>
+          <div class="border-t border-light-border my-xs"></div>
+          <div class="flex justify-between"><span class="text-light-on-surface-muted">Remaining available</span><span class="font-label tabular-nums">4 blankets</span></div>
+          <div class="flex justify-between"><span class="text-light-on-surface-muted">Reserved after</span><span class="font-label text-on-amber-tint tabular-nums">5 blankets</span></div>
+        </div>
+
+        <div class="flex flex-col gap-sm">
+          <button type="button" onclick="document.getElementById(&#39;confirm-dialog&#39;).hidden=false" class="w-full py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Approve and Allocate</button>
+          <div class="grid grid-cols-2 gap-sm">
+            <button type="button" onclick="document.getElementById(&#39;confirm-dialog&#39;).hidden=false" class="py-sm rounded-btn bg-warm-amber text-on-warm-amber font-label text-label-sm">Partial Allocate</button>
+            <button type="button" class="py-sm rounded-btn border border-raspberry-pink text-raspberry-pink font-label text-label-sm">Reject</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Other Requests -->
+      <article class="bg-light-surface border border-light-border rounded-lg p-base flex items-center justify-between">
+        <div>
+          <p class="font-label text-label-md">REQ-3084 • Eastside Hall</p>
+          <p class="font-body text-body-sm text-light-on-surface-muted tabular-nums">5 blankets</p>
+        </div>
+        <span class="px-sm py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm">Allocated</span>
+      </article>
+    </main>
+  </div>
+
+  <!-- Confirmation Dialog -->
+  <div id="confirm-dialog" class="fixed inset-0 bg-light-on-surface/50 flex items-center justify-center p-base z-50" hidden>
+    <div class="bg-light-surface border border-light-border rounded-lg w-full max-w-sm p-lg flex flex-col gap-md">
+      <h2 class="font-headline text-title-lg">Confirm Allocation</h2>
+      <p class="font-body text-body-sm text-light-on-surface-muted">Reserve 5 blankets from Central Collection Centre for Harborview Night Shelter?</p>
+      <div class="flex justify-end gap-sm">
+        <button type="button" onclick="document.getElementById(&#39;confirm-dialog&#39;).hidden=true" class="px-md py-sm rounded-btn border border-light-border font-label text-label-md">Cancel</button>
+        <button type="button" onclick="document.getElementById(&#39;confirm-dialog&#39;).hidden=true" class="px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Drawer -->
+  <div id="mobile-drawer" class="fixed inset-0 bg-light-on-surface/50 z-50 flex" hidden>
+    <div class="w-72 bg-light-surface h-full p-lg flex flex-col justify-between">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center justify-between">
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+          <button type="button" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=true" aria-label="Close navigation"><i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i></button>
+        </div>
+        <nav class="flex flex-col gap-xs">
+          <a href="../ngo-overview-mobile/WarmBridgeNgoOverviewMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Overview</a>
+          <a href="../ngo-centres-mobile/WarmBridgeNgoCentresMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Collection Centres</a>
+          <a href="../ngo-shelters-mobile/WarmBridgeNgoSheltersMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Shelters</a>
+          <a href="../ngo-volunteers-mobile/WarmBridgeNgoVolunteersMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Volunteers</a>
+          <a href="../ngo-inventory-mobile/WarmBridgeNgoInventoryMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Inventory</a>
+          <a href="../ngo-requests-mobile/WarmBridgeNgoRequestsMobile.html" class="px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Shelter Requests</a>
+          <a href="../ngo-deliveries-mobile/WarmBridgeNgoDeliveriesMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Allocations &amp; Deliveries</a>
+          <a href="../ngo-finance-mobile/WarmBridgeNgoFinanceMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Financial Donations</a>
+        </nav>
+      </div>
+    </div>
+    <div class="flex-1" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=true"></div>
+  </div>
+
+
+</body></html>

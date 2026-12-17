@@ -16,6 +16,8 @@ Approved jointly by the human team (Member A & Member B) on **17 Dec 2026** (`WB
 | Volunteer claim expiry `2h` before physical pickup (`CLAIMED` only); never automatically release stock already `IN_TRANSIT` | **Approved** (17 Dec 2026) | Prevents stale claims without risking in-flight physical stock |
 | Private S3 uploads: max `5 MB`, `image/jpeg`, `image/png`, `application/pdf` with server authorization and content validation | **Approved** (17 Dec 2026) | Bounds storage and blocks spoofed uploads |
 | Team ownership (Member A: backend & AWS; Member B: frontend, Stitch & UI integration) & rebaselined Phase 1–10 schedule (`EXECUTION_PLAN.md`) | **Approved** (17 Dec 2026) | Parallel tracks preserving 16h submission buffer (20 Dec 08:00–24:00 IST) |
+| Brand palette (`#006BA6`, `#0496FF`, `#FFBC42`, `#D81159`, `#8F2D56`) & supporting tokens (`#F8FAFC`, `#FFFFFF`, `#0F172A`, `#475569`, `#E2E8F0`, `#15803D`, `Plus Jakarta Sans`, `Inter`, `Lucide`, card `12–16px`, button `8–10px`) | **Approved** (17 Dec 2026, `WB-P2-T09`) | Supersedes Phase 1 draft palette ("navy/blue, restrained warm orange"); matches `warmbridge_design_system.md` & Coolors baseline |
+| **Superseded:** Phase 1 draft UI palette ("navy/blue, restrained warm orange" in `UI_UX_GUIDE.md`) | **Superseded** (17 Dec 2026, `WB-P2-T09`) | Replaced by approved 5-color Coolors brand palette above |
 
 ## Confirmed AWS Account Baseline (17 Dec 2026)
 - AWS Free Plan active for 6 months; `$100` available credits reported by account owner.

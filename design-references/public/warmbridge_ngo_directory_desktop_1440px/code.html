@@ -1,0 +1,631 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — NGO Directory &amp; Verification</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Shared Navigation Shell -->
+    <header class="sticky top-0 z-40 bg-light-surface border-b border-light-border">
+      <div class="max-w-7xl mx-auto px-xl h-20 flex items-center justify-between gap-lg">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="flex items-center gap-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue rounded-DEFAULT">
+          <svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+            <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+            <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+            <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+          </svg>
+          <span class="font-display text-title-lg text-primary-blue" data-design-text-token="title-lg">WarmBridge</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-xl">
+          <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="font-label text-label-lg text-light-on-surface-muted hover:text-primary-blue transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Home</a>
+          <a href="../landing-desktop/WarmBridgeLandingDesktop.html#how-it-works" class="font-label text-label-lg text-light-on-surface-muted hover:text-primary-blue transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">How It Works</a>
+          <a href="#verification-standards" class="font-label text-label-lg text-primary-blue transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">NGO Directory</a>
+        </nav>
+
+        <div class="hidden md:flex items-center gap-md">
+          <a href="#lookup" class="inline-flex items-center justify-center px-lg py-sm rounded-btn text-primary-blue font-label text-label-lg hover:bg-primary-tint transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Log In</a>
+          <!-- COMPONENT: button-primary -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-sm px-lg py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue focus-visible:ring-offset-2">
+            <span data-design-text-token="label-lg">Get Started</span>
+          </button>
+        </div>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open navigation menu" onclick="document.getElementById(&#39;mobile-nav-drawer&#39;).classList.toggle(&#39;hidden&#39;)" class="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-DEFAULT border border-light-border bg-light-surface text-light-on-surface">
+          <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div id="mobile-nav-drawer" class="hidden md:hidden border-t border-light-border bg-light-surface px-base py-base flex flex-col gap-md">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="font-label text-label-lg text-light-on-surface-muted py-xs" data-design-text-token="label-lg">Home</a>
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html#how-it-works" class="font-label text-label-lg text-light-on-surface-muted py-xs" data-design-text-token="label-lg">How It Works</a>
+        <a href="#verification-standards" class="font-label text-label-lg text-primary-blue py-xs" data-design-text-token="label-lg">NGO Directory</a>
+      </div>
+    </header>
+
+    <main class="flex-1">
+
+      <!-- 2. Directory Header & Search Controls -->
+      <section class="bg-light-surface py-2xl lg:py-3xl border-b border-light-border">
+        <div class="max-w-7xl mx-auto px-base lg:px-xl flex flex-col gap-xl">
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-lg">
+            <div class="flex flex-col gap-sm max-w-2xl">
+              <div class="flex items-center gap-sm">
+                <span class="inline-block w-2 h-2 rounded-full bg-bright-blue" aria-hidden="true"></span>
+                <span class="font-label text-label-sm uppercase tracking-wider text-primary-blue" data-design-text-token="label-sm">VERIFIED RELIEF NETWORK</span>
+              </div>
+              <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface text-balance" data-design-text-token="display-lg">
+                NGO Directory &amp; Verification
+              </h1>
+              <p class="font-body text-body-lg text-light-on-surface-muted text-pretty" data-design-text-token="body-lg">
+                Browse vetted winter-relief organizations, inspect active shelter needs, and verify collection centre credentials before donating.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-md">
+              <span data-component-id="badge-status-demo" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm border border-light-border">
+                <i data-lucide="info" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span data-design-text-token="label-sm">Illustrative Demo Directory</span>
+              </span>
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-sm px-lg py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-95">
+                <i data-lucide="building-2" class="w-5 h-5" aria-hidden="true"></i>
+                <span data-design-text-token="label-lg">Register Your NGO</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Search & Filter Toolbar -->
+          <div class="bg-light-surface-subtle border border-light-border rounded-lg p-base lg:p-lg flex flex-col lg:flex-row lg:items-center justify-between gap-base">
+            <div class="relative flex-1 max-w-md">
+              <i data-lucide="search" class="w-5 h-5 text-light-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
+              <input id="ngo-search" type="search" placeholder="Search by NGO name, city, or ID (e.g. WB-NGO-2041)..." oninput="filterNgos()" class="w-full pl-10 pr-base py-sm rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+            </div>
+
+            <div class="flex flex-wrap items-center gap-sm" role="group" aria-label="Filter NGOs by category">
+              <button type="button" onclick="setFilter(&#39;all&#39;, this)" class="filter-btn px-md py-sm rounded-full bg-primary-blue text-on-primary-blue font-label text-label-md transition-colors duration-state-change ease-state-change">All Verified (6)</button>
+              <button type="button" onclick="setFilter(&#39;hub&#39;, this)" class="filter-btn px-md py-sm rounded-full bg-light-surface border border-light-border text-light-on-surface-muted hover:text-primary-blue font-label text-label-md transition-colors duration-state-change ease-state-change">Collection Hubs</button>
+              <button type="button" onclick="setFilter(&#39;shelter&#39;, this)" class="filter-btn px-md py-sm rounded-full bg-light-surface border border-light-border text-light-on-surface-muted hover:text-primary-blue font-label text-label-md transition-colors duration-state-change ease-state-change">Emergency Shelters</button>
+              <button type="button" onclick="setFilter(&#39;urgent&#39;, this)" class="filter-btn px-md py-sm rounded-full bg-light-surface border border-light-border text-light-on-surface-muted hover:text-raspberry-pink font-label text-label-md transition-colors duration-state-change ease-state-change">Urgent Winter Need</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Verification Standards Strip -->
+      <section id="verification-standards" class="bg-light-surface-subtle py-lg border-b border-light-border">
+        <div class="max-w-7xl mx-auto px-base lg:px-xl grid grid-cols-1 md:grid-cols-3 gap-lg">
+          <div class="flex items-center gap-md">
+            <div class="w-10 h-10 rounded-md bg-primary-tint text-primary-blue flex items-center justify-center shrink-0">
+              <i data-lucide="badge-check" class="w-5 h-5" aria-hidden="true"></i>
+            </div>
+            <div>
+              <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Credential &amp; Tax Status Vetted</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Registered humanitarian entity check</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-md">
+            <div class="w-10 h-10 rounded-md bg-bright-blue-tint text-on-bright-blue-tint flex items-center justify-center shrink-0">
+              <i data-lucide="clipboard-check" class="w-5 h-5" aria-hidden="true"></i>
+            </div>
+            <div>
+              <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Physical Hub Inspected</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">On-site intake &amp; storage verification</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-md">
+            <div class="w-10 h-10 rounded-md bg-berry-tint text-deep-berry flex items-center justify-center shrink-0">
+              <i data-lucide="key-round" class="w-5 h-5" aria-hidden="true"></i>
+            </div>
+            <div>
+              <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">One-Time-Code Handoff Ready</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Auditable shelter delivery confirmation</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. NGO Directory Grid -->
+      <section class="bg-light-surface-subtle py-2xl lg:py-3xl border-b border-light-border">
+        <div class="max-w-7xl mx-auto px-base lg:px-xl flex flex-col gap-xl">
+          <div id="ngo-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg items-stretch">
+
+            <!-- NGO 1 -->
+            <article data-category="hub urgent" data-search="northside warmth coalition chicago wb-ngo-2041" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="ngo-card h-full bg-light-surface border border-light-border rounded-lg p-lg shadow-sm flex flex-col justify-between gap-lg">
+              <div class="flex flex-col gap-md">
+                <div class="flex items-start justify-between gap-sm">
+                  <div class="w-11 h-11 rounded-md bg-primary-tint text-primary-blue flex items-center justify-center shrink-0">
+                    <i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-end gap-xs">
+                    <span class="px-md py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">Verified NGO</span>
+                    <span class="px-md py-xs rounded-full bg-raspberry-pink text-on-raspberry-pink font-label text-label-sm" data-design-text-token="label-sm">Urgent Need</span>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-xs">
+                  <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Northside Warmth Coalition</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Collection Hub &amp; Shelter Partner • Chicago, IL</p>
+                  <p class="font-label text-label-sm text-primary-blue tabular-nums" data-design-text-token="label-sm">ID: WB-NGO-2041</p>
+                </div>
+                <div class="grid grid-cols-2 gap-sm pt-sm border-t border-light-border">
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Blankets Needed</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">320 units</p>
+                  </div>
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Verified Drops</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">412 (Demo)</p>
+                  </div>
+                </div>
+              </div>
+              <footer class="flex items-center gap-sm">
+                <button type="button" onclick="openVerifyModal(&#39;Northside Warmth Coalition&#39;, &#39;WB-NGO-2041&#39;, &#39;Chicago, IL&#39;, &#39;Nov 18, 2026&#39;, &#39;3 Active Collection Hubs&#39;)" class="flex-1 inline-flex items-center justify-center px-md py-sm rounded-btn border border-light-border bg-light-surface text-primary-blue hover:bg-primary-tint font-label text-label-md transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md">Verification Record</span>
+                </button>
+                <button type="button" class="inline-flex items-center justify-center px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md hover:opacity-95">
+                  <span data-design-text-token="label-md">Donate</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- NGO 2 -->
+            <article data-category="shelter urgent" data-search="harborview winter shelter network boston wb-ngo-1892" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="ngo-card h-full bg-light-surface border border-light-border rounded-lg p-lg shadow-sm flex flex-col justify-between gap-lg">
+              <div class="flex flex-col gap-md">
+                <div class="flex items-start justify-between gap-sm">
+                  <div class="w-11 h-11 rounded-md bg-berry-tint text-deep-berry flex items-center justify-center shrink-0">
+                    <i data-lucide="home" class="w-5 h-5" aria-hidden="true"></i>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-end gap-xs">
+                    <span class="px-md py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">Verified NGO</span>
+                    <span class="px-md py-xs rounded-full bg-raspberry-pink text-on-raspberry-pink font-label text-label-sm" data-design-text-token="label-sm">Urgent Need</span>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-xs">
+                  <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Harborview Winter Shelter</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Emergency Overnight Shelter • Boston, MA</p>
+                  <p class="font-label text-label-sm text-primary-blue tabular-nums" data-design-text-token="label-sm">ID: WB-NGO-1892</p>
+                </div>
+                <div class="grid grid-cols-2 gap-sm pt-sm border-t border-light-border">
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Coats Needed</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">145 units</p>
+                  </div>
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Verified Drops</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">289 (Demo)</p>
+                  </div>
+                </div>
+              </div>
+              <footer class="flex items-center gap-sm">
+                <button type="button" onclick="openVerifyModal(&#39;Harborview Winter Shelter&#39;, &#39;WB-NGO-1892&#39;, &#39;Boston, MA&#39;, &#39;Dec 02, 2026&#39;, &#39;240-Bed Night Shelter&#39;)" class="flex-1 inline-flex items-center justify-center px-md py-sm rounded-btn border border-light-border bg-light-surface text-primary-blue hover:bg-primary-tint font-label text-label-md transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md">Verification Record</span>
+                </button>
+                <button type="button" class="inline-flex items-center justify-center px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md hover:opacity-95">
+                  <span data-design-text-token="label-md">Donate</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- NGO 3 -->
+            <article data-category="hub" data-search="great lakes relief logistics detroit wb-ngo-3104" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="ngo-card h-full bg-light-surface border border-light-border rounded-lg p-lg shadow-sm flex flex-col justify-between gap-lg">
+              <div class="flex flex-col gap-md">
+                <div class="flex items-start justify-between gap-sm">
+                  <div class="w-11 h-11 rounded-md bg-bright-blue-tint text-on-bright-blue-tint flex items-center justify-center shrink-0">
+                    <i data-lucide="boxes" class="w-5 h-5" aria-hidden="true"></i>
+                  </div>
+                  <span class="px-md py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">Verified NGO</span>
+                </div>
+                <div class="flex flex-col gap-xs">
+                  <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Great Lakes Relief Logistics</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Regional Collection &amp; Inspection Hub • Detroit, MI</p>
+                  <p class="font-label text-label-sm text-primary-blue tabular-nums" data-design-text-token="label-sm">ID: WB-NGO-3104</p>
+                </div>
+                <div class="grid grid-cols-2 gap-sm pt-sm border-t border-light-border">
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Stock Ready</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">890 kits</p>
+                  </div>
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Verified Drops</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">640 (Demo)</p>
+                  </div>
+                </div>
+              </div>
+              <footer class="flex items-center gap-sm">
+                <button type="button" onclick="openVerifyModal(&#39;Great Lakes Relief Logistics&#39;, &#39;WB-NGO-3104&#39;, &#39;Detroit, MI&#39;, &#39;Nov 29, 2026&#39;, &#39;Central Inspection Warehouse&#39;)" class="flex-1 inline-flex items-center justify-center px-md py-sm rounded-btn border border-light-border bg-light-surface text-primary-blue hover:bg-primary-tint font-label text-label-md transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md">Verification Record</span>
+                </button>
+                <button type="button" class="inline-flex items-center justify-center px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md hover:opacity-95">
+                  <span data-design-text-token="label-md">Donate</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- NGO 4 -->
+            <article data-category="shelter" data-search="beacon hill community outreach minneapolis wb-ngo-2219" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="ngo-card h-full bg-light-surface border border-light-border rounded-lg p-lg shadow-sm flex flex-col justify-between gap-lg">
+              <div class="flex flex-col gap-md">
+                <div class="flex items-start justify-between gap-sm">
+                  <div class="w-11 h-11 rounded-md bg-amber-tint text-on-amber-tint flex items-center justify-center shrink-0">
+                    <i data-lucide="heart-handshake" class="w-5 h-5" aria-hidden="true"></i>
+                  </div>
+                  <span class="px-md py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">Verified NGO</span>
+                </div>
+                <div class="flex flex-col gap-xs">
+                  <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Beacon Hill Community Outreach</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Family Winter Shelter • Minneapolis, MN</p>
+                  <p class="font-label text-label-sm text-primary-blue tabular-nums" data-design-text-token="label-sm">ID: WB-NGO-2219</p>
+                </div>
+                <div class="grid grid-cols-2 gap-sm pt-sm border-t border-light-border">
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Thermal Kits</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">95 needed</p>
+                  </div>
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Verified Drops</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">178 (Demo)</p>
+                  </div>
+                </div>
+              </div>
+              <footer class="flex items-center gap-sm">
+                <button type="button" onclick="openVerifyModal(&#39;Beacon Hill Community Outreach&#39;, &#39;WB-NGO-2219&#39;, &#39;Minneapolis, MN&#39;, &#39;Dec 05, 2026&#39;, &#39;2 Family Shelter Sites&#39;)" class="flex-1 inline-flex items-center justify-center px-md py-sm rounded-btn border border-light-border bg-light-surface text-primary-blue hover:bg-primary-tint font-label text-label-md transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md">Verification Record</span>
+                </button>
+                <button type="button" class="inline-flex items-center justify-center px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md hover:opacity-95">
+                  <span data-design-text-token="label-md">Donate</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- NGO 5 -->
+            <article data-category="hub" data-search="cascadia cold weather alliance seattle wb-ngo-1540" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="ngo-card h-full bg-light-surface border border-light-border rounded-lg p-lg shadow-sm flex flex-col justify-between gap-lg">
+              <div class="flex flex-col gap-md">
+                <div class="flex items-start justify-between gap-sm">
+                  <div class="w-11 h-11 rounded-md bg-primary-tint text-primary-blue flex items-center justify-center shrink-0">
+                    <i data-lucide="package-check" class="w-5 h-5" aria-hidden="true"></i>
+                  </div>
+                  <span class="px-md py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">Verified NGO</span>
+                </div>
+                <div class="flex flex-col gap-xs">
+                  <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Cascadia Cold Weather Alliance</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Collection &amp; Dispatch Centre • Seattle, WA</p>
+                  <p class="font-label text-label-sm text-primary-blue tabular-nums" data-design-text-token="label-sm">ID: WB-NGO-1540</p>
+                </div>
+                <div class="grid grid-cols-2 gap-sm pt-sm border-t border-light-border">
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Blankets Ready</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">540 units</p>
+                  </div>
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Verified Drops</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">318 (Demo)</p>
+                  </div>
+                </div>
+              </div>
+              <footer class="flex items-center gap-sm">
+                <button type="button" onclick="openVerifyModal(&#39;Cascadia Cold Weather Alliance&#39;, &#39;WB-NGO-1540&#39;, &#39;Seattle, WA&#39;, &#39;Nov 24, 2026&#39;, &#39;Rainier Intake Depot&#39;)" class="flex-1 inline-flex items-center justify-center px-md py-sm rounded-btn border border-light-border bg-light-surface text-primary-blue hover:bg-primary-tint font-label text-label-md transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md">Verification Record</span>
+                </button>
+                <button type="button" class="inline-flex items-center justify-center px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md hover:opacity-95">
+                  <span data-design-text-token="label-md">Donate</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- NGO 6 -->
+            <article data-category="shelter urgent" data-search="riverfront warming centres denver wb-ngo-2785" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="ngo-card h-full bg-light-surface border border-light-border rounded-lg p-lg shadow-sm flex flex-col justify-between gap-lg">
+              <div class="flex flex-col gap-md">
+                <div class="flex items-start justify-between gap-sm">
+                  <div class="w-11 h-11 rounded-md bg-berry-tint text-deep-berry flex items-center justify-center shrink-0">
+                    <i data-lucide="flame" class="w-5 h-5" aria-hidden="true"></i>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-end gap-xs">
+                    <span class="px-md py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">Verified NGO</span>
+                    <span class="px-md py-xs rounded-full bg-raspberry-pink text-on-raspberry-pink font-label text-label-sm" data-design-text-token="label-sm">Urgent Need</span>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-xs">
+                  <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Riverfront Warming Centres</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">24/7 Cold-Snap Shelter • Denver, CO</p>
+                  <p class="font-label text-label-sm text-primary-blue tabular-nums" data-design-text-token="label-sm">ID: WB-NGO-2785</p>
+                </div>
+                <div class="grid grid-cols-2 gap-sm pt-sm border-t border-light-border">
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Blankets Needed</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">210 units</p>
+                  </div>
+                  <div class="bg-light-surface-subtle rounded-DEFAULT p-sm">
+                    <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Verified Drops</p>
+                    <p class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">504 (Demo)</p>
+                  </div>
+                </div>
+              </div>
+              <footer class="flex items-center gap-sm">
+                <button type="button" onclick="openVerifyModal(&#39;Riverfront Warming Centres&#39;, &#39;WB-NGO-2785&#39;, &#39;Denver, CO&#39;, &#39;Dec 08, 2026&#39;, &#39;3 Warming Centres&#39;)" class="flex-1 inline-flex items-center justify-center px-md py-sm rounded-btn border border-light-border bg-light-surface text-primary-blue hover:bg-primary-tint font-label text-label-md transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md">Verification Record</span>
+                </button>
+                <button type="button" class="inline-flex items-center justify-center px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md hover:opacity-95">
+                  <span data-design-text-token="label-md">Donate</span>
+                </button>
+              </footer>
+            </article>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Credential Verification Lookup -->
+      <section id="lookup" class="bg-light-surface py-2xl lg:py-3xl">
+        <div class="max-w-5xl mx-auto px-base lg:px-xl">
+          <div class="bg-primary-blue text-on-primary-blue rounded-lg p-xl lg:p-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-xl">
+            <div class="flex flex-col gap-sm max-w-xl">
+              <span class="font-label text-label-sm uppercase tracking-wider text-primary-tint" data-design-text-token="label-sm">INSTANT CREDENTIAL CHECK</span>
+              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-primary-blue" data-design-text-token="headline-lg">
+                Verify an NGO or Collection Hub ID
+              </h2>
+              <p class="font-body text-body-md text-primary-tint" data-design-text-token="body-md">
+                Confirm that an organization is actively vetted for winter-relief intake and one-time-code shelter handoffs.
+              </p>
+            </div>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-sm shrink-0">
+              <button type="button" onclick="openVerifyModal(&#39;Northside Warmth Coalition&#39;, &#39;WB-NGO-2041&#39;, &#39;Chicago, IL&#39;, &#39;Nov 18, 2026&#39;, &#39;3 Active Collection Hubs&#39;)" class="inline-flex items-center justify-center gap-sm px-xl py-md rounded-btn bg-warm-amber text-on-warm-amber font-label text-label-lg hover:opacity-95">
+                <i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i>
+                <span data-design-text-token="label-lg">Inspect Sample Record</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Verification Record Modal -->
+    <div id="verify-modal" hidden class="fixed inset-0 z-50 bg-light-on-surface bg-opacity-50 flex items-center justify-center p-base" role="dialog" aria-modal="true" aria-labelledby="modal-ngo-name">
+      <div class="bg-light-surface border border-light-border rounded-lg shadow-lg max-w-lg w-full p-xl flex flex-col gap-lg">
+        <div class="flex items-start justify-between gap-md pb-base border-b border-light-border">
+          <div class="flex items-center gap-md">
+            <div class="w-11 h-11 rounded-md bg-primary-tint text-primary-blue flex items-center justify-center shrink-0">
+              <i data-lucide="badge-check" class="w-6 h-6" aria-hidden="true"></i>
+            </div>
+            <div>
+              <h3 id="modal-ngo-name" class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Northside Warmth Coalition</h3>
+              <p id="modal-ngo-id" class="font-label text-label-sm text-primary-blue tabular-nums" data-design-text-token="label-sm">WB-NGO-2041</p>
+            </div>
+          </div>
+          <button type="button" onclick="closeVerifyModal()" aria-label="Close verification record" class="w-9 h-9 rounded-DEFAULT border border-light-border flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface">
+            <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-sm">
+          <div class="flex items-center justify-between p-sm rounded-DEFAULT bg-light-surface-subtle">
+            <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Onboarding Status</span>
+            <span class="px-md py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">Verified &amp; Active</span>
+          </div>
+          <div class="flex items-center justify-between p-sm rounded-DEFAULT bg-light-surface-subtle">
+            <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Region</span>
+            <span id="modal-ngo-region" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Chicago, IL</span>
+          </div>
+          <div class="flex items-center justify-between p-sm rounded-DEFAULT bg-light-surface-subtle">
+            <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Last Physical Inspection</span>
+            <span id="modal-ngo-date" class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">Nov 18, 2026</span>
+          </div>
+          <div class="flex items-center justify-between p-sm rounded-DEFAULT bg-light-surface-subtle">
+            <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Verified Facilities</span>
+            <span id="modal-ngo-facility" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">3 Active Collection Hubs</span>
+          </div>
+          <div class="flex items-center justify-between p-sm rounded-DEFAULT bg-deep-berry text-on-deep-berry">
+            <span class="font-label text-label-md" data-design-text-token="label-md">One-Time-Code Handoff</span>
+            <span class="px-sm py-xs rounded-sm bg-warm-amber text-on-warm-amber font-label text-label-sm" data-design-text-token="label-sm">Enabled</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-sm pt-sm">
+          <button type="button" onclick="closeVerifyModal()" class="px-lg py-sm rounded-btn border border-light-border text-light-on-surface font-label text-label-md">Close</button>
+          <button type="button" onclick="closeVerifyModal()" class="px-lg py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Donate to This Hub</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shared Deep Berry Footer -->
+    <footer class="bg-deep-berry text-on-deep-berry py-3xl">
+      <div class="max-w-7xl mx-auto px-base lg:px-xl grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-2xl pb-2xl border-b border-on-berry-tint">
+        <div class="lg:col-span-4 flex flex-col gap-md">
+          <div class="flex items-center gap-md">
+            <svg width="34" height="34" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect width="38" height="38" rx="10" fill="#FFFFFF"></rect>
+              <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+              <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+              <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+            </svg>
+            <span class="font-display text-title-lg text-on-deep-berry" data-design-text-token="title-lg">WarmBridge</span>
+          </div>
+          <p class="font-body text-body-sm text-berry-tint max-w-sm" data-design-text-token="body-sm">
+            A winter-relief coordination and verified delivery platform connecting donors, NGOs, collection centres, shelters, and volunteers.
+          </p>
+        </div>
+
+        <div class="lg:col-span-2 flex flex-col gap-md">
+          <h3 class="font-title text-title-md text-on-deep-berry" data-design-text-token="title-md">Quick Links</h3>
+          <ul class="flex flex-col gap-sm">
+            <li><a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="font-body text-body-sm text-berry-tint hover:text-on-deep-berry" data-design-text-token="body-sm">Home</a></li>
+            <li><a href="../landing-desktop/WarmBridgeLandingDesktop.html#how-it-works" class="font-body text-body-sm text-berry-tint hover:text-on-deep-berry" data-design-text-token="body-sm">How It Works</a></li>
+            <li><a href="#verification-standards" class="font-body text-body-sm text-berry-tint hover:text-on-deep-berry" data-design-text-token="body-sm">NGO Directory</a></li>
+          </ul>
+        </div>
+
+        <div class="lg:col-span-3 flex flex-col gap-md">
+          <h3 class="font-title text-title-md text-on-deep-berry" data-design-text-token="title-md">Participate</h3>
+          <ul class="flex flex-col gap-sm">
+            <li><a href="../landing-desktop/WarmBridgeLandingDesktop.html#get-involved" class="font-body text-body-sm text-berry-tint hover:text-on-deep-berry" data-design-text-token="body-sm">Donate Essentials</a></li>
+            <li><a href="../landing-desktop/WarmBridgeLandingDesktop.html#get-involved" class="font-body text-body-sm text-berry-tint hover:text-on-deep-berry" data-design-text-token="body-sm">Become a Volunteer</a></li>
+            <li><a href="../landing-desktop/WarmBridgeLandingDesktop.html#get-involved" class="font-body text-body-sm text-berry-tint hover:text-on-deep-berry" data-design-text-token="body-sm">Register Your NGO</a></li>
+          </ul>
+        </div>
+
+        <div class="lg:col-span-3 flex flex-col gap-md">
+          <h3 class="font-title text-title-md text-on-deep-berry" data-design-text-token="title-md">Contact &amp; Project</h3>
+          <ul class="flex flex-col gap-sm">
+            <li class="font-body text-body-sm text-berry-tint" data-design-text-token="body-sm">hello@warmbridge.org</li>
+            <li class="font-body text-body-sm text-berry-tint" data-design-text-token="body-sm">120 Relief Logistics Way, Suite 400</li>
+            <li class="font-body text-body-sm text-warm-amber" data-design-text-token="body-sm">Hackathon Prototype — Humanitarian Logistics Track</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="max-w-7xl mx-auto px-base lg:px-xl pt-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-sm">
+        <p class="font-body text-body-sm text-berry-tint" data-design-text-token="body-sm">
+          WarmBridge Humanitarian Relief Coordination Platform. Illustrative demo metrics only.
+        </p>
+        <p class="font-body text-body-sm text-berry-tint" data-design-text-token="body-sm">
+          Winter Relief, Reimagined.
+        </p>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    let activeFilter = 'all';
+    function setFilter(cat, btn) {
+      activeFilter = cat;
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        b.classList.remove('bg-primary-blue', 'text-on-primary-blue');
+        b.classList.add('bg-light-surface', 'border', 'border-light-border', 'text-light-on-surface-muted');
+      });
+      btn.classList.add('bg-primary-blue', 'text-on-primary-blue');
+      btn.classList.remove('bg-light-surface', 'border', 'border-light-border', 'text-light-on-surface-muted');
+      filterNgos();
+    }
+    function filterNgos() {
+      const q = (document.getElementById('ngo-search').value || '').toLowerCase().trim();
+      document.querySelectorAll('.ngo-card').forEach(card => {
+        const cats = card.dataset.category || '';
+        const text = card.dataset.search || '';
+        const matchesCat = activeFilter === 'all' || cats.includes(activeFilter);
+        const matchesQuery = !q || text.includes(q);
+        card.hidden = !(matchesCat && matchesQuery);
+      });
+    }
+    function openVerifyModal(name, id, region, date, facility) {
+      document.getElementById('modal-ngo-name').textContent = name;
+      document.getElementById('modal-ngo-id').textContent = id;
+      document.getElementById('modal-ngo-region').textContent = region;
+      document.getElementById('modal-ngo-date').textContent = date;
+      document.getElementById('modal-ngo-facility').textContent = facility;
+      document.getElementById('verify-modal').hidden = false;
+    }
+    function closeVerifyModal() {
+      document.getElementById('verify-modal').hidden = true;
+    }
+  </script>
+
+
+</body></html>

@@ -1,15 +1,16 @@
 # Progress
-Updated: 17 Dec 2026 ~14:00 IST.
-Current: Phase 1 / `WB-P1-T04` / DONE — control documents approved, promoted to repository root and `docs/`, `.gitignore` created, Phase 2 (Google Stitch UI design) prepared as next task.
+Updated: 17 Dec 2026 ~16:15 IST.
+Current: Phase 2 / `WB-P2-T09` / PENDING_HUMAN_REVIEW — Stitch design exports inventoried (105 original files: 52 desktop + 52 mobile HTML + 1 design system), organized into 9 role/functional folders, indexed in `design-references/INDEX.md`, audited against contracts/RBAC/security, and documented in `UI_UX_GUIDE.md` & `DECISIONS.md`.
 Completed:
-- `WB-P1-T01`: Inspected repository (`master`, no commits yet, no remotes, only `control-pack-draft/` present) and audited all 18 draft files.
-- `WB-P1-T02`: Reconciled all technical contracts, state transitions, DynamoDB key/transaction rules, security parameters, and rebaselined execution schedule.
-- `WB-P1-T04`:
-  - Joint human approval recorded in [DECISIONS.md](DECISIONS.md) (subject to remaining deployment feasibility checks).
-  - Promoted all 18 reconciled Markdown files from `control-pack-draft/` to repo root (`README.md`, `AGENTS.md`) and `docs/*.md`, verified byte-for-byte parity, and removed `control-pack-draft/`.
-  - Created `.gitignore` covering secrets, `.env*`, credentials, `node_modules`, build outputs, `.aws-sam`, `.vercel`, logs, and IDE files.
-  - Updated [AWS_RUNBOOK.md](AWS_RUNBOOK.md) with confirmed AWS Free Plan (6 months), `$100` owner-reported credits, core console access, `ap-south-1` target region, and no paid plan upgrade constraint.
+- `WB-P1-T01`, `WB-P1-T02`, `WB-P1-T04`: Phase 1 control pack approved, promoted to root/`docs/`, `.gitignore` added, and committed (`858ee44`).
+- `WB-P2-T09`:
+  - Inventoried all 105 files in `design-references/` (`52` desktop + `52` mobile HTML + `1` `warmbridge_design_system.md`, `0` PNGs, `0` duplicates).
+  - Reorganized into `design-system/`, `public/`, `authentication/`, `donor/`, `ngo-admin/`, `collection-centre/`, `shelter/`, `volunteer/`, `super-admin/` with 100% SHA-256 hash integrity preserved.
+  - Created [design-references/INDEX.md](../design-references/INDEX.md) mapping all 52 screen groups to roles, Next.js routes, priorities, and discrepancies.
+  - Audited all 104 HTML files for tokens, external CDNs (`tailwindcss`, `lucide`, Google Fonts), inline scripts, images (`0`), and secrets (`0`).
+  - Updated [UI_UX_GUIDE.md](UI_UX_GUIDE.md) (final brand palette, tokens, 12-part reusable component strategy) and [DECISIONS.md](DECISIONS.md) (approved brand palette; Phase 1 draft palette marked superseded).
 Not completed / unverified:
-- Actual IAM resource creation permissions, SAM/Lambda deployment feasibility, CloudFront restriction re-check, and Vercel eligibility/limits (NOT RUN / unverified).
-- Application code, dependencies, AWS provisioning, and Git commits (NOT RUN / not authorized yet).
-Next action: Begin **Phase 2: Google Stitch UI design** (design tokens and P0 screen groups per [UI_UX_GUIDE.md](UI_UX_GUIDE.md)) alongside read-only AWS/Vercel deployment feasibility preflight before Phase 3 scaffolding.
+- Human review & commit approval for `WB-P2-T09` Phase 2 handoff.
+- Remaining preflight checks: IAM resource-creation permissions, SAM/Lambda Node.js 22 feasibility in `ap-south-1`, CloudFront restriction check, Vercel eligibility/limits, and Razorpay Test Mode credentials (NOT RUN).
+- Application scaffolding, dependencies, AWS provisioning, and tests (NOT RUN / not authorized yet).
+Next action: Human review and commit of Phase 2 design handoff, then start **Phase 3: Application Scaffolding & Health Path** (`apps/web`, `apps/api`, `infra`) alongside read-only AWS/Vercel preflight.

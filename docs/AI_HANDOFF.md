@@ -1,30 +1,34 @@
 # AI HANDOFF - WarmBridge
-Updated: 17 Dec 2026 ~14:00 IST; Agent: Antigravity; Phase/task: WB-P1-T04; status: DONE (Phase 1 control pack finalized in repo; awaiting Phase 2 Stitch UI design / human commit review).
+Updated: 17 Dec 2026 ~16:15 IST; Agent: Antigravity; Phase/task: WB-P2-T09; status: PENDING_HUMAN_REVIEW (Phase 2 design handoff complete; Phase 3 scaffolding prepared).
 
 ## Goal / acceptance
-Promote reconciled Phase 1 control documents into repository root (`README.md`, `AGENTS.md`) and `docs/`, remove `control-pack-draft/`, create `.gitignore`, record human-approved decisions and AWS account baseline, and prepare Phase 2: Google Stitch UI design without writing app code, installing dependencies, provisioning AWS, or making Git commits.
+Inventory, audit, and organize all 105 Google Stitch export files under `design-references/`, create `design-references/INDEX.md`, verify brand palette/tokens and contract alignment, define reusable component strategy, update control docs, and prepare Phase 3 scaffolding without writing app code, installing dependencies, provisioning AWS, or making Git commits.
 
 ## Completed
-- Copied and SHA-256 verified all 18 Markdown files from `control-pack-draft/` to `README.md`, `AGENTS.md`, and `docs/*.md`, then deleted `control-pack-draft/`.
-- Created `.gitignore` at repository root.
-- Recorded joint human approvals and pending deployment verification items in `docs/DECISIONS.md`.
-- Updated `docs/AWS_RUNBOOK.md` with confirmed AWS Free Plan (6 months), `$100` credits, core console access, `ap-south-1` region, and no paid plan upgrade authorization.
-- Aligned status headers across `README.md`, `docs/PRD.md`, `docs/MVP_SCOPE.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY_AND_RBAC.md`, `docs/DATA_MODEL.md`, `docs/API_CONTRACT.md`, `docs/EXECUTION_PLAN.md`, `docs/PROGRESS.md`, and `docs/AI_HANDOFF.md`.
+- Verified exact `design-references/` counts: `105` original files (`52` desktop `1440px` HTML, `52` mobile `390px` HTML, `1` `warmbridge_design_system.md`, `0` PNGs, `0` duplicate hashes).
+- Organized into 9 folders (`design-system`, `public`, `authentication`, `donor`, `ngo-admin`, `collection-centre`, `shelter`, `volunteer`, `super-admin`) with verified SHA-256 parity.
+- Created `design-references/INDEX.md` with all 52 screen groups, routes, priorities, and discrepancies (plus missing `/invitations/accept` and `@components/*.html` notes).
+- Audited all 104 HTML files: confirmed 100% alignment on approved Coolors palette + supporting tokens; flagged only Tailwind CDN, Lucide UMD, and Google Fonts `<link>` tags plus preview inline scripts (`0` `<img>`, `0` `data:image/`, `0` secrets).
+- Updated `docs/UI_UX_GUIDE.md`, `docs/DECISIONS.md` (superseding Phase 1 draft palette), `docs/PROGRESS.md`, and `docs/AI_HANDOFF.md`.
 
 ## Remaining / unverified
-- Deployment feasibility checks still unverified: actual IAM resource-creation permissions, AWS SAM / Node.js 22 deployment feasibility, CloudFront restriction check, Vercel eligibility/limits, and Razorpay Test Mode keys.
-- No Git commits made yet (`master` has no commits; `.gitignore`, `README.md`, `AGENTS.md`, `docs/` are untracked waiting for human review/commit).
-- No application code, dependencies, or AWS resources created.
+- Phase 2 human review and Git commit pending (`main` at `858ee44`; `design-references/` untracked + doc edits uncommitted).
+- Phase 3 prerequisites still unverified: IAM creation permissions, SAM/Node.js 22 Lambda feasibility in `ap-south-1`, CloudFront restriction check, Vercel eligibility/limits, and Razorpay Test Mode keys.
+- No application code (`apps/web`, `apps/api`, `infra`), dependencies, or tests created/run.
 
 ## Files
-- Root: `README.md`, `AGENTS.md`, `.gitignore`
-- `docs/`: `AI_HANDOFF.md`, `API_CONTRACT.md`, `ARCHITECTURE.md`, `AWS_RUNBOOK.md`, `DATA_MODEL.md`, `DECISIONS.md`, `DEMO_SCRIPT.md`, `DEPLOYMENT.md`, `EXECUTION_PLAN.md`, `MVP_SCOPE.md`, `PRD.md`, `PROGRESS.md`, `SECURITY_AND_RBAC.md`, `TEST_PLAN.md`, `UI_UX_GUIDE.md`, `USER_FLOWS.md`
+- Created: `design-references/INDEX.md`
+- Reorganized: `design-references/{design-system,public,authentication,donor,ngo-admin,collection-centre,shelter,volunteer,super-admin}/` (105 original files preserved)
+- Modified: `docs/UI_UX_GUIDE.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, `docs/AI_HANDOFF.md`
 
 ## Commands / verification
-- Verified 18/18 file SHA-256 parity before removing `control-pack-draft/`.
-- Verified document links, repository layout, and `git status` after final edits (no build/test/AWS CLI commands run).
+- Inspected `git status --short`, `git branch -a`, `git log -5 --oneline` (`main` at `858ee44`).
+- Programmatically audited file counts, pairs, SHA-256 hashes (before & after move), tokens, external URLs, inline scripts, images, and secret patterns across all 104 HTML files.
+- No build, lint, test, or AWS CLI commands run.
 
-## Resume point (Phase 2: Google Stitch UI Design)
-1. Human team reviews promoted files and `git status`, optionally committing the Phase 1 control pack.
-2. **Next task — Phase 2 (Google Stitch UI design):** Generate and review UI design tokens and P0 screen groups listed in `docs/UI_UX_GUIDE.md` (public landing/auth/donor/pledge/test-payment, NGO onboarding/admin/centres/shelters/inventory/requests/allocations, centre receipt/inspection/handover, shelter request/OTP verification, volunteer tasks/post-handover OTP issuance/release; plus P1 Stitch group Super Admin review). Keep Stitch artifacts as design references only (never embed Stitch raster screenshots as UI).
-3. In parallel (Member A / preflight): verify IAM creation permissions, SAM/Node.js 22 Lambda feasibility in `ap-south-1`, and Vercel hosting eligibility before Phase 3 scaffolding.
+## Resume point (Phase 3: Application Scaffolding)
+1. Human team reviews `design-references/INDEX.md`, `docs/UI_UX_GUIDE.md`, `docs/DECISIONS.md`, and `git status`, then approves/commits Phase 2.
+2. **Next task — Phase 3 (Application Skeleton & Health Path):**
+   - Run read-only AWS (`ap-south-1` IAM/SAM/Node 22) and Vercel eligibility preflight.
+   - Scaffold monorepo `apps/web` (Next.js TS + Tailwind tokens + shadcn/ui + Lucide), `apps/api` (Express TS modular monolith + `/health`), and `infra` (AWS SAM template) per `docs/ARCHITECTURE.md` and `docs/UI_UX_GUIDE.md`.
+   - Keep `design-references/` strictly as visual blueprints; add `/invitations/accept` and strip non-MVP categories/public shelter exposure/PII fields flagged in `design-references/INDEX.md`.

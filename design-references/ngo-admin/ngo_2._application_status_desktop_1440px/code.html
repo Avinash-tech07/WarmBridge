@@ -1,0 +1,253 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — NGO Application Status</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <header class="bg-light-surface border-b border-light-border">
+      <div class="max-w-6xl mx-auto px-base lg:px-xl h-20 flex items-center justify-between">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="flex items-center gap-md">
+          <svg width="34" height="34" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+            <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+            <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+            <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+          </svg>
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+        </a>
+        <a href="../workspace-switcher-desktop/WarmBridgeSwitcherDesktop.html" class="px-md py-sm rounded-btn border border-light-border font-label text-label-md text-light-on-surface">Switch Workspace</a>
+      </div>
+    </header>
+
+    <main class="max-w-5xl w-full mx-auto px-base lg:px-xl py-2xl flex flex-col gap-lg">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-md">
+        <div>
+          <span class="font-label text-label-sm uppercase tracking-wider text-primary-blue">APPLICATION TRACKING</span>
+          <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface">NGO Application Status</h1>
+        </div>
+        <!-- Status Variant Switcher -->
+        <div class="flex flex-wrap items-center gap-xs p-xs rounded-DEFAULT bg-light-surface border border-light-border">
+          <button type="button" onclick="setAppStatus(&#39;pending&#39;, this)" class="s-tab px-md py-xs rounded-sm bg-amber-tint text-on-amber-tint font-label text-label-sm">Pending Review</button>
+          <button type="button" onclick="setAppStatus(&#39;needs_info&#39;, this)" class="s-tab px-md py-xs rounded-sm text-light-on-surface-muted font-label text-label-sm">Needs Information</button>
+          <button type="button" onclick="setAppStatus(&#39;approved&#39;, this)" class="s-tab px-md py-xs rounded-sm text-light-on-surface-muted font-label text-label-sm">Approved</button>
+          <button type="button" onclick="setAppStatus(&#39;rejected&#39;, this)" class="s-tab px-md py-xs rounded-sm text-light-on-surface-muted font-label text-label-sm">Rejected</button>
+        </div>
+      </div>
+
+      <!-- Status Summary Card -->
+      <section class="bg-light-surface border border-light-border rounded-lg p-xl shadow-sm flex flex-col gap-lg">
+        <div class="flex flex-wrap items-center justify-between gap-md pb-base border-b border-light-border">
+          <div>
+            <p class="font-label text-label-sm text-primary-blue tabular-nums">Ref: WB-APP-2026-0914</p>
+            <h2 class="font-headline text-headline-md text-light-on-surface">Hope Foundation</h2>
+            <p class="font-body text-body-sm text-light-on-surface-muted">Submitted on Dec 14, 2026</p>
+          </div>
+          <span id="status-badge" class="px-md py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-md">Pending Review</span>
+        </div>
+
+        <!-- Progress Timeline -->
+        <ol class="grid grid-cols-1 md:grid-cols-4 gap-md">
+          <li class="p-base rounded-md bg-primary-tint border border-light-border">
+            <p class="font-label text-label-sm text-on-primary-tint">1. Application Submitted</p>
+            <p class="font-body text-body-sm text-on-primary-tint">Dec 14, 2026</p>
+          </li>
+          <li class="p-base rounded-md bg-primary-tint border border-light-border">
+            <p class="font-label text-label-sm text-on-primary-tint">2. Document Check</p>
+            <p class="font-body text-body-sm text-on-primary-tint">Completed</p>
+          </li>
+          <li class="p-base rounded-md bg-light-surface-subtle border border-light-border">
+            <p class="font-label text-label-sm text-light-on-surface">3. Super Admin Review</p>
+            <p id="step3-desc" class="font-body text-body-sm text-light-on-surface-muted">In Progress</p>
+          </li>
+          <li class="p-base rounded-md bg-light-surface-subtle border border-light-border">
+            <p class="font-label text-label-sm text-light-on-surface">4. Workspace Activation</p>
+            <p id="step4-desc" class="font-body text-body-sm text-light-on-surface-muted">Locked until approved</p>
+          </li>
+        </ol>
+
+        <!-- Reviewer Feedback & Conditional Actions -->
+        <div id="feedback-pending" class="p-base rounded-md bg-amber-tint border border-warm-amber">
+          <p class="font-body text-body-sm text-on-amber-tint">
+            Your application is currently under review by the WarmBridge Super Admin team. Operational features remain locked until approval.
+          </p>
+        </div>
+
+        <div id="feedback-needs-info" hidden class="p-base rounded-md bg-primary-tint border border-bright-blue flex flex-col sm:flex-row sm:items-center justify-between gap-md">
+          <div>
+            <p class="font-label text-label-md text-on-primary-tint">Reviewer Feedback: Additional Document Needed</p>
+            <p class="font-body text-body-sm text-on-primary-tint">Please upload a clearer scan of your authorised signatory letter (PDF/PNG, max 5 MB).</p>
+          </div>
+          <a href="../ngo-register-desktop/WarmBridgeNgoRegisterDesktop.html" class="px-lg py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md shrink-0">Update &amp; Resubmit</a>
+        </div>
+
+        <div id="feedback-approved" hidden class="p-base rounded-md bg-success-tint border border-success flex flex-col sm:flex-row sm:items-center justify-between gap-md">
+          <div>
+            <p class="font-label text-label-md text-on-success-tint">Application Approved</p>
+            <p class="font-body text-body-sm text-on-success-tint">Hope Foundation is now a verified NGO on WarmBridge. You can open your operational workspace.</p>
+          </div>
+          <a href="../ngo-overview-desktop/WarmBridgeNgoOverviewDesktop.html" class="px-lg py-sm rounded-btn bg-success text-on-success font-label text-label-md shrink-0">Enter NGO Workspace</a>
+        </div>
+
+        <div id="feedback-rejected" hidden class="p-base rounded-md bg-raspberry-tint border border-raspberry-pink">
+          <p class="font-label text-label-md text-on-raspberry-tint">Reviewer Feedback: Application Declined</p>
+          <p class="font-body text-body-sm text-on-raspberry-tint">The submitted registration details could not be verified. Operational workspace access is unavailable.</p>
+        </div>
+      </section>
+
+      <!-- Submitted Summary -->
+      <section class="bg-light-surface border border-light-border rounded-lg p-xl shadow-sm flex flex-col gap-md">
+        <h3 class="font-headline text-title-lg text-light-on-surface">Submitted Information Summary</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-base pt-sm border-t border-light-border">
+          <div>
+            <p class="font-label text-label-sm text-light-on-surface-muted">Registration Type</p>
+            <p class="font-body text-body-md text-light-on-surface">Registered Trust</p>
+          </div>
+          <div>
+            <p class="font-label text-label-sm text-light-on-surface-muted">Authorised Representative</p>
+            <p class="font-body text-body-md text-light-on-surface">Arjun Mehta</p>
+          </div>
+          <div>
+            <p class="font-label text-label-sm text-light-on-surface-muted">Location</p>
+            <p class="font-body text-body-md text-light-on-surface">Bengaluru, Karnataka</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function setAppStatus(status, btn) {
+      document.querySelectorAll('.s-tab').forEach(b => {
+        b.classList.remove('bg-amber-tint', 'text-on-amber-tint', 'bg-primary-tint', 'text-on-primary-tint', 'bg-success-tint', 'text-on-success-tint', 'bg-raspberry-tint', 'text-on-raspberry-tint');
+        b.classList.add('text-light-on-surface-muted');
+      });
+      const badge = document.getElementById('status-badge');
+      document.getElementById('feedback-pending').hidden = status !== 'pending';
+      document.getElementById('feedback-needs-info').hidden = status !== 'needs_info';
+      document.getElementById('feedback-approved').hidden = status !== 'approved';
+      document.getElementById('feedback-rejected').hidden = status !== 'rejected';
+
+      const map = {
+        pending: ['Pending Review', 'bg-amber-tint text-on-amber-tint', 'In Progress', 'Locked until approved'],
+        needs_info: ['Needs Information', 'bg-primary-tint text-on-primary-tint', 'Action Required', 'Locked until resubmitted'],
+        approved: ['Approved', 'bg-success-tint text-on-success-tint', 'Approved', 'Active'],
+        rejected: ['Rejected', 'bg-raspberry-tint text-on-raspberry-tint', 'Declined', 'Unavailable']
+      };
+      const [label, cls, s3, s4] = map[status];
+      badge.textContent = label;
+      badge.className = 'px-md py-xs rounded-full font-label text-label-md ' + cls;
+      document.getElementById('step3-desc').textContent = s3;
+      document.getElementById('step4-desc').textContent = s4;
+      if (btn) btn.className = 's-tab px-md py-xs rounded-sm font-label text-label-sm ' + cls;
+    }
+  </script>
+
+
+</body></html>

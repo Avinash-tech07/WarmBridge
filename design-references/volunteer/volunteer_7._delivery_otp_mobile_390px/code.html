@@ -1,0 +1,234 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — Delivery OTP (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="h-16 bg-light-surface border-b border-light-border px-base flex items-center justify-between gap-sm">
+      <div class="flex items-center gap-sm">
+        <button type="button" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=false" class="p-xs rounded-btn border border-light-border text-light-on-surface" aria-label="Open navigation">
+          <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+        <div>
+          <p class="font-label text-label-sm text-light-on-surface-muted">Hope Foundation</p>
+          <h1 class="font-headline text-title-md text-light-on-surface">Delivery One-Time Code</h1>
+        </div>
+      </div>
+      <span class="px-sm py-xs rounded-full bg-bright-blue-tint text-on-bright-blue-tint font-label text-label-sm">In Transit</span>
+    </header>
+
+    <main class="flex-1 p-base flex flex-col gap-md">
+      <a href="../vol-transit-mobile/WarmBridgeVolTransitMobile.html" class="inline-flex items-center gap-xs font-label text-label-md text-primary-blue">
+        <i data-lucide="arrow-left" class="w-4 h-4" aria-hidden="true"></i><span>Back to Delivery</span>
+      </a>
+
+      <div class="grid grid-cols-3 gap-xs">
+        <button type="button" onclick="setOtpView(&#39;generated&#39;)" class="px-xs py-xs rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-sm">Generated</button>
+        <button type="button" onclick="setOtpView(&#39;notgen&#39;)" class="px-xs py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Not Gen</button>
+        <button type="button" onclick="setOtpView(&#39;waiting&#39;)" class="px-xs py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Waiting</button>
+        <button type="button" onclick="setOtpView(&#39;expired&#39;)" class="px-xs py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Expired</button>
+        <button type="button" onclick="setOtpView(&#39;exhausted&#39;)" class="px-xs py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Exhausted</button>
+        <button type="button" onclick="setOtpView(&#39;verified&#39;)" class="px-xs py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Verified</button>
+      </div>
+
+      <section class="bg-light-surface border border-light-border rounded-lg shadow-sm p-lg flex flex-col items-center text-center gap-md">
+        <span class="font-label text-label-sm text-primary-blue">WB-T001 • COMMUNITY SHELTER • 5 BLANKETS</span>
+        <h2 id="votp-title" class="font-display text-headline-lg-mobile text-light-on-surface">Share Code with Shelter Manager</h2>
+        <p id="votp-desc" class="font-body text-body-sm text-light-on-surface-muted">Read this 6-digit code aloud to Rajesh Nair at Community Shelter so they can verify physical delivery.</p>
+
+        <div id="votp-code-box" class="w-full bg-primary-tint border border-primary-blue rounded-lg px-base py-lg">
+          <p class="font-label text-label-sm text-on-primary-tint">ILLUSTRATIVE DEMO CODE</p>
+          <p class="font-display text-display-lg-mobile text-primary-blue tracking-widest tabular-nums mt-xs">482 915</p>
+          <p id="votp-timer" class="font-label text-label-sm text-on-primary-tint mt-xs tabular-nums">Expires in 09:42</p>
+        </div>
+
+        <button id="votp-gen-btn" type="button" onclick="setOtpView(&#39;generated&#39;)" class="w-full py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md" hidden>Generate Delivery Code</button>
+        <a id="votp-done-btn" href="../vol-history-mobile/WarmBridgeVolHistoryMobile.html" class="w-full py-md rounded-btn bg-success text-on-success font-label text-label-md text-center" hidden>View Delivery Confirmation</a>
+      </section>
+
+      <aside class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col gap-sm">
+        <div class="flex items-center gap-sm pb-xs border-b border-light-border">
+          <i data-lucide="shield-check" class="w-5 h-5 text-primary-blue" aria-hidden="true"></i>
+          <h3 class="font-headline text-title-md">Security Rules</h3>
+        </div>
+        <ul class="flex flex-col gap-xs font-body text-body-sm text-light-on-surface-muted">
+          <li>• Code valid for <strong>10 minutes</strong>.</li>
+          <li>• Maximum <strong>5 verification attempts</strong>.</li>
+          <li>• Code can only be used <strong>once</strong>.</li>
+          <li>• Only the assigned Shelter Manager can verify delivery.</li>
+        </ul>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Mobile Drawer -->
+  <div id="mobile-drawer" class="fixed inset-0 bg-light-on-surface/50 z-50 flex" hidden>
+    <div class="w-72 bg-light-surface h-full p-lg flex flex-col justify-between">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center justify-between">
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+          <button type="button" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=true" aria-label="Close navigation"><i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i></button>
+        </div>
+        <nav class="flex flex-col gap-xs">
+          <a href="../vol-overview-mobile/WarmBridgeVolOverviewMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Overview</a>
+          <a href="../vol-available-mobile/WarmBridgeVolAvailableMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Available Pickups</a>
+          <a href="../vol-active-mobile/WarmBridgeVolActiveMobile.html" class="px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Active Tasks</a>
+          <a href="../vol-history-mobile/WarmBridgeVolHistoryMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Delivery History</a>
+        </nav>
+      </div>
+      <div class="border-t border-light-border pt-base flex flex-col gap-xs">
+        <a href="../workspace-switcher-mobile/WarmBridgeSwitcherMobile.html" class="px-md py-sm font-label text-label-md text-light-on-surface-muted">Switch Workspace</a>
+        <a href="../auth-login-mobile/WarmBridgeLoginMobile.html" class="px-md py-sm font-label text-label-md text-raspberry-pink">Sign Out</a>
+      </div>
+    </div>
+    <div class="flex-1" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=true"></div>
+  </div>
+
+  <script>
+    function setOtpView(state) {
+      const box = document.getElementById('votp-code-box');
+      const title = document.getElementById('votp-title');
+      const desc = document.getElementById('votp-desc');
+      const timer = document.getElementById('votp-timer');
+      const genBtn = document.getElementById('votp-gen-btn');
+      const doneBtn = document.getElementById('votp-done-btn');
+      box.hidden = false; genBtn.hidden = true; doneBtn.hidden = true;
+
+      if (state === 'notgen') {
+        box.hidden = true; genBtn.hidden = false;
+        title.textContent = 'Ready to Complete Delivery?';
+        desc.textContent = 'Generate a one-time delivery code only when you are physically present at Community Shelter.';
+      } else if (state === 'generated') {
+        title.textContent = 'Share Code with Shelter Manager';
+        desc.textContent = 'Read this 6-digit code aloud to Rajesh Nair at Community Shelter so they can verify physical delivery.';
+        timer.textContent = 'Expires in 09:42';
+      } else if (state === 'waiting') {
+        title.textContent = 'Waiting for Shelter Verification';
+        desc.textContent = 'The Shelter Manager is entering your code to confirm receipt of 5 blankets.';
+        timer.textContent = 'Expires in 08:15';
+      } else if (state === 'expired') {
+        title.textContent = 'Delivery Code Expired';
+        desc.textContent = 'This code expired after 10 minutes. Generate a new code if permitted by your NGO security policy.';
+        timer.textContent = 'Expired';
+        genBtn.hidden = false;
+      } else if (state === 'exhausted') {
+        title.textContent = 'Verification Attempts Exhausted';
+        desc.textContent = 'Maximum 5 attempts reached. Contact Hope Foundation NGO Admin to reset verification.';
+        timer.textContent = 'Locked';
+      } else {
+        box.hidden = true; doneBtn.hidden = false;
+        title.textContent = 'Delivery Verified by Shelter';
+        desc.textContent = 'Community Shelter has verified receipt of 5 blankets.';
+      }
+    }
+  </script>
+
+
+</body></html>

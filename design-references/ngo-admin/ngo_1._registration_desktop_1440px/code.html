@@ -1,0 +1,218 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — NGO Registration</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <header class="bg-light-surface border-b border-light-border">
+      <div class="max-w-6xl mx-auto px-base lg:px-xl h-20 flex items-center justify-between">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="flex items-center gap-md">
+          <svg width="34" height="34" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+            <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+            <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+            <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+          </svg>
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+        </a>
+        <div class="flex items-center gap-md">
+          <a href="../ngo-status-desktop/WarmBridgeNgoStatusDesktop.html" class="font-label text-label-md text-primary-blue hover:underline">Application Status</a>
+          <a href="../workspace-switcher-desktop/WarmBridgeSwitcherDesktop.html" class="px-md py-sm rounded-btn border border-light-border font-label text-label-md text-light-on-surface">Switch Workspace</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-5xl w-full mx-auto px-base lg:px-xl py-2xl flex flex-col gap-lg">
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-sm uppercase tracking-wider text-primary-blue">ORGANISATION ONBOARDING</span>
+        <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface">Register Your NGO</h1>
+        <p class="font-body text-body-md text-light-on-surface-muted max-w-2xl">
+          Submit your organisation credentials for verification. All NGO applications are reviewed by the platform Super Admin before operational dashboard access is granted.
+        </p>
+      </div>
+
+      <div class="p-base rounded-lg bg-primary-tint border border-light-border flex items-start gap-md">
+        <i data-lucide="shield-alert" class="w-5 h-5 text-on-primary-tint shrink-0 mt-0.5" aria-hidden="true"></i>
+        <p class="font-body text-body-sm text-on-primary-tint">
+          <strong>Super Admin Review Required:</strong> Submitting this form creates a pending application. You will not have direct access to the NGO operational dashboard until approved.
+        </p>
+      </div>
+
+      <form class="bg-light-surface border border-light-border rounded-lg p-xl shadow-sm flex flex-col gap-lg" onsubmit="event.preventDefault(); window.location.href=&#39;../ngo-status-desktop/WarmBridgeNgoStatusDesktop.html&#39;;">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-base">
+          <div class="flex flex-col gap-xs">
+            <label for="org-name" class="font-label text-label-md">Organisation name</label>
+            <input id="org-name" type="text" placeholder="Hope Foundation" required class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md">
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label for="org-type" class="font-label text-label-md">Organisation registration type</label>
+            <select id="org-type" class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md">
+              <option>Registered Trust</option>
+              <option>Society</option>
+              <option>Section 8 Non-Profit Company</option>
+              <option>501(c)(3) / Equivalent Charity</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label for="reg-num" class="font-label text-label-md">Registration number (if available)</label>
+            <input id="reg-num" type="text" placeholder="e.g., NGO-2021-88412" class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md">
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label for="rep-name" class="font-label text-label-md">Authorised representative name</label>
+            <input id="rep-name" type="text" placeholder="Arjun Mehta" required class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md">
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label for="org-email" class="font-label text-label-md">Official email</label>
+            <input id="org-email" type="email" placeholder="contact@hopefoundation.org" required class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md">
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label for="org-phone" class="font-label text-label-md">Contact number</label>
+            <input id="org-phone" type="tel" placeholder="+91 98200 12345" required class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md">
+          </div>
+          <div class="md:col-span-2 flex flex-col gap-xs">
+            <label for="org-addr" class="font-label text-label-md">Organisation address</label>
+            <input id="org-addr" type="text" placeholder="140 Oak Street, Suite 4B" required class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md">
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label for="org-city" class="font-label text-label-md">City</label>
+            <input id="org-city" type="text" placeholder="Bengaluru" required class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md">
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label for="org-state" class="font-label text-label-md">State</label>
+            <input id="org-state" type="text" placeholder="Karnataka" required class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md">
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <label for="org-desc" class="font-label text-label-md">Short organisation description</label>
+          <textarea id="org-desc" rows="3" placeholder="Describe your winter-relief shelters, collection centres, and community coverage..." required class="w-full px-base py-md rounded-DEFAULT border border-light-border font-body text-body-md"></textarea>
+        </div>
+
+        <!-- Supporting Document Upload -->
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-md">Supporting document upload</span>
+          <label class="border-2 border-dashed border-light-border rounded-lg p-xl bg-light-surface-subtle flex flex-col items-center justify-center gap-sm cursor-pointer hover:border-bright-blue">
+            <i data-lucide="upload-cloud" class="w-8 h-8 text-primary-blue" aria-hidden="true"></i>
+            <span class="font-label text-label-md text-light-on-surface">Upload registration certificate or authorisation letter</span>
+            <span class="font-body text-body-sm text-light-on-surface-muted">Accepted formats: PDF, JPEG, or PNG • Maximum 5 MB per file</span>
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" class="sr-only">
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-md pt-base border-t border-light-border">
+          <a href="../onboarding-welcome-desktop/WarmBridgeWelcomeDesktop.html" class="px-lg py-md rounded-btn border border-light-border font-label text-label-md text-light-on-surface">Cancel</a>
+          <button type="submit" class="px-xl py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-lg hover:opacity-95">Review and Submit Application</button>
+        </div>
+      </form>
+    </main>
+  </div>
+
+
+</body></html>

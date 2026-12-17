@@ -1,0 +1,323 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — Donate Essentials</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Shared Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:shrink-0 bg-light-surface border-r border-light-border min-h-[1024px] flex-col justify-between p-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-xl">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="flex items-center gap-md px-sm">
+          <svg width="34" height="34" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+            <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+            <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+            <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+          </svg>
+          <span class="font-display text-title-lg text-primary-blue" data-design-text-token="title-lg">WarmBridge</span>
+        </a>
+        <nav aria-label="Donor navigation" class="flex flex-col gap-xs">
+          <a href="../donor-dashboard-desktop/WarmBridgeDonorDashboardDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-primary-blue font-label text-label-md">
+            <i data-lucide="layout-dashboard" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label-md">Overview</span>
+          </a>
+          <a href="../donor-pledge-desktop/WarmBridgePhysicalPledgeDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">
+            <i data-lucide="package-plus" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label-md">Donate Essentials</span>
+          </a>
+          <a href="../donor-money-desktop/WarmBridgeMoneyDonationDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-primary-blue font-label text-label-md">
+            <i data-lucide="indian-rupee" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label-md">Donate Money</span>
+          </a>
+          <a href="../donor-history-desktop/WarmBridgeMyDonationsDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-primary-blue font-label text-label-md">
+            <i data-lucide="history" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label-md">My Donations</span>
+          </a>
+        </nav>
+      </div>
+      <div class="flex flex-col gap-xs pt-base border-t border-light-border">
+        <button type="button" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md text-left">
+          <i data-lucide="settings" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Profile Settings</span>
+        </button>
+        <a href="../workspace-switcher-desktop/WarmBridgeSwitcherDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+          <i data-lucide="arrow-left-right" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Switch Workspace</span>
+        </a>
+        <a href="../auth-login-desktop/WarmBridgeLoginDesktop.html" class="flex items-center gap-md px-md py-sm rounded-btn text-raspberry-pink hover:bg-raspberry-tint font-label text-label-md">
+          <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Sign Out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-20 bg-light-surface border-b border-light-border px-base lg:px-xl flex items-center justify-between gap-md">
+        <div>
+          <p class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Donor Workspace / Donate Essentials</p>
+          <h1 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Physical Blanket Pledge</h1>
+        </div>
+        <div class="flex items-center gap-sm">
+          <div class="w-9 h-9 rounded-full bg-primary-blue text-on-primary-blue font-label text-label-sm flex items-center justify-center">MP</div>
+          <span class="hidden sm:inline font-label text-label-md text-light-on-surface">Maya Patel</span>
+        </div>
+      </header>
+
+      <main class="flex-1 p-base lg:p-xl max-w-6xl w-full mx-auto flex flex-col gap-lg">
+
+        <!-- Informational Notice -->
+        <div class="p-base rounded-lg bg-primary-tint border border-light-border flex items-start gap-md">
+          <i data-lucide="info" class="w-5 h-5 text-on-primary-tint shrink-0 mt-0.5" aria-hidden="true"></i>
+          <p class="font-body text-body-sm text-on-primary-tint" data-design-text-token="body-sm">
+            <strong>Drop-off required:</strong> You must physically deliver pledged blankets to the selected collection centre. Your pledged items will be added to available inventory only after physical receipt and inspection.
+          </p>
+        </div>
+
+        <!-- State Preview Tabs -->
+        <div class="flex flex-wrap items-center gap-xs p-xs rounded-DEFAULT bg-light-surface border border-light-border self-start">
+          <button type="button" onclick="setPledgeState(&#39;default&#39;, this)" class="p-tab px-md py-xs rounded-sm bg-primary-tint text-on-primary-tint font-label text-label-sm">Default Form</button>
+          <button type="button" onclick="setPledgeState(&#39;error&#39;, this)" class="p-tab px-md py-xs rounded-sm text-light-on-surface-muted font-label text-label-sm">Validation Error</button>
+          <button type="button" onclick="setPledgeState(&#39;loading&#39;, this)" class="p-tab px-md py-xs rounded-sm text-light-on-surface-muted font-label text-label-sm">Submitting</button>
+          <button type="button" onclick="setPledgeState(&#39;success&#39;, this)" class="p-tab px-md py-xs rounded-sm text-light-on-surface-muted font-label text-label-sm">Submitted</button>
+        </div>
+
+        <div id="pledge-error" hidden role="alert" class="p-base rounded-md bg-raspberry-tint border border-raspberry-pink flex items-start gap-sm">
+          <i data-lucide="alert-circle" class="w-5 h-5 text-raspberry-pink shrink-0" aria-hidden="true"></i>
+          <p class="font-body text-body-sm text-on-raspberry-tint">Please enter a blanket quantity of at least 1 and select an approved collection centre.</p>
+        </div>
+
+        <div id="pledge-success" hidden role="status" class="p-base rounded-md bg-success-tint border border-success flex items-center justify-between gap-md">
+          <div class="flex items-center gap-sm">
+            <i data-lucide="check-circle-2" class="w-5 h-5 text-success shrink-0" aria-hidden="true"></i>
+            <p class="font-body text-body-sm text-on-success-tint">Pledge <strong>WB-DON-8504</strong> confirmed! Bring your blankets to Central Collection Centre.</p>
+          </div>
+          <a href="../donor-confirmation-desktop/WarmBridgeDonationConfirmationDesktop.html" class="font-label text-label-md text-on-success-tint underline shrink-0">View Confirmation</a>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-xl items-start">
+          <!-- Step-by-Step Form -->
+          <form class="lg:col-span-7 bg-light-surface border border-light-border rounded-lg p-xl shadow-sm flex flex-col gap-lg" onsubmit="event.preventDefault(); setPledgeState(&#39;success&#39;, document.querySelectorAll(&#39;.p-tab&#39;)[3]);">
+            <div class="flex flex-col gap-xs">
+              <label for="ngo-select" class="font-label text-label-md text-light-on-surface">1. Select an approved NGO</label>
+              <select id="ngo-select" class="w-full px-base py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+                <option value="hope">Hope Foundation (Verified)</option>
+                <option value="northside">Northside Warmth Coalition (Verified)</option>
+                <option value="greatlakes">Great Lakes Relief Logistics (Verified)</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-xs">
+              <label for="hub-select" class="font-label text-label-md text-light-on-surface">2. Select an associated collection centre</label>
+              <select id="hub-select" class="w-full px-base py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+                <option value="central">Central Collection Centre — 140 Oak St</option>
+                <option value="north">Northside Intake Depot — 48 River Rd</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-base">
+              <div class="flex flex-col gap-xs">
+                <label for="item-cat" class="font-label text-label-md text-light-on-surface">3. Item category</label>
+                <input id="item-cat" type="text" value="Blankets" readonly class="w-full px-base py-md rounded-DEFAULT border border-light-border bg-light-surface-subtle font-body text-body-md text-light-on-surface-muted">
+              </div>
+              <div class="flex flex-col gap-xs">
+                <label for="item-qty" class="font-label text-label-md text-light-on-surface">4. Quantity (Blankets)</label>
+                <input id="item-qty" type="number" min="1" value="10" required class="w-full px-base py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface tabular-nums focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-md text-light-on-surface">5. Item condition</span>
+              <div class="grid grid-cols-2 gap-md">
+                <label class="flex items-center gap-sm p-md rounded-DEFAULT border border-primary-blue bg-primary-tint cursor-pointer">
+                  <input type="radio" name="condition" value="new" checked class="text-primary-blue focus:ring-bright-blue">
+                  <span class="font-label text-label-md text-on-primary-tint">New</span>
+                </label>
+                <label class="flex items-center gap-sm p-md rounded-DEFAULT border border-light-border bg-light-surface cursor-pointer">
+                  <input type="radio" name="condition" value="used" class="text-primary-blue focus:ring-bright-blue">
+                  <span class="font-label text-label-md text-light-on-surface">Used (Clean &amp; Intact)</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-xs">
+              <label for="pledge-notes" class="font-label text-label-md text-light-on-surface">6. Optional notes</label>
+              <textarea id="pledge-notes" rows="3" placeholder="e.g., Packed in two sealed waterproof bags" class="w-full px-base py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface focus:border-bright-blue focus:ring-2 focus:ring-bright-blue"></textarea>
+            </div>
+
+            <button id="pledge-submit-btn" type="submit" class="w-full inline-flex items-center justify-center gap-sm px-xl py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-lg hover:opacity-95">
+              <span id="pledge-btn-label" data-design-text-token="label-lg">Confirm Donation Pledge</span>
+            </button>
+          </form>
+
+          <!-- Summary & Drop-off Instructions -->
+          <aside class="lg:col-span-5 flex flex-col gap-lg">
+            <div class="bg-light-surface border border-light-border rounded-lg p-xl shadow-sm flex flex-col gap-md">
+              <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Donation Summary</h2>
+              <div class="flex flex-col gap-sm pt-sm border-t border-light-border">
+                <div class="flex justify-between">
+                  <span class="font-body text-body-sm text-light-on-surface-muted">NGO</span>
+                  <span class="font-label text-label-md text-light-on-surface">Hope Foundation</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="font-body text-body-sm text-light-on-surface-muted">Category</span>
+                  <span class="font-label text-label-md text-light-on-surface">Blankets</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="font-body text-body-sm text-light-on-surface-muted">Pledged Quantity</span>
+                  <span class="font-label text-label-md text-primary-blue tabular-nums">10 blankets</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="font-body text-body-sm text-light-on-surface-muted">Condition</span>
+                  <span class="font-label text-label-md text-light-on-surface">New</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-light-surface border border-light-border rounded-lg p-xl shadow-sm flex flex-col gap-md">
+              <div class="flex items-center gap-sm">
+                <i data-lucide="map-pin" class="w-5 h-5 text-primary-blue" aria-hidden="true"></i>
+                <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Drop-off Instructions</h2>
+              </div>
+              <p class="font-title text-title-md text-light-on-surface">Central Collection Centre</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted">140 Oak Street, Suite B • Open Mon–Sat, 9:00 AM – 6:00 PM</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted">
+                Present your Donation Reference ID at the intake desk. Staff will inspect each blanket before adding accepted items to inventory.
+              </p>
+            </div>
+          </aside>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function setPledgeState(state, btn) {
+      document.querySelectorAll('.p-tab').forEach(t => {
+        t.classList.remove('bg-primary-tint', 'text-on-primary-tint');
+        t.classList.add('text-light-on-surface-muted');
+      });
+      if (btn) {
+        btn.classList.add('bg-primary-tint', 'text-on-primary-tint');
+        btn.classList.remove('text-light-on-surface-muted');
+      }
+      document.getElementById('pledge-error').hidden = state !== 'error';
+      document.getElementById('pledge-success').hidden = state !== 'success';
+      const submitBtn = document.getElementById('pledge-submit-btn');
+      const label = document.getElementById('pledge-btn-label');
+      submitBtn.disabled = state === 'loading';
+      submitBtn.classList.toggle('opacity-75', state === 'loading');
+      label.textContent = state === 'loading' ? 'Submitting Pledge...' : 'Confirm Donation Pledge';
+    }
+  </script>
+
+
+</body></html>

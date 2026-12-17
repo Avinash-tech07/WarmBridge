@@ -1,0 +1,313 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — Organisation Management (Super Admin)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Shared Super Admin Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:shrink-0 bg-light-surface border-r border-light-border min-h-[1024px] flex-col justify-between p-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-lg">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="flex items-center gap-md px-sm">
+          <svg width="34" height="34" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+            <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+            <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+            <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+          </svg>
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+        </a>
+
+        <nav aria-label="Super Admin navigation" class="flex flex-col gap-xs">
+          <a href="../sa-overview-desktop/WarmBridgeSaOverviewDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+            <i data-lucide="layout-dashboard" class="w-4 h-4" aria-hidden="true"></i><span>Platform Overview</span>
+          </a>
+          <a href="../sa-queue-desktop/WarmBridgeSaQueueDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+            <i data-lucide="clipboard-check" class="w-4 h-4" aria-hidden="true"></i><span>NGO Applications</span>
+          </a>
+          <a href="../sa-orgs-desktop/WarmBridgeSaOrgsDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">
+            <i data-lucide="building-2" class="w-4 h-4" aria-hidden="true"></i><span>Organisations</span>
+          </a>
+          <a href="../sa-audit-desktop/WarmBridgeSaAuditDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+            <i data-lucide="scroll-text" class="w-4 h-4" aria-hidden="true"></i><span>Audit Logs</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-xs pt-base border-t border-light-border">
+        <button type="button" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md text-left">
+          <i data-lucide="user-cog" class="w-4 h-4" aria-hidden="true"></i><span>Profile Settings</span>
+        </button>
+        <a href="../workspace-switcher-desktop/WarmBridgeSwitcherDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+          <i data-lucide="arrow-left-right" class="w-4 h-4" aria-hidden="true"></i><span>Switch Workspace</span>
+        </a>
+        <a href="../auth-login-desktop/WarmBridgeLoginDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-raspberry-pink hover:bg-raspberry-tint font-label text-label-md">
+          <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i><span>Sign Out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-20 bg-light-surface border-b border-light-border px-base lg:px-xl flex items-center justify-between gap-md">
+        <div>
+          <p class="font-label text-label-sm text-deep-berry">Platform Administration &gt; Organisations</p>
+          <h1 class="font-headline text-title-lg text-light-on-surface">Organisation Management</h1>
+        </div>
+        <div class="flex items-center gap-md">
+          <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-berry-tint text-on-berry-tint font-label text-label-sm">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span>Super Admin</span>
+          </span>
+          <div class="flex items-center gap-sm">
+            <div class="w-9 h-9 rounded-full bg-deep-berry text-on-deep-berry font-label text-label-sm flex items-center justify-center">VR</div>
+            <span class="hidden sm:inline font-label text-label-md text-light-on-surface">Vikram Rao</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-base lg:p-xl max-w-6xl w-full mx-auto flex flex-col gap-lg">
+
+        <div class="bg-primary-tint border border-light-border rounded-md px-base py-md flex items-start gap-sm">
+          <i data-lucide="shield" class="w-4 h-4 text-primary-blue shrink-0 mt-0.5" aria-hidden="true"></i>
+          <p class="font-body text-body-sm text-on-primary-tint">Read-only platform governance directory. Super Admins cannot modify NGO inventory, approve shelter allocations, or bypass delivery verification.</p>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-lg items-start">
+
+          <!-- Organisation Directory Table -->
+          <section class="xl:col-span-2 bg-light-surface border border-light-border rounded-lg shadow-sm overflow-hidden">
+            <div class="px-lg py-md border-b border-light-border flex items-center justify-between">
+              <h2 class="font-headline text-title-md">Registered Organisations</h2>
+              <span class="font-label text-label-sm text-light-on-surface-muted">ILLUSTRATIVE DEMO DATA</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-light-border bg-light-surface-subtle">
+                    <th class="px-base py-md font-label text-label-sm text-light-on-surface-muted">Org ID</th>
+                    <th class="px-base py-md font-label text-label-sm text-light-on-surface-muted">Organisation</th>
+                    <th class="px-base py-md font-label text-label-sm text-light-on-surface-muted">Primary Admin</th>
+                    <th class="px-base py-md font-label text-label-sm text-light-on-surface-muted">Status</th>
+                    <th class="px-base py-md font-label text-label-sm text-light-on-surface-muted text-right">Details</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-border">
+                  <tr>
+                    <td class="px-base py-md font-label text-label-md">ORG-001</td>
+                    <td class="px-base py-md">
+                      <p class="font-label text-label-md">Hope Foundation</p>
+                      <p class="font-body text-body-sm text-light-on-surface-muted">Public Charitable Trust</p>
+                    </td>
+                    <td class="px-base py-md font-body text-body-sm">Priya Sharma</td>
+                    <td class="px-base py-md"><span class="px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">Approved</span></td>
+                    <td class="px-base py-md text-right"><button type="button" onclick="selectOrg(&#39;ORG-001&#39;)" class="px-sm py-xs rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-sm">View Details</button></td>
+                  </tr>
+                  <tr>
+                    <td class="px-base py-md font-label text-label-md">ORG-002</td>
+                    <td class="px-base py-md">
+                      <p class="font-label text-label-md">WinterAid Trust</p>
+                      <p class="font-body text-body-sm text-light-on-surface-muted">Section 8 Company</p>
+                    </td>
+                    <td class="px-base py-md font-body text-body-sm">Arjun Malhotra</td>
+                    <td class="px-base py-md"><span class="px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">Approved</span></td>
+                    <td class="px-base py-md text-right"><button type="button" onclick="selectOrg(&#39;ORG-002&#39;)" class="px-sm py-xs rounded-btn border border-light-border font-label text-label-sm">View Details</button></td>
+                  </tr>
+                  <tr>
+                    <td class="px-base py-md font-label text-label-md">ORG-003</td>
+                    <td class="px-base py-md">
+                      <p class="font-label text-label-md">SevaWarmth Foundation</p>
+                      <p class="font-body text-body-sm text-light-on-surface-muted">Section 8 Company</p>
+                    </td>
+                    <td class="px-base py-md font-body text-body-sm">Ananya Deshmukh</td>
+                    <td class="px-base py-md"><span class="px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">Pending</span></td>
+                    <td class="px-base py-md text-right"><button type="button" onclick="selectOrg(&#39;ORG-003&#39;)" class="px-sm py-xs rounded-btn border border-light-border font-label text-label-sm">View Details</button></td>
+                  </tr>
+                  <tr>
+                    <td class="px-base py-md font-label text-label-md">ORG-004</td>
+                    <td class="px-base py-md">
+                      <p class="font-label text-label-md">MetroCare Relief</p>
+                      <p class="font-body text-body-sm text-light-on-surface-muted">Registered Society</p>
+                    </td>
+                    <td class="px-base py-md font-body text-body-sm">Suresh Nair</td>
+                    <td class="px-base py-md"><span class="px-sm py-xs rounded-full bg-berry-tint text-on-berry-tint font-label text-label-sm">Suspended</span></td>
+                    <td class="px-base py-md text-right"><button type="button" onclick="selectOrg(&#39;ORG-004&#39;)" class="px-sm py-xs rounded-btn border border-light-border font-label text-label-sm">View Details</button></td>
+                  </tr>
+                  <tr>
+                    <td class="px-base py-md font-label text-label-md">ORG-005</td>
+                    <td class="px-base py-md">
+                      <p class="font-label text-label-md">CityCare Unverified</p>
+                      <p class="font-body text-body-sm text-light-on-surface-muted">Registered Society</p>
+                    </td>
+                    <td class="px-base py-md font-body text-body-sm">Rohan Verma</td>
+                    <td class="px-base py-md"><span class="px-sm py-xs rounded-full bg-raspberry-tint text-on-raspberry-tint font-label text-label-sm">Rejected</span></td>
+                    <td class="px-base py-md text-right"><button type="button" onclick="selectOrg(&#39;ORG-005&#39;)" class="px-sm py-xs rounded-btn border border-light-border font-label text-label-sm">View Details</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Organisation Detail Panel -->
+          <aside class="bg-light-surface border border-light-border rounded-lg shadow-sm p-lg flex flex-col gap-md">
+            <div class="pb-md border-b border-light-border">
+              <p id="org-det-id" class="font-label text-label-sm text-deep-berry">ORG-001 • APPROVED DEC 12, 2026</p>
+              <h3 id="org-det-name" class="font-headline text-title-lg mt-xs">Hope Foundation</h3>
+              <p id="org-det-admin" class="font-body text-body-sm text-light-on-surface-muted">Primary Admin: Priya Sharma</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-sm text-center">
+              <div class="bg-light-surface-subtle border border-light-border rounded-md p-sm">
+                <p class="font-display text-title-lg text-primary-blue tabular-nums">3</p>
+                <p class="font-label text-label-sm text-light-on-surface-muted">Centres</p>
+              </div>
+              <div class="bg-light-surface-subtle border border-light-border rounded-md p-sm">
+                <p class="font-display text-title-lg text-primary-blue tabular-nums">4</p>
+                <p class="font-label text-label-sm text-light-on-surface-muted">Shelters</p>
+              </div>
+              <div class="bg-light-surface-subtle border border-light-border rounded-md p-sm">
+                <p class="font-display text-title-lg text-success tabular-nums">18</p>
+                <p class="font-label text-label-sm text-light-on-surface-muted">Volunteers</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-xs font-body text-body-sm pt-sm border-t border-light-border">
+              <p class="font-label text-label-sm text-light-on-surface-muted">Approval History</p>
+              <p>Approved by Vikram Rao (Super Admin) on Dec 12, 2026 after Trust Deed verification.</p>
+            </div>
+
+            <div class="flex flex-col gap-xs font-body text-body-sm pt-sm border-t border-light-border">
+              <p class="font-label text-label-sm text-light-on-surface-muted">Recent Administrative Activity</p>
+              <p>• NGO Admin membership activated (Dec 12)</p>
+              <p>• 2 collection centres registered (Dec 13)</p>
+            </div>
+          </aside>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function selectOrg(id) {
+      const data = {
+        'ORG-001': { meta: 'ORG-001 • APPROVED DEC 12, 2026', name: 'Hope Foundation', admin: 'Primary Admin: Priya Sharma' },
+        'ORG-002': { meta: 'ORG-002 • APPROVED DEC 08, 2026', name: 'WinterAid Trust', admin: 'Primary Admin: Arjun Malhotra' },
+        'ORG-003': { meta: 'ORG-003 • PENDING REVIEW', name: 'SevaWarmth Foundation', admin: 'Applicant: Ananya Deshmukh' },
+        'ORG-004': { meta: 'ORG-004 • SUSPENDED DEC 11, 2026', name: 'MetroCare Relief', admin: 'Primary Admin: Suresh Nair' },
+        'ORG-005': { meta: 'ORG-005 • REJECTED DEC 10, 2026', name: 'CityCare Unverified', admin: 'Applicant: Rohan Verma' },
+      }[id];
+      document.getElementById('org-det-id').textContent = data.meta;
+      document.getElementById('org-det-name').textContent = data.name;
+      document.getElementById('org-det-admin').textContent = data.admin;
+    }
+  </script>
+
+
+</body></html>

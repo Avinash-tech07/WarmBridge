@@ -1,0 +1,190 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — NGO Application Status (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="h-16 bg-light-surface border-b border-light-border px-base flex items-center justify-between">
+      <a href="../landing-mobile/WarmBridgeLandingMobile.html" class="flex items-center gap-sm">
+        <svg width="28" height="28" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+          <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+          <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+          <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+        </svg>
+        <span class="font-display text-title-md text-primary-blue">WarmBridge</span>
+      </a>
+      <a href="../ngo-overview-mobile/WarmBridgeNgoOverviewMobile.html" class="font-label text-label-sm text-primary-blue">Dashboard</a>
+    </header>
+
+    <main class="flex-1 p-base flex flex-col gap-lg">
+      <div>
+        <span class="font-label text-label-sm text-primary-blue">APPLICATION STATUS</span>
+        <h1 class="font-display text-headline-lg-mobile text-light-on-surface mt-xs">Hope Foundation</h1>
+        <p class="font-body text-body-sm text-light-on-surface-muted mt-xs">Application ID: NGO-APP-1042</p>
+      </div>
+
+      <!-- Preview State Switcher -->
+      <div class="flex gap-xs">
+        <button type="button" onclick="setStatus(&#39;pending&#39;)" id="btn-pending" class="flex-1 py-xs px-sm rounded-btn bg-warm-amber text-on-warm-amber font-label text-label-sm">Pending</button>
+        <button type="button" onclick="setStatus(&#39;approved&#39;)" id="btn-approved" class="flex-1 py-xs px-sm rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Approved</button>
+        <button type="button" onclick="setStatus(&#39;rejected&#39;)" id="btn-rejected" class="flex-1 py-xs px-sm rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Rejected</button>
+      </div>
+
+      <!-- Status Card -->
+      <section class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col gap-base">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-light-on-surface-muted">Current Review State</span>
+          <span id="status-badge" class="px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">Pending Super Admin Review</span>
+        </div>
+
+        <p id="status-desc" class="font-body text-body-sm text-light-on-surface-muted">Your NGO application is under Super Admin review. Operational tools remain locked until verification is complete.</p>
+
+        <div class="bg-light-surface-subtle border border-light-border rounded-md p-md flex flex-col gap-xs">
+          <p class="font-label text-label-sm text-light-on-surface">Submitted Summary</p>
+          <p class="font-body text-body-sm text-light-on-surface-muted">Type: Public Charitable Trust</p>
+          <p class="font-body text-body-sm text-light-on-surface-muted">Representative: Arjun Mehta</p>
+          <p class="font-body text-body-sm text-light-on-surface-muted">Location: Mumbai, Maharashtra</p>
+        </div>
+
+        <a id="cta-approved" href="../ngo-overview-mobile/WarmBridgeNgoOverviewMobile.html" class="w-full py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md text-center" hidden>Open NGO Admin Dashboard</a>
+        <a id="cta-rejected" href="../ngo-register-mobile/WarmBridgeNgoRegisterMobile.html" class="w-full py-md rounded-btn bg-raspberry-pink text-on-raspberry-pink font-label text-label-md text-center" hidden>Update &amp; Resubmit Application</a>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function setStatus(state) {
+      const badge = document.getElementById('status-badge');
+      const desc = document.getElementById('status-desc');
+      const ctaApp = document.getElementById('cta-approved');
+      const ctaRej = document.getElementById('cta-rejected');
+      ctaApp.hidden = true;
+      ctaRej.hidden = true;
+      if (state === 'pending') {
+        badge.textContent = 'Pending Super Admin Review';
+        badge.className = 'px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm';
+        desc.textContent = 'Your NGO application is under Super Admin review. Operational tools remain locked until verification is complete.';
+      } else if (state === 'approved') {
+        badge.textContent = 'Approved & Verified';
+        badge.className = 'px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm';
+        desc.textContent = 'Hope Foundation is verified. You can now manage collection centres, shelters, volunteers, and blanket inventory.';
+        ctaApp.hidden = false;
+      } else {
+        badge.textContent = 'Changes Requested / Rejected';
+        badge.className = 'px-sm py-xs rounded-full bg-raspberry-tint text-on-raspberry-tint font-label text-label-sm';
+        desc.textContent = 'Reviewer note: Supporting registration certificate was unreadable. Please upload a clear PDF and resubmit.';
+        ctaRej.hidden = false;
+      }
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — Volunteer Application (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="h-16 bg-light-surface border-b border-light-border px-base flex items-center justify-between gap-sm">
+      <a href="../landing-mobile/WarmBridgeLandingMobile.html" class="flex items-center gap-sm">
+        <svg width="30" height="30" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+          <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+          <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+          <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+        </svg>
+        <span class="font-display text-title-md text-primary-blue">WarmBridge</span>
+      </a>
+      <a href="../vol-status-mobile/WarmBridgeVolStatusMobile.html" class="px-sm py-xs rounded-btn border border-light-border font-label text-label-sm text-primary-blue">Check Status</a>
+    </header>
+
+    <main class="flex-1 p-base flex flex-col gap-md">
+      <div>
+        <span class="font-label text-label-sm text-primary-blue">VOLUNTEER ONBOARDING</span>
+        <h1 class="font-display text-headline-lg-mobile text-light-on-surface mt-xs">Apply to Volunteer with an NGO</h1>
+        <p class="font-body text-body-sm text-light-on-surface-muted mt-xs">Use your existing WarmBridge personal account to apply as a delivery volunteer for an approved NGO.</p>
+      </div>
+
+      <div class="bg-amber-tint border border-light-border rounded-md p-md flex items-start gap-sm">
+        <i data-lucide="shield-alert" class="w-4 h-4 text-on-amber-tint shrink-0 mt-0.5" aria-hidden="true"></i>
+        <p class="font-body text-body-sm text-on-amber-tint">Volunteer applications require NGO approval. Pickup tasks and shelter addresses remain locked until approved.</p>
+      </div>
+
+      <form class="bg-light-surface border border-light-border rounded-lg shadow-sm p-base flex flex-col gap-md" onsubmit="event.preventDefault(); document.getElementById(&#39;vol-apply-ok&#39;).hidden=false;">
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm">Select an Approved NGO *</span>
+          <select id="app-ngo" onchange="document.getElementById(&#39;sum-ngo&#39;).textContent=this.value" class="rounded-btn border-light-border font-body text-body-md">
+            <option>Hope Foundation (Mumbai &amp; Thane)</option>
+            <option>WinterAid Trust (Delhi NCR)</option>
+            <option>SevaRelief Collective (Pune)</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm">Full Name (From Your Profile)</span>
+          <input type="text" value="Maya Patel" readonly class="rounded-btn border-light-border bg-light-surface-subtle font-label text-label-md text-light-on-surface-muted">
+        </label>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm">Contact Number *</span>
+          <input type="tel" value="+91 98204 33118" class="rounded-btn border-light-border font-body text-body-md">
+        </label>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm">City or Service Area *</span>
+          <input type="text" value="Central &amp; East Mumbai" class="rounded-btn border-light-border font-body text-body-md">
+        </label>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm">Availability *</span>
+          <select class="rounded-btn border-light-border font-body text-body-md">
+            <option>Evenings &amp; Weekends (6 PM – 11 PM)</option>
+            <option>Weekdays (9 AM – 5 PM)</option>
+            <option>Flexible / On-Call</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm">Transport Capability *</span>
+          <select id="app-trans" onchange="document.getElementById(&#39;sum-trans&#39;).textContent=this.value" class="rounded-btn border-light-border font-body text-body-md">
+            <option>Compact SUV / Hatchback (up to 40 blankets)</option>
+            <option>Two-Wheeler (up to 10 blankets)</option>
+            <option>Cargo Van (up to 100 blankets)</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm">Optional Notes</span>
+          <textarea rows="3" placeholder="Share any prior relief delivery experience..." class="rounded-btn border-light-border font-body text-body-md"></textarea>
+        </label>
+
+        <div id="vol-apply-ok" class="bg-success-tint border border-success rounded-md p-md flex flex-col gap-sm" hidden>
+          <p class="font-body text-body-sm text-on-success-tint">Application <strong>VOL-APP-208</strong> submitted to Hope Foundation for review.</p>
+          <a href="../vol-status-mobile/WarmBridgeVolStatusMobile.html" class="w-full py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-sm text-center">Track Status</a>
+        </div>
+
+        <div class="flex flex-col gap-sm pt-sm border-t border-light-border">
+          <button type="submit" class="w-full py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Submit Application</button>
+          <a href="../workspace-switcher-mobile/WarmBridgeSwitcherMobile.html" class="w-full py-sm rounded-btn border border-light-border font-label text-label-md text-center">Cancel</a>
+        </div>
+      </form>
+
+      <aside class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col gap-sm">
+        <h2 class="font-headline text-title-md pb-xs border-b border-light-border">Application Summary</h2>
+        <div class="flex flex-col gap-xs font-body text-body-sm">
+          <div><p class="text-light-on-surface-muted">Applicant</p><p class="font-label">Maya Patel</p></div>
+          <div><p class="text-light-on-surface-muted">Selected NGO</p><p id="sum-ngo" class="font-label">Hope Foundation (Mumbai &amp; Thane)</p></div>
+          <div><p class="text-light-on-surface-muted">Transport</p><p id="sum-trans" class="font-label">Compact SUV / Hatchback (up to 40 blankets)</p></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+
+</body></html>

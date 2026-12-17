@@ -1,0 +1,256 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — Organisation Management (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="h-16 bg-light-surface border-b border-light-border px-base flex items-center justify-between gap-sm">
+      <div class="flex items-center gap-sm">
+        <button type="button" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=false" class="p-xs rounded-btn border border-light-border text-light-on-surface" aria-label="Open navigation">
+          <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+        <div>
+          <p class="font-label text-label-sm text-deep-berry">Platform Admin</p>
+          <h1 class="font-headline text-title-md text-light-on-surface">Organisations</h1>
+        </div>
+      </div>
+      <span class="px-sm py-xs rounded-full bg-berry-tint text-on-berry-tint font-label text-label-sm">Super Admin</span>
+    </header>
+
+    <main class="flex-1 p-base flex flex-col gap-md">
+      <div class="bg-primary-tint border border-light-border rounded-md p-md flex items-start gap-sm">
+        <i data-lucide="shield" class="w-4 h-4 text-primary-blue shrink-0 mt-0.5" aria-hidden="true"></i>
+        <p class="font-body text-body-sm text-on-primary-tint">Read-only governance directory. Inventory and delivery verification cannot be altered here.</p>
+      </div>
+
+      <!-- Selected Organisation Detail Card -->
+      <section class="bg-light-surface border border-primary-blue rounded-lg shadow-sm p-base flex flex-col gap-sm">
+        <div>
+          <p id="org-det-id" class="font-label text-label-sm text-deep-berry">ORG-001 • APPROVED DEC 12, 2026</p>
+          <h2 id="org-det-name" class="font-headline text-title-lg mt-xs">Hope Foundation</h2>
+          <p id="org-det-admin" class="font-body text-body-sm text-light-on-surface-muted">Primary Admin: Priya Sharma</p>
+        </div>
+        <div class="grid grid-cols-3 gap-xs text-center">
+          <div class="bg-light-surface-subtle border border-light-border rounded-md p-sm">
+            <p class="font-display text-title-md text-primary-blue tabular-nums">3</p>
+            <p class="font-label text-label-sm text-light-on-surface-muted">Centres</p>
+          </div>
+          <div class="bg-light-surface-subtle border border-light-border rounded-md p-sm">
+            <p class="font-display text-title-md text-primary-blue tabular-nums">4</p>
+            <p class="font-label text-label-sm text-light-on-surface-muted">Shelters</p>
+          </div>
+          <div class="bg-light-surface-subtle border border-light-border rounded-md p-sm">
+            <p class="font-display text-title-md text-success tabular-nums">18</p>
+            <p class="font-label text-label-sm text-light-on-surface-muted">Volunteers</p>
+          </div>
+        </div>
+        <p class="font-body text-body-sm text-light-on-surface-muted">Approved by Vikram Rao after Trust Deed verification.</p>
+      </section>
+
+      <!-- Directory List -->
+      <section class="flex flex-col gap-sm">
+        <article class="bg-light-surface border border-light-border rounded-lg p-base flex items-center justify-between gap-sm">
+          <div>
+            <p class="font-label text-label-md">ORG-001 • Hope Foundation</p>
+            <p class="font-body text-body-sm text-light-on-surface-muted">Priya Sharma • Public Trust</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span class="px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">Approved</span>
+            <button type="button" onclick="selectOrg(&#39;ORG-001&#39;)" class="font-label text-label-sm text-primary-blue">View Details</button>
+          </div>
+        </article>
+
+        <article class="bg-light-surface border border-light-border rounded-lg p-base flex items-center justify-between gap-sm">
+          <div>
+            <p class="font-label text-label-md">ORG-002 • WinterAid Trust</p>
+            <p class="font-body text-body-sm text-light-on-surface-muted">Arjun Malhotra • Section 8</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span class="px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">Approved</span>
+            <button type="button" onclick="selectOrg(&#39;ORG-002&#39;)" class="font-label text-label-sm text-primary-blue">View Details</button>
+          </div>
+        </article>
+
+        <article class="bg-light-surface border border-light-border rounded-lg p-base flex items-center justify-between gap-sm">
+          <div>
+            <p class="font-label text-label-md">ORG-003 • SevaWarmth Foundation</p>
+            <p class="font-body text-body-sm text-light-on-surface-muted">Ananya Deshmukh • Section 8</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span class="px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">Pending</span>
+            <button type="button" onclick="selectOrg(&#39;ORG-003&#39;)" class="font-label text-label-sm text-primary-blue">View Details</button>
+          </div>
+        </article>
+
+        <article class="bg-light-surface border border-light-border rounded-lg p-base flex items-center justify-between gap-sm">
+          <div>
+            <p class="font-label text-label-md">ORG-004 • MetroCare Relief</p>
+            <p class="font-body text-body-sm text-light-on-surface-muted">Suresh Nair • Society</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span class="px-sm py-xs rounded-full bg-berry-tint text-on-berry-tint font-label text-label-sm">Suspended</span>
+            <button type="button" onclick="selectOrg(&#39;ORG-004&#39;)" class="font-label text-label-sm text-primary-blue">View Details</button>
+          </div>
+        </article>
+
+        <article class="bg-light-surface border border-light-border rounded-lg p-base flex items-center justify-between gap-sm">
+          <div>
+            <p class="font-label text-label-md">ORG-005 • CityCare Unverified</p>
+            <p class="font-body text-body-sm text-light-on-surface-muted">Rohan Verma • Society</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span class="px-sm py-xs rounded-full bg-raspberry-tint text-on-raspberry-tint font-label text-label-sm">Rejected</span>
+            <button type="button" onclick="selectOrg(&#39;ORG-005&#39;)" class="font-label text-label-sm text-primary-blue">View Details</button>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Drawer -->
+  <div id="mobile-drawer" class="fixed inset-0 bg-light-on-surface/50 z-50 flex" hidden>
+    <div class="w-72 bg-light-surface h-full p-lg flex flex-col justify-between">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center justify-between">
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+          <button type="button" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=true" aria-label="Close navigation"><i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i></button>
+        </div>
+        <nav class="flex flex-col gap-xs">
+          <a href="../sa-overview-mobile/WarmBridgeSaOverviewMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Platform Overview</a>
+          <a href="../sa-queue-mobile/WarmBridgeSaQueueMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">NGO Applications</a>
+          <a href="../sa-orgs-mobile/WarmBridgeSaOrgsMobile.html" class="px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Organisations</a>
+          <a href="../sa-audit-mobile/WarmBridgeSaAuditMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Audit Logs</a>
+        </nav>
+      </div>
+      <div class="border-t border-light-border pt-base flex flex-col gap-xs">
+        <a href="../workspace-switcher-mobile/WarmBridgeSwitcherMobile.html" class="px-md py-sm font-label text-label-md text-light-on-surface-muted">Switch Workspace</a>
+        <a href="../auth-login-mobile/WarmBridgeLoginMobile.html" class="px-md py-sm font-label text-label-md text-raspberry-pink">Sign Out</a>
+      </div>
+    </div>
+    <div class="flex-1" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=true"></div>
+  </div>
+
+  <script>
+    function selectOrg(id) {
+      const data = {
+        'ORG-001': { meta: 'ORG-001 • APPROVED DEC 12, 2026', name: 'Hope Foundation', admin: 'Primary Admin: Priya Sharma' },
+        'ORG-002': { meta: 'ORG-002 • APPROVED DEC 08, 2026', name: 'WinterAid Trust', admin: 'Primary Admin: Arjun Malhotra' },
+        'ORG-003': { meta: 'ORG-003 • PENDING REVIEW', name: 'SevaWarmth Foundation', admin: 'Applicant: Ananya Deshmukh' },
+        'ORG-004': { meta: 'ORG-004 • SUSPENDED DEC 11, 2026', name: 'MetroCare Relief', admin: 'Primary Admin: Suresh Nair' },
+        'ORG-005': { meta: 'ORG-005 • REJECTED DEC 10, 2026', name: 'CityCare Unverified', admin: 'Applicant: Rohan Verma' },
+      }[id];
+      document.getElementById('org-det-id').textContent = data.meta;
+      document.getElementById('org-det-name').textContent = data.name;
+      document.getElementById('org-det-admin').textContent = data.admin;
+    }
+  </script>
+
+
+</body></html>

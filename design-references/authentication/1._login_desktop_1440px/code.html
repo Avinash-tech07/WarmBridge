@@ -1,0 +1,254 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — Sign In</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Column: Authentication Form -->
+    <div class="lg:col-span-6 flex flex-col justify-between px-base sm:px-xl lg:px-3xl py-xl bg-light-surface">
+      <!-- Brand Header -->
+      <header class="flex items-center justify-between gap-md">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="flex items-center gap-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue rounded-DEFAULT">
+          <svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+            <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+            <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+            <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+          </svg>
+          <span class="font-display text-title-lg text-primary-blue" data-design-text-token="title-lg">WarmBridge</span>
+        </a>
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="font-label text-label-md text-light-on-surface-muted hover:text-primary-blue" data-design-text-token="label-md">Back to Home</a>
+      </header>
+
+      <!-- Form Container -->
+      <main class="w-full max-w-md mx-auto py-2xl flex flex-col gap-lg">
+        <div class="flex flex-col gap-sm">
+          <span class="font-label text-label-sm uppercase tracking-wider text-primary-blue" data-design-text-token="label-sm">SINGLE IDENTITY ACCESS</span>
+          <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface" data-design-text-token="display-lg">Welcome back</h1>
+          <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">
+            Sign in with your personal WarmBridge account to donate, volunteer, or switch into an approved organisation workspace.
+          </p>
+        </div>
+
+        <!-- Demo State Switcher (for Design Reference) -->
+        <div class="flex flex-wrap items-center gap-xs p-xs rounded-DEFAULT bg-light-surface-subtle border border-light-border" role="group" aria-label="Preview form states">
+          <button type="button" onclick="setLoginState(&#39;default&#39;, this)" class="state-tab px-md py-xs rounded-sm bg-light-surface text-primary-blue border border-light-border font-label text-label-sm">Default</button>
+          <button type="button" onclick="setLoginState(&#39;error&#39;, this)" class="state-tab px-md py-xs rounded-sm text-light-on-surface-muted font-label text-label-sm">Invalid Credentials</button>
+          <button type="button" onclick="setLoginState(&#39;loading&#39;, this)" class="state-tab px-md py-xs rounded-sm text-light-on-surface-muted font-label text-label-sm">Loading</button>
+        </div>
+
+        <!-- Invalid Credentials Alert -->
+        <div id="login-error" hidden role="alert" class="p-base rounded-md bg-raspberry-tint border border-raspberry-pink flex items-start gap-md">
+          <i data-lucide="alert-circle" class="w-5 h-5 text-raspberry-pink shrink-0 mt-0.5" aria-hidden="true"></i>
+          <div class="flex flex-col gap-xs">
+            <p class="font-label text-label-md text-on-raspberry-tint" data-design-text-token="label-md">Incorrect email or password</p>
+            <p class="font-body text-body-sm text-on-raspberry-tint" data-design-text-token="body-sm">Check your credentials and try again, or use Forgot password to reset access.</p>
+          </div>
+        </div>
+
+        <form class="flex flex-col gap-base" onsubmit="event.preventDefault(); setLoginState(&#39;loading&#39;, document.querySelectorAll(&#39;.state-tab&#39;)[2]);">
+          <div class="flex flex-col gap-xs">
+            <label for="login-email" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Email address</label>
+            <input id="login-email" type="email" value="maya.patel@warmbridge.org" autocomplete="email" required class="w-full px-base py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <div class="flex items-center justify-between">
+              <label for="login-password" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Password</label>
+              <a href="../auth-reset-desktop/WarmBridgeResetPasswordDesktop.html" class="font-label text-label-sm text-primary-blue hover:underline" data-design-text-token="label-sm">Forgot password?</a>
+            </div>
+            <div class="relative">
+              <input id="login-password" type="password" value="WinterRelief2026!" autocomplete="current-password" required class="w-full pl-base pr-12 py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+              <button type="button" onclick="togglePassword(&#39;login-password&#39;, this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-sm flex items-center justify-center text-light-on-surface-muted hover:text-primary-blue">
+                <i data-lucide="eye" class="w-4 h-4" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <button id="signin-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="mt-sm w-full inline-flex items-center justify-center gap-sm px-xl py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue focus-visible:ring-offset-2">
+            <span id="signin-spinner" hidden class="w-4 h-4 border-2 border-on-primary-blue border-t-transparent rounded-full animate-spin" aria-hidden="true"></span>
+            <span id="signin-label" data-design-text-token="label-lg">Sign In</span>
+          </button>
+        </form>
+
+        <p class="font-body text-body-sm text-light-on-surface-muted text-center" data-design-text-token="body-sm">
+          New to WarmBridge?
+          <a href="../auth-register-desktop/WarmBridgeRegisterDesktop.html" class="font-label text-label-md text-primary-blue hover:underline ml-xs">Create an account</a>
+        </p>
+      </main>
+
+      <!-- Footer Note -->
+      <footer class="flex items-center justify-between text-light-on-surface-muted pt-base border-t border-light-border">
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">Secured by Amazon Cognito</span>
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">WarmBridge Relief Network</span>
+      </footer>
+    </div>
+
+    <!-- Right Column: Minimal Winter-Relief Vector Panel -->
+    <aside class="hidden lg:flex lg:col-span-6 bg-light-surface-subtle border-l border-light-border p-3xl flex-col justify-center items-center">
+      <div class="max-w-lg w-full flex flex-col gap-xl">
+        <div class="bg-light-surface border border-light-border rounded-lg p-xl shadow-sm">
+          <svg viewBox="0 0 460 320" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto" role="img" aria-label="Minimal vector illustration of WarmBridge winter-relief coordination">
+            <rect width="460" height="320" rx="12" fill="#F8FAFC"></rect>
+            <circle cx="385" cy="68" r="56" fill="#FFEEDA"></circle>
+            <circle cx="385" cy="68" r="30" fill="#FFBC42"></circle>
+            <!-- Bridge Arch -->
+            <path d="M56 232C110 142 180 112 230 112C280 112 350 142 404 232" stroke="#006BA6" stroke-width="6" stroke-linecap="round"></path>
+            <path d="M126 232V168M230 232V112M334 232V168M46 232H414" stroke="#0496FF" stroke-width="3.5" stroke-linecap="round"></path>
+            <!-- Folded Blanket Stack -->
+            <rect x="170" y="244" width="120" height="14" rx="7" fill="#006BA6"></rect>
+            <rect x="182" y="226" width="96" height="14" rx="7" fill="#FFBC42"></rect>
+            <rect x="194" y="208" width="72" height="14" rx="7" fill="#0496FF"></rect>
+          </svg>
+        </div>
+
+        <div class="flex flex-col gap-sm">
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+            One account across every role you earn.
+          </h2>
+          <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">
+            Start as a personal donor, then switch seamlessly into approved volunteer, NGO, collection hub, or shelter workspaces.
+          </p>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    function togglePassword(id, btn) {
+      const input = document.getElementById(id);
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+    }
+    function setLoginState(state, btn) {
+      document.querySelectorAll('.state-tab').forEach(t => {
+        t.classList.remove('bg-light-surface', 'text-primary-blue', 'border', 'border-light-border');
+        t.classList.add('text-light-on-surface-muted');
+      });
+      if (btn) {
+        btn.classList.add('bg-light-surface', 'text-primary-blue', 'border', 'border-light-border');
+        btn.classList.remove('text-light-on-surface-muted');
+      }
+      const err = document.getElementById('login-error');
+      const spinner = document.getElementById('signin-spinner');
+      const label = document.getElementById('signin-label');
+      const submitBtn = document.getElementById('signin-btn');
+      err.hidden = state !== 'error';
+      spinner.hidden = state !== 'loading';
+      submitBtn.disabled = state === 'loading';
+      submitBtn.classList.toggle('opacity-75', state === 'loading');
+      label.textContent = state === 'loading' ? 'Signing In...' : 'Sign In';
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — NGO Application Review Queue (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="h-16 bg-light-surface border-b border-light-border px-base flex items-center justify-between gap-sm">
+      <div class="flex items-center gap-sm">
+        <button type="button" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=false" class="p-xs rounded-btn border border-light-border text-light-on-surface" aria-label="Open navigation">
+          <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+        <div>
+          <p class="font-label text-label-sm text-deep-berry">Platform Admin</p>
+          <h1 class="font-headline text-title-md text-light-on-surface">NGO Review Queue</h1>
+        </div>
+      </div>
+      <span class="px-sm py-xs rounded-full bg-berry-tint text-on-berry-tint font-label text-label-sm">Super Admin</span>
+    </header>
+
+    <main class="flex-1 p-base flex flex-col gap-md">
+      <div class="flex flex-wrap gap-xs">
+        <button type="button" onclick="filterQueue(&#39;all&#39;)" class="px-sm py-xs rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-sm">All (5)</button>
+        <button type="button" onclick="filterQueue(&#39;pending&#39;)" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Pending (2)</button>
+        <button type="button" onclick="filterQueue(&#39;needs_info&#39;)" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Needs Info (1)</button>
+        <button type="button" onclick="filterQueue(&#39;approved&#39;)" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Approved (1)</button>
+        <button type="button" onclick="filterQueue(&#39;rejected&#39;)" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Rejected (1)</button>
+      </div>
+
+      <div class="relative">
+        <i data-lucide="search" class="w-4 h-4 text-light-on-surface-muted absolute left-3 top-3" aria-hidden="true"></i>
+        <input type="search" placeholder="Search ref ID or NGO name..." class="w-full pl-9 rounded-btn border-light-border font-body text-body-sm">
+      </div>
+
+      <div class="flex flex-wrap gap-xs">
+        <button type="button" onclick="setQueueView(&#39;ready&#39;)" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Ready</button>
+        <button type="button" onclick="setQueueView(&#39;empty&#39;)" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Empty</button>
+        <button type="button" onclick="setQueueView(&#39;loading&#39;)" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Loading</button>
+        <button type="button" onclick="setQueueView(&#39;error&#39;)" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Error</button>
+      </div>
+
+      <div id="queue-list" class="flex flex-col gap-sm">
+        <article data-status="pending" class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-sm text-primary-blue">NGO-APP-104</span>
+              <h2 class="font-headline text-title-md">SevaWarmth Foundation</h2>
+            </div>
+            <span class="px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm shrink-0">Pending</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-muted">Section 8 Company • Ananya Deshmukh • Dec 15, 2026</p>
+          <a href="../sa-app-detail-mobile/WarmBridgeSaAppDetailMobile.html" class="w-full py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-sm text-center">Review Application</a>
+        </article>
+
+        <article data-status="needs_info" class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-sm text-deep-berry">NGO-APP-103</span>
+              <h2 class="font-headline text-title-md">NorthZone Relief Trust</h2>
+            </div>
+            <span class="px-sm py-xs rounded-full bg-berry-tint text-on-berry-tint font-label text-label-sm shrink-0">Needs Info</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-muted">Public Charitable Trust • Harish Mehta • Dec 14, 2026</p>
+          <a href="../sa-app-detail-mobile/WarmBridgeSaAppDetailMobile.html" class="w-full py-sm rounded-btn border border-light-border font-label text-label-sm text-center">Review Application</a>
+        </article>
+
+        <article data-status="pending" class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-sm text-primary-blue">NGO-APP-102</span>
+              <h2 class="font-headline text-title-md">ShelterCare Collective</h2>
+            </div>
+            <span class="px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm shrink-0">Pending</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-muted">Registered Society • Kavita Iyer • Dec 13, 2026</p>
+          <a href="../sa-app-detail-mobile/WarmBridgeSaAppDetailMobile.html" class="w-full py-sm rounded-btn border border-light-border font-label text-label-sm text-center">Review Application</a>
+        </article>
+
+        <article data-status="approved" class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-sm text-light-on-surface-muted">NGO-APP-101</span>
+              <h2 class="font-headline text-title-md">Hope Foundation</h2>
+            </div>
+            <span class="px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm shrink-0">Approved</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-muted">Public Charitable Trust • Priya Sharma • Dec 12, 2026</p>
+          <a href="../sa-app-detail-mobile/WarmBridgeSaAppDetailMobile.html" class="w-full py-sm rounded-btn border border-light-border font-label text-label-sm text-center">View Application</a>
+        </article>
+
+        <article data-status="rejected" class="bg-light-surface border border-light-border rounded-lg p-base flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-sm text-light-on-surface-muted">NGO-APP-100</span>
+              <h2 class="font-headline text-title-md">CityCare Unverified</h2>
+            </div>
+            <span class="px-sm py-xs rounded-full bg-raspberry-tint text-on-raspberry-tint font-label text-label-sm shrink-0">Rejected</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-muted">Registered Society • Rohan Verma • Dec 10, 2026</p>
+          <a href="../sa-app-detail-mobile/WarmBridgeSaAppDetailMobile.html" class="w-full py-sm rounded-btn border border-light-border font-label text-label-sm text-center">View Application</a>
+        </article>
+      </div>
+
+      <div id="queue-empty" class="bg-light-surface border border-light-border rounded-lg p-xl text-center flex flex-col items-center gap-sm" hidden>
+        <i data-lucide="clipboard-check" class="w-8 h-8 text-light-on-surface-muted" aria-hidden="true"></i>
+        <h2 class="font-headline text-title-md">No matching NGO applications</h2>
+        <p class="font-body text-body-sm text-light-on-surface-muted">Try clearing your search query or switching tabs.</p>
+      </div>
+
+      <div id="queue-loading" class="bg-light-surface border border-light-border rounded-lg p-xl text-center flex flex-col items-center gap-sm" hidden>
+        <i data-lucide="loader-2" class="w-8 h-8 text-primary-blue animate-spin" aria-hidden="true"></i>
+        <h2 class="font-headline text-title-md">Loading applications...</h2>
+      </div>
+
+      <div id="queue-error" class="bg-raspberry-tint border border-raspberry-pink rounded-lg p-base flex flex-col gap-sm" hidden>
+        <p class="font-label text-label-md text-on-raspberry-tint">Unable to load application queue</p>
+        <p class="font-body text-body-sm text-on-raspberry-tint">Please retry connecting to the governance service.</p>
+        <button type="button" onclick="setQueueView(&#39;ready&#39;)" class="w-full py-sm rounded-btn bg-raspberry-pink text-on-raspberry-pink font-label text-label-sm">Retry</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Mobile Drawer -->
+  <div id="mobile-drawer" class="fixed inset-0 bg-light-on-surface/50 z-50 flex" hidden>
+    <div class="w-72 bg-light-surface h-full p-lg flex flex-col justify-between">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center justify-between">
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+          <button type="button" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=true" aria-label="Close navigation"><i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i></button>
+        </div>
+        <nav class="flex flex-col gap-xs">
+          <a href="../sa-overview-mobile/WarmBridgeSaOverviewMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Platform Overview</a>
+          <a href="../sa-queue-mobile/WarmBridgeSaQueueMobile.html" class="px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">NGO Applications</a>
+          <a href="../sa-orgs-mobile/WarmBridgeSaOrgsMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Organisations</a>
+          <a href="../sa-audit-mobile/WarmBridgeSaAuditMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Audit Logs</a>
+        </nav>
+      </div>
+      <div class="border-t border-light-border pt-base flex flex-col gap-xs">
+        <a href="../workspace-switcher-mobile/WarmBridgeSwitcherMobile.html" class="px-md py-sm font-label text-label-md text-light-on-surface-muted">Switch Workspace</a>
+        <a href="../auth-login-mobile/WarmBridgeLoginMobile.html" class="px-md py-sm font-label text-label-md text-raspberry-pink">Sign Out</a>
+      </div>
+    </div>
+    <div class="flex-1" onclick="document.getElementById(&#39;mobile-drawer&#39;).hidden=true"></div>
+  </div>
+
+  <script>
+    function filterQueue(status) {
+      document.querySelectorAll('#queue-list article').forEach(el => {
+        el.hidden = (status !== 'all' && el.dataset.status !== status);
+      });
+    }
+    function setQueueView(view) {
+      document.getElementById('queue-list').hidden = (view !== 'ready');
+      document.getElementById('queue-empty').hidden = (view !== 'empty');
+      document.getElementById('queue-loading').hidden = (view !== 'loading');
+      document.getElementById('queue-error').hidden = (view !== 'error');
+    }
+  </script>
+
+
+</body></html>

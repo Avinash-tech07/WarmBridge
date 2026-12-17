@@ -1,0 +1,263 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — Create Account</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Column: Registration Form -->
+    <div class="lg:col-span-6 flex flex-col justify-between px-base sm:px-xl lg:px-3xl py-xl bg-light-surface">
+      <header class="flex items-center justify-between gap-md">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="flex items-center gap-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue rounded-DEFAULT">
+          <svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+            <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+            <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+            <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+          </svg>
+          <span class="font-display text-title-lg text-primary-blue" data-design-text-token="title-lg">WarmBridge</span>
+        </a>
+        <a href="../auth-login-desktop/WarmBridgeLoginDesktop.html" class="font-label text-label-md text-primary-blue hover:underline" data-design-text-token="label-md">Sign In</a>
+      </header>
+
+      <main class="w-full max-w-md mx-auto py-xl flex flex-col gap-lg">
+        <div class="flex flex-col gap-sm">
+          <span class="font-label text-label-sm uppercase tracking-wider text-primary-blue" data-design-text-token="label-sm">PERSONAL ACCOUNT REGISTRATION</span>
+          <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface" data-design-text-token="display-lg">Create your account</h1>
+          <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">
+            Every member starts with one personal WarmBridge account. Volunteer and NGO access are requested after sign-up.
+          </p>
+        </div>
+
+        <form class="flex flex-col gap-base" onsubmit="event.preventDefault(); window.location.href=&#39;../auth-verify-desktop/WarmBridgeVerifyEmailDesktop.html&#39;;">
+          <div class="flex flex-col gap-xs">
+            <label for="reg-name" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Full name</label>
+            <input id="reg-name" type="text" placeholder="Maya Patel" autocomplete="name" required class="w-full px-base py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <label for="reg-email" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Email address</label>
+            <input id="reg-email" type="email" placeholder="maya.patel@example.org" autocomplete="email" required class="w-full px-base py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <label for="reg-password" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Password</label>
+            <div class="relative">
+              <input id="reg-password" type="password" placeholder="Create a strong password" autocomplete="new-password" required class="w-full pl-base pr-12 py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+              <button type="button" onclick="togglePw(&#39;reg-password&#39;, this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-sm flex items-center justify-center text-light-on-surface-muted hover:text-primary-blue">
+                <i data-lucide="eye" class="w-4 h-4" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <label for="reg-confirm" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Confirm password</label>
+            <div class="relative">
+              <input id="reg-confirm" type="password" placeholder="Re-enter your password" autocomplete="new-password" required class="w-full pl-base pr-12 py-md rounded-DEFAULT border border-light-border bg-light-surface font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-bright-blue focus:ring-2 focus:ring-bright-blue">
+              <button type="button" onclick="togglePw(&#39;reg-confirm&#39;, this)" aria-label="Show confirm password" class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-sm flex items-center justify-center text-light-on-surface-muted hover:text-primary-blue">
+                <i data-lucide="eye" class="w-4 h-4" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Password Requirements -->
+          <div class="p-md rounded-md bg-light-surface-subtle border border-light-border flex flex-col gap-xs">
+            <p class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Password requirements</p>
+            <div class="grid grid-cols-2 gap-xs">
+              <span class="inline-flex items-center gap-xs font-body text-body-sm text-light-on-surface-muted">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-primary-blue" aria-hidden="true"></i>
+                <span>At least 8 characters</span>
+              </span>
+              <span class="inline-flex items-center gap-xs font-body text-body-sm text-light-on-surface-muted">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-primary-blue" aria-hidden="true"></i>
+                <span>Upper &amp; lowercase</span>
+              </span>
+              <span class="inline-flex items-center gap-xs font-body text-body-sm text-light-on-surface-muted">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-primary-blue" aria-hidden="true"></i>
+                <span>One number</span>
+              </span>
+              <span class="inline-flex items-center gap-xs font-body text-body-sm text-light-on-surface-muted">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-primary-blue" aria-hidden="true"></i>
+                <span>Special character</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Terms & Privacy -->
+          <label class="flex items-center gap-sm cursor-pointer">
+            <input type="checkbox" required class="rounded-sm border-light-border-strong text-primary-blue focus:ring-bright-blue">
+            <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">
+              I agree to the WarmBridge <a href="#terms" class="text-primary-blue font-label text-label-sm hover:underline">Terms of Service</a> and <a href="#privacy" class="text-primary-blue font-label text-label-sm hover:underline">Privacy Policy</a>.
+            </span>
+          </label>
+
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="mt-xs w-full inline-flex items-center justify-center gap-sm px-xl py-md rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue focus-visible:ring-offset-2">
+            <span data-design-text-token="label-lg">Create Account</span>
+          </button>
+        </form>
+
+        <p class="font-body text-body-sm text-light-on-surface-muted text-center" data-design-text-token="body-sm">
+          Already have an account?
+          <a href="../auth-login-desktop/WarmBridgeLoginDesktop.html" class="font-label text-label-md text-primary-blue hover:underline ml-xs">Sign In</a>
+        </p>
+      </main>
+
+      <footer class="flex items-center justify-between text-light-on-surface-muted pt-base border-t border-light-border">
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">Secured by Amazon Cognito</span>
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">Single Identity System</span>
+      </footer>
+    </div>
+
+    <!-- Right Column: Security & Onboarding Info -->
+    <aside class="hidden lg:flex lg:col-span-6 bg-light-surface-subtle border-l border-light-border p-3xl flex-col justify-center items-center">
+      <div class="max-w-lg w-full flex flex-col gap-xl">
+        <div class="bg-light-surface border border-light-border rounded-lg p-xl shadow-sm flex flex-col gap-lg">
+          <div class="flex items-center gap-md">
+            <div class="w-11 h-11 rounded-md bg-primary-tint text-primary-blue flex items-center justify-center">
+              <i data-lucide="shield-check" class="w-6 h-6" aria-hidden="true"></i>
+            </div>
+            <div>
+              <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Verified Role Governance</h2>
+              <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Protecting winter-relief accountability</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-md">
+            <div class="p-base rounded-md bg-light-surface-subtle border border-light-border flex items-start gap-md">
+              <span class="w-6 h-6 rounded-full bg-primary-blue text-on-primary-blue font-label text-label-sm flex items-center justify-center shrink-0">1</span>
+              <div>
+                <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Create one personal account</p>
+                <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Start immediately as a donor to pledge winter essentials.</p>
+              </div>
+            </div>
+            <div class="p-base rounded-md bg-light-surface-subtle border border-light-border flex items-start gap-md">
+              <span class="w-6 h-6 rounded-full bg-warm-amber text-on-warm-amber font-label text-label-sm flex items-center justify-center shrink-0">2</span>
+              <div>
+                <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Apply for volunteer or NGO roles</p>
+                <p class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Operational roles are granted only after verification and approval.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    function togglePw(id, btn) {
+      const input = document.getElementById(id);
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+    }
+  </script>
+
+
+</body></html>

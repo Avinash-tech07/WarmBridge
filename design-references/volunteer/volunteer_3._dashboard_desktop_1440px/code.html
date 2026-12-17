@@ -1,0 +1,243 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge — Volunteer Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#006BA6',
+        'on-primary-blue': '#FFFFFF',
+        'primary-tint': '#E8F2FF',
+        'on-primary-tint': '#003353',
+        'bright-blue': '#0496FF',
+        'on-bright-blue': '#0F172A',
+        'bright-blue-tint': '#EAF1FF',
+        'on-bright-blue-tint': '#00325A',
+        'warm-amber': '#FFBC42',
+        'on-warm-amber': '#0F172A',
+        'amber-tint': '#FFEEDA',
+        'on-amber-tint': '#432C00',
+        'raspberry-pink': '#D81159',
+        'on-raspberry-pink': '#FFFFFF',
+        'raspberry-tint': '#FFECEE',
+        'on-raspberry-tint': '#670025',
+        'deep-berry': '#8F2D56',
+        'on-deep-berry': '#FFFFFF',
+        'berry-tint': '#FFECF0',
+        'on-berry-tint': '#630534',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-tint': '#DCFCE7',
+        'on-success-tint': '#14532D',
+        'light-surface': '#FFFFFF',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-muted': '#475569',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'btn': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['52px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Shared Volunteer Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:shrink-0 bg-light-surface border-r border-light-border min-h-[1024px] flex-col justify-between p-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-lg">
+        <a href="../landing-desktop/WarmBridgeLandingDesktop.html" class="flex items-center gap-md px-sm">
+          <svg width="34" height="34" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="#E8F2FF"></rect>
+            <path d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z" fill="#FFBC42"></path>
+            <path d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26" stroke="#006BA6" stroke-width="2.75" stroke-linecap="round"></path>
+            <path d="M11 26V29M19 18V29M27 26V29M7 26H31" stroke="#0496FF" stroke-width="2.25" stroke-linecap="round"></path>
+          </svg>
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+        </a>
+
+        <nav aria-label="Volunteer navigation" class="flex flex-col gap-xs">
+          <a href="../vol-overview-desktop/WarmBridgeVolOverviewDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">
+            <i data-lucide="layout-dashboard" class="w-4 h-4" aria-hidden="true"></i><span>Overview</span>
+          </a>
+          <a href="../vol-available-desktop/WarmBridgeVolAvailableDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+            <i data-lucide="package-search" class="w-4 h-4" aria-hidden="true"></i><span>Available Pickups</span>
+          </a>
+          <a href="../vol-active-desktop/WarmBridgeVolActiveDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+            <i data-lucide="truck" class="w-4 h-4" aria-hidden="true"></i><span>Active Tasks</span>
+          </a>
+          <a href="../vol-history-desktop/WarmBridgeVolHistoryDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+            <i data-lucide="history" class="w-4 h-4" aria-hidden="true"></i><span>Delivery History</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-xs pt-base border-t border-light-border">
+        <button type="button" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md text-left">
+          <i data-lucide="user-cog" class="w-4 h-4" aria-hidden="true"></i><span>Profile Settings</span>
+        </button>
+        <a href="../workspace-switcher-desktop/WarmBridgeSwitcherDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-light-on-surface-muted hover:bg-light-surface-subtle font-label text-label-md">
+          <i data-lucide="arrow-left-right" class="w-4 h-4" aria-hidden="true"></i><span>Switch Workspace</span>
+        </a>
+        <a href="../auth-login-desktop/WarmBridgeLoginDesktop.html" class="flex items-center gap-sm px-md py-sm rounded-btn text-raspberry-pink hover:bg-raspberry-tint font-label text-label-md">
+          <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i><span>Sign Out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-20 bg-light-surface border-b border-light-border px-base lg:px-xl flex items-center justify-between gap-md">
+        <div>
+          <p class="font-label text-label-sm text-light-on-surface-muted">Volunteer Workspace • Hope Foundation</p>
+          <h1 class="font-headline text-title-lg text-light-on-surface">Volunteer Dashboard</h1>
+        </div>
+        <div class="flex items-center gap-md">
+          <span class="hidden sm:inline-flex items-center gap-xs px-md py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">
+            <i data-lucide="badge-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span>Active Member</span>
+          </span>
+          <div class="w-9 h-9 rounded-full bg-primary-blue text-on-primary-blue font-label text-label-sm flex items-center justify-center">MP</div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-base lg:p-xl max-w-6xl w-full mx-auto flex flex-col gap-xl">
+
+        <!-- Welcome + Quick Actions -->
+        <section class="bg-light-surface border border-light-border rounded-lg p-xl flex flex-col lg:flex-row lg:items-center justify-between gap-lg">
+          <div class="flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-primary-blue">ILLUSTRATIVE DEMO DATA • HOPE FOUNDATION</span>
+            <h2 class="font-display text-headline-lg-mobile lg:text-headline-lg text-light-on-surface">Welcome, Maya Patel</h2>
+            <p class="font-body text-body-md text-light-on-surface-muted">Active delivery volunteer • Central &amp; East Mumbai</p>
+          </div>
+          <div class="flex flex-wrap gap-sm shrink-0">
+            <a href="../vol-available-desktop/WarmBridgeVolAvailableDesktop.html" class="px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Find Available Pickups</a>
+            <a href="../vol-active-desktop/WarmBridgeVolActiveDesktop.html" class="px-md py-sm rounded-btn bg-warm-amber text-on-warm-amber font-label text-label-md">View Active Tasks</a>
+            <a href="../vol-history-desktop/WarmBridgeVolHistoryDesktop.html" class="px-md py-sm rounded-btn border border-light-border bg-light-surface text-light-on-surface font-label text-label-md">View Delivery History</a>
+          </div>
+        </section>
+
+        <!-- Volunteer Metrics -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-md">
+          <div class="bg-light-surface border border-light-border rounded-lg p-base">
+            <p class="font-label text-label-sm text-light-on-surface-muted">Available Pickups</p>
+            <p class="font-display text-headline-md text-primary-blue tabular-nums">2</p>
+          </div>
+          <div class="bg-light-surface border border-light-border rounded-lg p-base">
+            <p class="font-label text-label-sm text-light-on-surface-muted">Claimed Tasks</p>
+            <p class="font-display text-headline-md text-on-amber-tint tabular-nums">1</p>
+          </div>
+          <div class="bg-light-surface border border-light-border rounded-lg p-base">
+            <p class="font-label text-label-sm text-light-on-surface-muted">In Transit</p>
+            <p class="font-display text-headline-md tabular-nums">0</p>
+          </div>
+          <div class="bg-light-surface border border-light-border rounded-lg p-base">
+            <p class="font-label text-label-sm text-light-on-surface-muted">Completed Deliveries</p>
+            <p class="font-display text-headline-md text-success tabular-nums">14</p>
+          </div>
+          <div class="bg-light-surface border border-light-border rounded-lg p-base">
+            <p class="font-label text-label-sm text-light-on-surface-muted">Verified Blankets</p>
+            <p class="font-display text-headline-md text-success tabular-nums">70</p>
+          </div>
+        </section>
+
+        <!-- Active Task + Safe Delivery Explanation -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-lg">
+          <div class="lg:col-span-2 bg-light-surface border border-light-border rounded-lg shadow-sm overflow-hidden">
+            <div class="px-lg py-md border-b border-light-border flex items-center justify-between">
+              <h3 class="font-headline text-title-md">Active Pickup Task</h3>
+              <a href="../vol-active-desktop/WarmBridgeVolActiveDesktop.html" class="font-label text-label-sm text-primary-blue">Open Task</a>
+            </div>
+            <div class="p-lg flex flex-col sm:flex-row sm:items-center justify-between gap-md">
+              <div>
+                <p class="font-label text-label-md">WB-T001 • 5 Blankets</p>
+                <p class="font-body text-body-sm text-light-on-surface-muted">Central Collection Centre → Community Shelter</p>
+                <p class="font-body text-body-sm text-on-amber-tint mt-xs">Awaiting centre physical handover • Claim expires in 1h 45m</p>
+              </div>
+              <a href="../vol-active-desktop/WarmBridgeVolActiveDesktop.html" class="px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-sm shrink-0">View Task</a>
+            </div>
+          </div>
+
+          <div class="bg-primary-tint border border-light-border rounded-lg p-lg flex flex-col gap-sm">
+            <div class="flex items-center gap-sm">
+              <i data-lucide="shield-check" class="w-5 h-5 text-primary-blue" aria-hidden="true"></i>
+              <h3 class="font-headline text-title-md text-on-primary-tint">Safe &amp; Verified Delivery</h3>
+            </div>
+            <p class="font-body text-body-sm text-on-primary-tint">1. Centre Manager confirms physical handover.<br>2. Deliver blankets to the destination shelter.<br>3. Generate a 6-digit code at arrival for the Shelter Manager to verify.</p>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+
+</body></html>
