@@ -38,13 +38,20 @@ function resolveMembershipTarget(
 ): string {
   if (role === "SUPER_ADMIN") return "/admin/applications";
   if (role === "NGO_ADMIN")
-    return `/ngo/volunteers?orgId=${encodeURIComponent(organisationId)}`;
+    return `/ngo/overview?orgId=${encodeURIComponent(organisationId)}`;
   if (role === "CENTRE_MANAGER") {
     const qs = new URLSearchParams({
       orgId: organisationId,
       ...(scopeId ? { centreId: scopeId } : {})
     });
     return `/centre?${qs.toString()}`;
+  }
+  if (role === "SHELTER_MANAGER") {
+    const qs = new URLSearchParams({
+      orgId: organisationId,
+      ...(scopeId ? { shelterId: scopeId } : {})
+    });
+    return `/shelter?${qs.toString()}`;
   }
   if (role === "VOLUNTEER") return "/volunteer/status";
   return "/donor";

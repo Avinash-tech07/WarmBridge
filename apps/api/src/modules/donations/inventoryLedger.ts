@@ -195,3 +195,80 @@ export function applyAcceptedInventoryDelta(
   assertInventoryInvariant(next);
   return next;
 }
+
+/**
+ * Reserves available blanket stock atomically during NGO allocation (available -> reserved).
+ * Throws STOCK_INSUFFICIENT (409) when available < quantity.
+ */
+export function applyReserveInventoryDelta(
+  current: InventoryBalanceRecord | null,
+  params: {
+    qty: number;
+    nowIso: string;
+  }
+): InventoryBalanceRecord {
+  if (!current) {
+    throw new AppError(
+      409,
+      "STOCK_INSUFFICIENT",
+      "No accepted blanket stock exists at the selected collection centre."
+    );
+  }
+  assertInventoryInvariant(current);
+
+  if (current.available < params.qty) {
+    throw new AppError(
+      409,
+      "STOCK_INSUFFICIENT",
+      `Insufficient available blankets at centre (available: ${current.available}, requested: ${params.qty}).`
+    );
+  }
+
+  const next: InventoryBalanceRecord = {
+    ...current,
+    available: current.available - params.qty,
+    reserved: current.reserved + params.qty,
+    version: current.version + 1,
+    updatedAt: params.nowIso
+  };
+  assertInventoryInvariant(next);
+  return next;
+}
+
+/**
+ * Restores pre-handover reserved stock back to available on safe allocation cancellation.
+ */
+export function applyReleaseReservedInventoryDelta(
+  current: InventoryBalanceRecord | null,
+  params: {
+    qty: number;
+    nowIso: string;
+  }
+): InventoryBalanceRecord {
+  if (!current) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      "Inventory balance record was not found for this allocation."
+    );
+  }
+  assertInventoryInvariant(current);
+
+  if (current.reserved < params.qty) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      "Reserved stock is insufficient to release this allocation."
+    );
+  }
+
+  const next: InventoryBalanceRecord = {
+    ...current,
+    available: current.available + params.qty,
+    reserved: current.reserved - params.qty,
+    version: current.version + 1,
+    updatedAt: params.nowIso
+  };
+  assertInventoryInvariant(next);
+  return next;
+}

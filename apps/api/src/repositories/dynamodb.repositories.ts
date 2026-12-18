@@ -9,6 +9,8 @@ import {
   UpdateCommand
 } from "@aws-sdk/lib-dynamodb";
 import type {
+  AllocationRecord,
+  AllocationStatus,
   AllowedUploadContentType,
   AuditEventRecord,
   CentreRecord,
@@ -29,8 +31,14 @@ import type {
   OrganisationRecord,
   OrganisationReviewDecision,
   OrganisationStatus,
+  PickupTaskRecord,
+  PickupTaskStatus,
   Role,
   ShelterRecord,
+  ShelterRequestRecord,
+  ShelterRequestReviewDecision,
+  ShelterRequestStatus,
+  ShelterRequestUrgency,
   UploadPurpose,
   UploadRecord,
   UploadStatus,
@@ -39,6 +47,8 @@ import type {
   VolunteerApplicationStatus
 } from "../domain/types.js";
 import {
+  allocationGsi2Keys,
+  allocationKey,
   auditEventKey,
   centreKey,
   donationGsi1Keys,
@@ -58,8 +68,13 @@ import {
   organisationGsi3Keys,
   organisationMetaKey,
   orgRegistrationUniqueKey,
+  pickupTaskGsi2Keys,
+  pickupTaskKey,
   PLATFORM_ORGANISATION_ID,
   shelterKey,
+  shelterRequestGsi2Keys,
+  shelterRequestGsi3Keys,
+  shelterRequestKey,
   uploadRecordKey,
   userProfileKey,
   volunteerApplicationGsi1Keys,
@@ -70,10 +85,14 @@ import {
 import { AppError } from "../middleware/errorHandler.js";
 import {
   applyAcceptedInventoryDelta,
+  applyReleaseReservedInventoryDelta,
+  applyReserveInventoryDelta,
   assertInventoryInvariant,
   createEmptyInventoryBalance
 } from "../modules/donations/inventoryLedger.js";
 import type {
+  AllocationCommitResult,
+  AllocationRepository,
   ApiRepositories,
   AuditRepository,
   CentreRepository,
@@ -85,7 +104,10 @@ import type {
   InvitationRepository,
   MembershipRepository,
   OrganisationRepository,
+  PickupTaskRepository,
   ShelterRepository,
+  ShelterRequestMutationResult,
+  ShelterRequestRepository,
   UploadRepository,
   UpsertUserProfileInput,
   UserRepository,
@@ -2831,6 +2853,1196 @@ export class DynamoDonationRepository implements DonationRepository {
   }
 }
 
+function mapShelterRequestItem(
+  item: Record<string, unknown>
+): ShelterRequestRecord {
+  return {
+    requestId: String(item.requestId),
+    organisationId: String(item.organisationId),
+    shelterId: String(item.shelterId),
+    shelterName:
+      typeof item.shelterName === "string" ? item.shelterName : undefined,
+    category: String(item.category) as DonationCategory,
+    requestedQty: Number(item.requestedQty),
+    approvedQty: Number(item.approvedQty),
+    allocatedQty: Number(item.allocatedQty),
+    fulfilledQty: Number(item.fulfilledQty),
+    status: String(item.status) as ShelterRequestStatus,
+    urgency:
+      typeof item.urgency === "string"
+        ? (item.urgency as ShelterRequestUrgency)
+        : undefined,
+    note: typeof item.note === "string" ? item.note : undefined,
+    reason: typeof item.reason === "string" ? item.reason : undefined,
+    requestedBy: String(item.requestedBy),
+    reviewedBy:
+      typeof item.reviewedBy === "string" ? item.reviewedBy : undefined,
+    reviewedAt:
+      typeof item.reviewedAt === "string" ? item.reviewedAt : undefined,
+    cancelledBy:
+      typeof item.cancelledBy === "string" ? item.cancelledBy : undefined,
+    cancelledAt:
+      typeof item.cancelledAt === "string" ? item.cancelledAt : undefined,
+    createdAt: String(item.createdAt),
+    updatedAt: String(item.updatedAt)
+  };
+}
+
+function mapAllocationItem(item: Record<string, unknown>): AllocationRecord {
+  return {
+    allocationId: String(item.allocationId),
+    organisationId: String(item.organisationId),
+    requestId: String(item.requestId),
+    centreId: String(item.centreId),
+    centreName:
+      typeof item.centreName === "string" ? item.centreName : undefined,
+    shelterId: String(item.shelterId),
+    shelterName:
+      typeof item.shelterName === "string" ? item.shelterName : undefined,
+    category: String(item.category) as DonationCategory,
+    quantity: Number(item.quantity),
+    taskId: String(item.taskId),
+    status: String(item.status) as AllocationStatus,
+    cancelReason:
+      typeof item.cancelReason === "string" ? item.cancelReason : undefined,
+    cancelledBy:
+      typeof item.cancelledBy === "string" ? item.cancelledBy : undefined,
+    cancelledAt:
+      typeof item.cancelledAt === "string" ? item.cancelledAt : undefined,
+    createdBy: String(item.createdBy),
+    createdAt: String(item.createdAt),
+    updatedAt: String(item.updatedAt)
+  };
+}
+
+function mapPickupTaskItem(item: Record<string, unknown>): PickupTaskRecord {
+  return {
+    taskId: String(item.taskId),
+    organisationId: String(item.organisationId),
+    allocationId: String(item.allocationId),
+    requestId: String(item.requestId),
+    centreId: String(item.centreId),
+    centreName:
+      typeof item.centreName === "string" ? item.centreName : undefined,
+    shelterId: String(item.shelterId),
+    shelterName:
+      typeof item.shelterName === "string" ? item.shelterName : undefined,
+    category: String(item.category) as DonationCategory,
+    quantity: Number(item.quantity),
+    volunteerId:
+      typeof item.volunteerId === "string" ? item.volunteerId : undefined,
+    status: String(item.status) as PickupTaskStatus,
+    claimedAt:
+      typeof item.claimedAt === "string" ? item.claimedAt : undefined,
+    claimExpiresAt:
+      typeof item.claimExpiresAt === "string"
+        ? item.claimExpiresAt
+        : undefined,
+    pickedUpAt:
+      typeof item.pickedUpAt === "string" ? item.pickedUpAt : undefined,
+    deliveredAt:
+      typeof item.deliveredAt === "string" ? item.deliveredAt : undefined,
+    cancelledAt:
+      typeof item.cancelledAt === "string" ? item.cancelledAt : undefined,
+    createdAt: String(item.createdAt),
+    updatedAt: String(item.updatedAt)
+  };
+}
+
+async function resolveIdempotentReplayHelper(
+  idempotencyRepo: IdempotencyRepository,
+  idempotency: IdempotencyRecord
+): Promise<{
+  replayed: true;
+  storedStatusCode: number;
+  storedResponseBody: unknown;
+} | null> {
+  const existing = await idempotencyRepo.get({
+    actorId: idempotency.actorId,
+    orgScope: idempotency.orgScope,
+    operation: idempotency.operation,
+    idempotencyKey: idempotency.idempotencyKey
+  });
+  if (!existing) return null;
+  if (existing.requestHash !== idempotency.requestHash) {
+    throw new AppError(
+      409,
+      "IDEMPOTENCY_CONFLICT",
+      "Idempotency-Key was reused with a different request payload."
+    );
+  }
+  return {
+    replayed: true,
+    storedStatusCode: existing.statusCode,
+    storedResponseBody: existing.responseBody
+  };
+}
+
+export class DynamoShelterRequestRepository
+  implements ShelterRequestRepository
+{
+  constructor(
+    private readonly docClient: DynamoDBDocumentClient,
+    private readonly tableName: string,
+    private readonly idempotencyRepo: IdempotencyRepository
+  ) {}
+
+  async getById(
+    organisationId: string,
+    requestId: string
+  ): Promise<ShelterRequestRecord | null> {
+    const res = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: shelterRequestKey(organisationId, requestId),
+        ConsistentRead: true
+      })
+    );
+    return res.Item ? mapShelterRequestItem(res.Item) : null;
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: { shelterId?: string; status?: ShelterRequestStatus }
+  ): Promise<ShelterRequestRecord[]> {
+    if (filters?.shelterId) {
+      const res = await this.docClient.send(
+        new QueryCommand({
+          TableName: this.tableName,
+          IndexName: "GSI2",
+          KeyConditionExpression: filters.status
+            ? "GSI2PK = :gsi2pk AND begins_with(GSI2SK, :status)"
+            : "GSI2PK = :gsi2pk",
+          ExpressionAttributeValues: {
+            ":gsi2pk": `SCOPE#${organisationId}#${filters.shelterId}#REQUEST`,
+            ...(filters.status ? { ":status": `${filters.status}#` } : {})
+          },
+          ScanIndexForward: false
+        })
+      );
+      const keys = (res.Items ?? []).map((item) => ({
+        PK: String(item.PK),
+        SK: String(item.SK)
+      }));
+      if (keys.length === 0) return [];
+      const batch = await this.docClient.send(
+        new BatchGetCommand({
+          RequestItems: {
+            [this.tableName]: { Keys: keys, ConsistentRead: true }
+          }
+        })
+      );
+      return (batch.Responses?.[this.tableName] ?? [])
+        .map(mapShelterRequestItem)
+        .filter((r) => (filters.status ? r.status === filters.status : true))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":pk": `ORG#${organisationId}`,
+          ":prefix": "REQUEST#"
+        },
+        ConsistentRead: true
+      })
+    );
+    return (res.Items ?? [])
+      .map(mapShelterRequestItem)
+      .filter((r) => (filters?.status ? r.status === filters.status : true))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async createAtomic(params: {
+    request: ShelterRequestRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<ShelterRequestMutationResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return { request: params.request, ...replay };
+    }
+
+    const { request } = params;
+    const gsi2 = shelterRequestGsi2Keys({
+      orgId: request.organisationId,
+      shelterId: request.shelterId,
+      status: request.status,
+      createdAt: request.createdAt,
+      requestId: request.requestId
+    });
+    const gsi3 = shelterRequestGsi3Keys({
+      orgId: request.organisationId,
+      status: request.status,
+      createdAt: request.createdAt,
+      requestId: request.requestId
+    });
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...shelterRequestKey(request.organisationId, request.requestId),
+                  ...gsi2,
+                  ...gsi3,
+                  ...request
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, params.idempotency)
+          ]
+        })
+      );
+      return { request };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) return { request, ...concurrent };
+        throw new AppError(409, "CONFLICT", "Duplicate shelter request.");
+      }
+      throw error;
+    }
+  }
+
+  async reviewAtomic(params: {
+    organisationId: string;
+    requestId: string;
+    decision: ShelterRequestReviewDecision;
+    approvedQty: number;
+    reviewerId: string;
+    reason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<ShelterRequestMutationResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      const existing = await this.getById(
+        params.organisationId,
+        params.requestId
+      );
+      return { request: existing as ShelterRequestRecord, ...replay };
+    }
+
+    const current = await this.getById(params.organisationId, params.requestId);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Shelter request not found.");
+    }
+    if (current.status !== "SUBMITTED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only SUBMITTED shelter requests can be reviewed."
+      );
+    }
+
+    const nextStatus: ShelterRequestStatus =
+      params.decision === "APPROVE"
+        ? "APPROVED"
+        : params.decision === "PARTIALLY_APPROVE"
+          ? "PARTIALLY_APPROVED"
+          : "REJECTED";
+
+    const updated: ShelterRequestRecord = {
+      ...current,
+      approvedQty: params.decision === "REJECT" ? 0 : params.approvedQty,
+      status: nextStatus,
+      reason: params.reason ?? current.reason,
+      reviewedBy: params.reviewerId,
+      reviewedAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+    const nextGsi2 = shelterRequestGsi2Keys({
+      orgId: current.organisationId,
+      shelterId: current.shelterId,
+      status: nextStatus,
+      createdAt: current.createdAt,
+      requestId: current.requestId
+    });
+    const nextGsi3 = shelterRequestGsi3Keys({
+      orgId: current.organisationId,
+      status: nextStatus,
+      createdAt: current.createdAt,
+      requestId: current.requestId
+    });
+
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: { data: { request: updated } }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: shelterRequestKey(params.organisationId, params.requestId),
+                UpdateExpression:
+                  "SET #status = :nextStatus, approvedQty = :approvedQty, reviewedBy = :reviewerId, reviewedAt = :nowIso, updatedAt = :nowIso, GSI2SK = :gsi2sk, GSI3SK = :gsi3sk" +
+                  (params.reason !== undefined ? ", reason = :reason" : ""),
+                ConditionExpression:
+                  "attribute_exists(PK) AND #status = :submitted",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":submitted": "SUBMITTED",
+                  ":nextStatus": nextStatus,
+                  ":approvedQty": updated.approvedQty,
+                  ":reviewerId": params.reviewerId,
+                  ":nowIso": params.nowIso,
+                  ":gsi2sk": nextGsi2.GSI2SK,
+                  ":gsi3sk": nextGsi3.GSI3SK,
+                  ...(params.reason !== undefined
+                    ? { ":reason": params.reason }
+                    : {})
+                }
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+      return { request: updated };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) return { request: updated, ...concurrent };
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Shelter request review conflicted with an already completed review."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async cancelUnallocatedAtomic(params: {
+    organisationId: string;
+    requestId: string;
+    actorId: string;
+    expectedShelterId?: string;
+    reason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<ShelterRequestMutationResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      const existing = await this.getById(
+        params.organisationId,
+        params.requestId
+      );
+      return { request: existing as ShelterRequestRecord, ...replay };
+    }
+
+    const current = await this.getById(params.organisationId, params.requestId);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Shelter request not found.");
+    }
+    if (
+      params.expectedShelterId &&
+      current.shelterId !== params.expectedShelterId
+    ) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Shelter request does not belong to your assigned shelter."
+      );
+    }
+    if (
+      current.status !== "SUBMITTED" &&
+      current.status !== "APPROVED" &&
+      current.status !== "PARTIALLY_APPROVED"
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only SUBMITTED, APPROVED, or PARTIALLY_APPROVED requests can be cancelled."
+      );
+    }
+
+    if (current.allocatedQty > 0 && current.approvedQty <= current.allocatedQty) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Request has no unallocated remaining quantity; cancel eligible pre-handover allocations first."
+      );
+    }
+
+    const cancellingRemainderOnly = current.allocatedQty > 0;
+    const nextStatus: ShelterRequestStatus = cancellingRemainderOnly
+      ? current.fulfilledQty >= current.allocatedQty
+        ? "FULFILLED"
+        : "PARTIALLY_APPROVED"
+      : "CANCELLED";
+    const nextApprovedQty = cancellingRemainderOnly ? current.allocatedQty : 0;
+
+    const updated: ShelterRequestRecord = {
+      ...current,
+      approvedQty: nextApprovedQty,
+      status: nextStatus,
+      reason: params.reason ?? current.reason,
+      cancelledBy: params.actorId,
+      cancelledAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+    const nextGsi2 = shelterRequestGsi2Keys({
+      orgId: current.organisationId,
+      shelterId: current.shelterId,
+      status: nextStatus,
+      createdAt: current.createdAt,
+      requestId: current.requestId
+    });
+    const nextGsi3 = shelterRequestGsi3Keys({
+      orgId: current.organisationId,
+      status: nextStatus,
+      createdAt: current.createdAt,
+      requestId: current.requestId
+    });
+
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: { data: { request: updated } }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: shelterRequestKey(params.organisationId, params.requestId),
+                UpdateExpression:
+                  "SET #status = :nextStatus, approvedQty = :nextApproved, cancelledBy = :actorId, cancelledAt = :nowIso, updatedAt = :nowIso, GSI2SK = :gsi2sk, GSI3SK = :gsi3sk" +
+                  (params.reason !== undefined ? ", reason = :reason" : ""),
+                ConditionExpression: cancellingRemainderOnly
+                  ? "attribute_exists(PK) AND allocatedQty = :expectedAlloc AND approvedQty > :expectedAlloc"
+                  : "attribute_exists(PK) AND allocatedQty = :zero AND (#status = :sub OR #status = :app OR #status = :part)",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":nextStatus": nextStatus,
+                  ":nextApproved": nextApprovedQty,
+                  ":actorId": params.actorId,
+                  ":nowIso": params.nowIso,
+                  ":gsi2sk": nextGsi2.GSI2SK,
+                  ":gsi3sk": nextGsi3.GSI3SK,
+                  ...(cancellingRemainderOnly
+                    ? { ":expectedAlloc": current.allocatedQty }
+                    : {
+                        ":zero": 0,
+                        ":sub": "SUBMITTED",
+                        ":app": "APPROVED",
+                        ":part": "PARTIALLY_APPROVED"
+                      }),
+                  ...(params.reason !== undefined
+                    ? { ":reason": params.reason }
+                    : {})
+                }
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+      return { request: updated };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) return { request: updated, ...concurrent };
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Shelter request cancellation conflicted with an allocation update."
+        );
+      }
+      throw error;
+    }
+  }
+}
+
+export class DynamoPickupTaskRepository implements PickupTaskRepository {
+  constructor(
+    private readonly docClient: DynamoDBDocumentClient,
+    private readonly tableName: string
+  ) {}
+
+  async getById(
+    organisationId: string,
+    taskId: string
+  ): Promise<PickupTaskRecord | null> {
+    const res = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: pickupTaskKey(organisationId, taskId),
+        ConsistentRead: true
+      })
+    );
+    return res.Item ? mapPickupTaskItem(res.Item) : null;
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: {
+      status?: PickupTaskStatus;
+      centreId?: string;
+      shelterId?: string;
+      volunteerId?: string;
+    }
+  ): Promise<PickupTaskRecord[]> {
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":pk": `ORG#${organisationId}`,
+          ":prefix": "TASK#"
+        },
+        ConsistentRead: true
+      })
+    );
+
+    return (res.Items ?? [])
+      .map(mapPickupTaskItem)
+      .filter((t) => (filters?.status ? t.status === filters.status : true))
+      .filter((t) =>
+        filters?.centreId ? t.centreId === filters.centreId : true
+      )
+      .filter((t) =>
+        filters?.shelterId ? t.shelterId === filters.shelterId : true
+      )
+      .filter((t) =>
+        filters?.volunteerId ? t.volunteerId === filters.volunteerId : true
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+}
+
+export class DynamoAllocationRepository implements AllocationRepository {
+  constructor(
+    private readonly docClient: DynamoDBDocumentClient,
+    private readonly tableName: string,
+    private readonly requestRepo: DynamoShelterRequestRepository,
+    private readonly inventoryRepo: DynamoInventoryRepository,
+    private readonly taskRepo: DynamoPickupTaskRepository,
+    private readonly idempotencyRepo: IdempotencyRepository
+  ) {}
+
+  async getById(
+    organisationId: string,
+    allocationId: string
+  ): Promise<AllocationRecord | null> {
+    const res = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: allocationKey(organisationId, allocationId),
+        ConsistentRead: true
+      })
+    );
+    return res.Item ? mapAllocationItem(res.Item) : null;
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: { requestId?: string; centreId?: string; status?: AllocationStatus }
+  ): Promise<AllocationRecord[]> {
+    if (filters?.requestId) {
+      const res = await this.docClient.send(
+        new QueryCommand({
+          TableName: this.tableName,
+          IndexName: "GSI2",
+          KeyConditionExpression: filters.status
+            ? "GSI2PK = :gsi2pk AND begins_with(GSI2SK, :status)"
+            : "GSI2PK = :gsi2pk",
+          ExpressionAttributeValues: {
+            ":gsi2pk": `SCOPE#${organisationId}#${filters.requestId}#ALLOCATION`,
+            ...(filters.status ? { ":status": `${filters.status}#` } : {})
+          },
+          ScanIndexForward: false
+        })
+      );
+      const keys = (res.Items ?? []).map((item) => ({
+        PK: String(item.PK),
+        SK: String(item.SK)
+      }));
+      if (keys.length === 0) return [];
+      const batch = await this.docClient.send(
+        new BatchGetCommand({
+          RequestItems: {
+            [this.tableName]: { Keys: keys, ConsistentRead: true }
+          }
+        })
+      );
+      return (batch.Responses?.[this.tableName] ?? [])
+        .map(mapAllocationItem)
+        .filter((a) => (filters.centreId ? a.centreId === filters.centreId : true))
+        .filter((a) => (filters.status ? a.status === filters.status : true))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":pk": `ORG#${organisationId}`,
+          ":prefix": "ALLOCATION#"
+        },
+        ConsistentRead: true
+      })
+    );
+    return (res.Items ?? [])
+      .map(mapAllocationItem)
+      .filter((a) => (filters?.centreId ? a.centreId === filters.centreId : true))
+      .filter((a) => (filters?.status ? a.status === filters.status : true))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async allocateAtomic(params: {
+    allocation: AllocationRecord;
+    task: PickupTaskRecord;
+    movement: InventoryMovementRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<AllocationCommitResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return {
+        allocation: params.allocation,
+        task: params.task,
+        balance: createEmptyInventoryBalance(
+          params.allocation.organisationId,
+          params.allocation.centreId,
+          params.allocation.category,
+          params.allocation.updatedAt
+        ),
+        request: {} as ShelterRequestRecord,
+        ...replay
+      };
+    }
+
+    const { allocation, task } = params;
+    const request = await this.requestRepo.getById(
+      allocation.organisationId,
+      allocation.requestId
+    );
+    if (!request) {
+      throw new AppError(404, "NOT_FOUND", "Shelter request not found.");
+    }
+    if (
+      request.status !== "APPROVED" &&
+      request.status !== "PARTIALLY_APPROVED"
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only APPROVED or PARTIALLY_APPROVED requests may be allocated."
+      );
+    }
+    if (request.allocatedQty + allocation.quantity > request.approvedQty) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        `Allocation quantity (${allocation.quantity}) exceeds remaining approved request demand (${request.approvedQty - request.allocatedQty}).`
+      );
+    }
+
+    const balance = await this.inventoryRepo.getBalance(
+      allocation.organisationId,
+      allocation.centreId,
+      allocation.category
+    );
+    const nextBalance = applyReserveInventoryDelta(balance, {
+      qty: allocation.quantity,
+      nowIso: allocation.updatedAt
+    });
+    const nextRequest: ShelterRequestRecord = {
+      ...request,
+      allocatedQty: request.allocatedQty + allocation.quantity,
+      updatedAt: allocation.updatedAt
+    };
+
+    const allocGsi2 = allocationGsi2Keys({
+      orgId: allocation.organisationId,
+      requestId: allocation.requestId,
+      status: allocation.status,
+      createdAt: allocation.createdAt,
+      allocationId: allocation.allocationId
+    });
+    const taskGsi2 = pickupTaskGsi2Keys({
+      orgId: task.organisationId,
+      status: task.status,
+      createdAt: task.createdAt,
+      taskId: task.taskId
+    });
+
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          allocation,
+          task,
+          balance: nextBalance,
+          request: nextRequest
+        }
+      }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: inventoryBalanceKey(
+                  allocation.organisationId,
+                  allocation.centreId,
+                  allocation.category
+                ),
+                UpdateExpression:
+                  "SET available = :nextAvail, reserved = :nextRes, #ver = :nextVer, updatedAt = :nowIso",
+                ConditionExpression:
+                  "attribute_exists(PK) AND #ver = :expectedVer AND available >= :qty",
+                ExpressionAttributeNames: { "#ver": "version" },
+                ExpressionAttributeValues: {
+                  ":nextAvail": nextBalance.available,
+                  ":nextRes": nextBalance.reserved,
+                  ":nextVer": nextBalance.version,
+                  ":expectedVer": balance!.version,
+                  ":qty": allocation.quantity,
+                  ":nowIso": allocation.updatedAt
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: shelterRequestKey(
+                  request.organisationId,
+                  request.requestId
+                ),
+                UpdateExpression:
+                  "SET allocatedQty = :nextAlloc, updatedAt = :nowIso",
+                ConditionExpression:
+                  "attribute_exists(PK) AND allocatedQty = :expectedAlloc AND approvedQty >= :nextAlloc AND (#status = :app OR #status = :part)",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":nextAlloc": nextRequest.allocatedQty,
+                  ":expectedAlloc": request.allocatedQty,
+                  ":nowIso": allocation.updatedAt,
+                  ":app": "APPROVED",
+                  ":part": "PARTIALLY_APPROVED"
+                }
+              }
+            },
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...allocationKey(
+                    allocation.organisationId,
+                    allocation.allocationId
+                  ),
+                  ...allocGsi2,
+                  ...allocation
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...pickupTaskKey(task.organisationId, task.taskId),
+                  ...taskGsi2,
+                  ...task
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...inventoryMovementKey(
+                    params.movement.organisationId,
+                    params.movement.centreId,
+                    params.movement.category,
+                    params.movement.timestamp,
+                    params.movement.movementId
+                  ),
+                  ...inventoryMovementGsi2Keys({
+                    orgId: params.movement.organisationId,
+                    centreId: params.movement.centreId,
+                    category: params.movement.category,
+                    timestamp: params.movement.timestamp,
+                    movementId: params.movement.movementId
+                  }),
+                  ...params.movement
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+
+      return {
+        allocation,
+        task,
+        balance: nextBalance,
+        request: nextRequest
+      };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) {
+          return {
+            allocation,
+            task,
+            balance: nextBalance,
+            request: nextRequest,
+            ...concurrent
+          };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Allocation conflicted with concurrent inventory or request changes."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async cancelPreHandoverAtomic(params: {
+    organisationId: string;
+    allocationId: string;
+    actorId: string;
+    reason?: string;
+    nowIso: string;
+    movement: InventoryMovementRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<AllocationCommitResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return {
+        allocation: {} as AllocationRecord,
+        task: {} as PickupTaskRecord,
+        balance: {} as InventoryBalanceRecord,
+        request: {} as ShelterRequestRecord,
+        ...replay
+      };
+    }
+
+    const currentAlloc = await this.getById(
+      params.organisationId,
+      params.allocationId
+    );
+    if (!currentAlloc) {
+      throw new AppError(404, "NOT_FOUND", "Allocation not found.");
+    }
+    const currentTask = await this.taskRepo.getById(
+      params.organisationId,
+      currentAlloc.taskId
+    );
+    if (!currentTask) {
+      throw new AppError(404, "NOT_FOUND", "Associated pickup task not found.");
+    }
+
+    if (
+      currentAlloc.status === "PICKUP_IN_PROGRESS" ||
+      currentTask.status === "IN_TRANSIT"
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Cannot cancel an allocation after handover or while IN_TRANSIT."
+      );
+    }
+    if (currentAlloc.status !== "RESERVED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only RESERVED allocations prior to handover can be cancelled."
+      );
+    }
+    if (currentTask.status !== "AVAILABLE" && currentTask.status !== "CLAIMED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Pickup task state does not allow cancellation."
+      );
+    }
+
+    const currentRequest = await this.requestRepo.getById(
+      params.organisationId,
+      currentAlloc.requestId
+    );
+    if (!currentRequest) {
+      throw new AppError(404, "NOT_FOUND", "Associated shelter request not found.");
+    }
+
+    const balance = await this.inventoryRepo.getBalance(
+      params.organisationId,
+      currentAlloc.centreId,
+      currentAlloc.category
+    );
+    const nextBalance = applyReleaseReservedInventoryDelta(balance, {
+      qty: currentAlloc.quantity,
+      nowIso: params.nowIso
+    });
+
+    const nextAllocation: AllocationRecord = {
+      ...currentAlloc,
+      status: "CANCELLED",
+      cancelReason: params.reason ?? currentAlloc.cancelReason,
+      cancelledBy: params.actorId,
+      cancelledAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+    const nextTask: PickupTaskRecord = {
+      ...currentTask,
+      status: "CANCELLED",
+      volunteerId: undefined,
+      claimedAt: undefined,
+      claimExpiresAt: undefined,
+      cancelledAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+    const nextRequest: ShelterRequestRecord = {
+      ...currentRequest,
+      allocatedQty: Math.max(
+        0,
+        currentRequest.allocatedQty - currentAlloc.quantity
+      ),
+      updatedAt: params.nowIso
+    };
+
+    const allocGsi2 = allocationGsi2Keys({
+      orgId: currentAlloc.organisationId,
+      requestId: currentAlloc.requestId,
+      status: "CANCELLED",
+      createdAt: currentAlloc.createdAt,
+      allocationId: currentAlloc.allocationId
+    });
+    const taskGsi2 = pickupTaskGsi2Keys({
+      orgId: currentTask.organisationId,
+      status: "CANCELLED",
+      createdAt: currentTask.createdAt,
+      taskId: currentTask.taskId
+    });
+
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          allocation: nextAllocation,
+          task: nextTask,
+          balance: nextBalance,
+          request: nextRequest
+        }
+      }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: inventoryBalanceKey(
+                  currentAlloc.organisationId,
+                  currentAlloc.centreId,
+                  currentAlloc.category
+                ),
+                UpdateExpression:
+                  "SET available = :nextAvail, reserved = :nextRes, #ver = :nextVer, updatedAt = :nowIso",
+                ConditionExpression:
+                  "attribute_exists(PK) AND #ver = :expectedVer AND reserved >= :qty",
+                ExpressionAttributeNames: { "#ver": "version" },
+                ExpressionAttributeValues: {
+                  ":nextAvail": nextBalance.available,
+                  ":nextRes": nextBalance.reserved,
+                  ":nextVer": nextBalance.version,
+                  ":expectedVer": balance!.version,
+                  ":qty": currentAlloc.quantity,
+                  ":nowIso": params.nowIso
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: allocationKey(
+                  currentAlloc.organisationId,
+                  currentAlloc.allocationId
+                ),
+                UpdateExpression:
+                  "SET #status = :cancelled, cancelledBy = :actorId, cancelledAt = :nowIso, updatedAt = :nowIso, GSI2SK = :gsi2sk" +
+                  (params.reason !== undefined
+                    ? ", cancelReason = :reason"
+                    : ""),
+                ConditionExpression:
+                  "attribute_exists(PK) AND #status = :reserved",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":cancelled": "CANCELLED",
+                  ":reserved": "RESERVED",
+                  ":actorId": params.actorId,
+                  ":nowIso": params.nowIso,
+                  ":gsi2sk": allocGsi2.GSI2SK,
+                  ...(params.reason !== undefined
+                    ? { ":reason": params.reason }
+                    : {})
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: pickupTaskKey(
+                  currentTask.organisationId,
+                  currentTask.taskId
+                ),
+                UpdateExpression:
+                  "SET #status = :cancelled, cancelledAt = :nowIso, updatedAt = :nowIso, GSI2SK = :gsi2sk REMOVE volunteerId, claimedAt, claimExpiresAt, GSI1PK, GSI1SK",
+                ConditionExpression:
+                  "attribute_exists(PK) AND (#status = :avail OR #status = :claimed)",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":cancelled": "CANCELLED",
+                  ":avail": "AVAILABLE",
+                  ":claimed": "CLAIMED",
+                  ":nowIso": params.nowIso,
+                  ":gsi2sk": taskGsi2.GSI2SK
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: shelterRequestKey(
+                  currentRequest.organisationId,
+                  currentRequest.requestId
+                ),
+                UpdateExpression:
+                  "SET allocatedQty = :nextAlloc, updatedAt = :nowIso",
+                ConditionExpression:
+                  "attribute_exists(PK) AND allocatedQty = :expectedAlloc AND allocatedQty >= :qty",
+                ExpressionAttributeValues: {
+                  ":nextAlloc": nextRequest.allocatedQty,
+                  ":expectedAlloc": currentRequest.allocatedQty,
+                  ":qty": currentAlloc.quantity,
+                  ":nowIso": params.nowIso
+                }
+              }
+            },
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...inventoryMovementKey(
+                    params.movement.organisationId,
+                    params.movement.centreId,
+                    params.movement.category,
+                    params.movement.timestamp,
+                    params.movement.movementId
+                  ),
+                  ...inventoryMovementGsi2Keys({
+                    orgId: params.movement.organisationId,
+                    centreId: params.movement.centreId,
+                    category: params.movement.category,
+                    timestamp: params.movement.timestamp,
+                    movementId: params.movement.movementId
+                  }),
+                  ...params.movement
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+
+      return {
+        allocation: nextAllocation,
+        task: nextTask,
+        balance: nextBalance,
+        request: nextRequest
+      };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) {
+          return {
+            allocation: nextAllocation,
+            task: nextTask,
+            balance: nextBalance,
+            request: nextRequest,
+            ...concurrent
+          };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Allocation cancellation conflicted with concurrent task or stock update."
+        );
+      }
+      throw error;
+    }
+  }
+}
+
 export function createDynamoRepositories(params: {
   region: string;
   tableName: string;
@@ -2854,6 +4066,20 @@ export function createDynamoRepositories(params: {
     inventory,
     idempotency
   );
+  const shelterRequests = new DynamoShelterRequestRepository(
+    docClient,
+    params.tableName,
+    idempotency
+  );
+  const pickupTasks = new DynamoPickupTaskRepository(docClient, params.tableName);
+  const allocations = new DynamoAllocationRepository(
+    docClient,
+    params.tableName,
+    shelterRequests,
+    inventory,
+    pickupTasks,
+    idempotency
+  );
   return {
     users: new DynamoUserRepository(docClient, params.tableName),
     memberships: new DynamoMembershipRepository(docClient, params.tableName),
@@ -2872,6 +4098,9 @@ export function createDynamoRepositories(params: {
     ),
     donations,
     inventory,
+    shelterRequests,
+    allocations,
+    pickupTasks,
     audits: new DynamoAuditRepository(docClient, params.tableName),
     idempotency
   };
@@ -2943,6 +4172,23 @@ export function createUnconfiguredRepositories(): ApiRepositories {
       getBalance: fail,
       listBalances: fail,
       listMovements: fail
+    },
+    shelterRequests: {
+      getById: fail,
+      listByOrganisation: fail,
+      createAtomic: fail,
+      reviewAtomic: fail,
+      cancelUnallocatedAtomic: fail
+    },
+    allocations: {
+      getById: fail,
+      listByOrganisation: fail,
+      allocateAtomic: fail,
+      cancelPreHandoverAtomic: fail
+    },
+    pickupTasks: {
+      getById: fail,
+      listByOrganisation: fail
     },
     audits: { record: fail, listByOrgScope: fail },
     idempotency: { get: fail, put: fail }

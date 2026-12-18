@@ -1,4 +1,6 @@
 import type {
+  AllocationRecord,
+  AllocationStatus,
   AuditEventRecord,
   CentreRecord,
   DonationCategory,
@@ -15,8 +17,13 @@ import type {
   OrganisationRecord,
   OrganisationReviewDecision,
   OrganisationStatus,
+  PickupTaskRecord,
+  PickupTaskStatus,
   Role,
   ShelterRecord,
+  ShelterRequestRecord,
+  ShelterRequestReviewDecision,
+  ShelterRequestStatus,
   UploadRecord,
   UserProfile,
   VolunteerApplicationRecord,
@@ -273,6 +280,104 @@ export interface InventoryRepository {
   ): Promise<InventoryMovementRecord[]>;
 }
 
+export interface ShelterRequestMutationResult {
+  request: ShelterRequestRecord;
+  replayed?: boolean;
+  storedStatusCode?: number;
+  storedResponseBody?: unknown;
+}
+
+export interface ShelterRequestRepository {
+  getById(
+    organisationId: string,
+    requestId: string
+  ): Promise<ShelterRequestRecord | null>;
+  listByOrganisation(
+    organisationId: string,
+    filters?: { shelterId?: string; status?: ShelterRequestStatus }
+  ): Promise<ShelterRequestRecord[]>;
+  createAtomic(params: {
+    request: ShelterRequestRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<ShelterRequestMutationResult>;
+  reviewAtomic(params: {
+    organisationId: string;
+    requestId: string;
+    decision: ShelterRequestReviewDecision;
+    approvedQty: number;
+    reviewerId: string;
+    reason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<ShelterRequestMutationResult>;
+  cancelUnallocatedAtomic(params: {
+    organisationId: string;
+    requestId: string;
+    actorId: string;
+    expectedShelterId?: string;
+    reason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<ShelterRequestMutationResult>;
+}
+
+export interface AllocationCommitResult {
+  allocation: AllocationRecord;
+  task: PickupTaskRecord;
+  balance: InventoryBalanceRecord;
+  request: ShelterRequestRecord;
+  replayed?: boolean;
+  storedStatusCode?: number;
+  storedResponseBody?: unknown;
+}
+
+export interface AllocationRepository {
+  getById(
+    organisationId: string,
+    allocationId: string
+  ): Promise<AllocationRecord | null>;
+  listByOrganisation(
+    organisationId: string,
+    filters?: { requestId?: string; centreId?: string; status?: AllocationStatus }
+  ): Promise<AllocationRecord[]>;
+  allocateAtomic(params: {
+    allocation: AllocationRecord;
+    task: PickupTaskRecord;
+    movement: InventoryMovementRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<AllocationCommitResult>;
+  cancelPreHandoverAtomic(params: {
+    organisationId: string;
+    allocationId: string;
+    actorId: string;
+    reason?: string;
+    nowIso: string;
+    movement: InventoryMovementRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<AllocationCommitResult>;
+}
+
+export interface PickupTaskRepository {
+  getById(
+    organisationId: string,
+    taskId: string
+  ): Promise<PickupTaskRecord | null>;
+  listByOrganisation(
+    organisationId: string,
+    filters?: {
+      status?: PickupTaskStatus;
+      centreId?: string;
+      shelterId?: string;
+      volunteerId?: string;
+    }
+  ): Promise<PickupTaskRecord[]>;
+}
+
 export interface ApiRepositories {
   users: UserRepository;
   memberships: MembershipRepository;
@@ -284,6 +389,9 @@ export interface ApiRepositories {
   volunteerApplications: VolunteerApplicationRepository;
   donations: DonationRepository;
   inventory: InventoryRepository;
+  shelterRequests: ShelterRequestRepository;
+  allocations: AllocationRepository;
+  pickupTasks: PickupTaskRepository;
   audits: AuditRepository;
   idempotency: IdempotencyRepository;
 }

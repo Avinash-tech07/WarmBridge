@@ -2,9 +2,11 @@ import { Router } from "express";
 import type { ApiRepositories } from "../repositories/contracts.js";
 import { createAuthRouter } from "./auth/auth.routes.js";
 import type { AuthDependencies } from "./auth/cognito.js";
+import { createAllocationsRouter } from "./allocations/allocations.routes.js";
 import { createDonationsRouter } from "./donations/donations.routes.js";
 import { healthRouter } from "./health/health.routes.js";
 import { createInventoryRouter } from "./inventory/inventory.routes.js";
+import { createShelterRequestsRouter } from "./requests/shelterRequests.routes.js";
 import { createMembershipsRouter } from "./memberships/memberships.routes.js";
 import { createOrganisationsRouter } from "./organisations/organisations.routes.js";
 import type { ObjectStorageAdapter } from "./uploads/s3Storage.js";
@@ -89,6 +91,29 @@ export function createApiRouter(deps: {
       centreRepo: deps.repositories.centres,
       membershipRepo: deps.repositories.memberships,
       organisationRepo: deps.repositories.organisations
+    })
+  );
+  router.use(
+    createShelterRequestsRouter({
+      verifier: deps.auth.verifier,
+      shelterRequestRepo: deps.repositories.shelterRequests,
+      allocationRepo: deps.repositories.allocations,
+      shelterRepo: deps.repositories.shelters,
+      organisationRepo: deps.repositories.organisations,
+      membershipRepo: deps.repositories.memberships
+    })
+  );
+  router.use(
+    createAllocationsRouter({
+      verifier: deps.auth.verifier,
+      shelterRequestRepo: deps.repositories.shelterRequests,
+      allocationRepo: deps.repositories.allocations,
+      pickupTaskRepo: deps.repositories.pickupTasks,
+      inventoryRepo: deps.repositories.inventory,
+      centreRepo: deps.repositories.centres,
+      shelterRepo: deps.repositories.shelters,
+      organisationRepo: deps.repositories.organisations,
+      membershipRepo: deps.repositories.memberships
     })
   );
   return router;

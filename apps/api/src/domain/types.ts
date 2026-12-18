@@ -279,6 +279,109 @@ export interface InventoryMovementRecord {
   timestamp: string;
 }
 
+export const SHELTER_REQUEST_STATUSES = [
+  "SUBMITTED",
+  "APPROVED",
+  "PARTIALLY_APPROVED",
+  "REJECTED",
+  "FULFILLED",
+  "CANCELLED"
+] as const;
+export type ShelterRequestStatus = (typeof SHELTER_REQUEST_STATUSES)[number];
+
+export const SHELTER_REQUEST_REVIEW_DECISIONS = [
+  "APPROVE",
+  "PARTIALLY_APPROVE",
+  "REJECT"
+] as const;
+export type ShelterRequestReviewDecision =
+  (typeof SHELTER_REQUEST_REVIEW_DECISIONS)[number];
+
+export const SHELTER_REQUEST_URGENCIES = ["STANDARD", "HIGH", "URGENT"] as const;
+export type ShelterRequestUrgency = (typeof SHELTER_REQUEST_URGENCIES)[number];
+
+export interface ShelterRequestRecord {
+  requestId: string;
+  organisationId: string;
+  shelterId: string;
+  shelterName?: string;
+  category: DonationCategory;
+  requestedQty: number;
+  approvedQty: number;
+  allocatedQty: number;
+  fulfilledQty: number;
+  status: ShelterRequestStatus;
+  urgency?: ShelterRequestUrgency;
+  note?: string;
+  reason?: string;
+  requestedBy: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  cancelledBy?: string;
+  cancelledAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const ALLOCATION_STATUSES = [
+  "RESERVED",
+  "PICKUP_IN_PROGRESS",
+  "DELIVERED",
+  "CANCELLED"
+] as const;
+export type AllocationStatus = (typeof ALLOCATION_STATUSES)[number];
+
+export interface AllocationRecord {
+  allocationId: string;
+  organisationId: string;
+  requestId: string;
+  centreId: string;
+  centreName?: string;
+  shelterId: string;
+  shelterName?: string;
+  category: DonationCategory;
+  quantity: number;
+  taskId: string;
+  status: AllocationStatus;
+  cancelReason?: string;
+  cancelledBy?: string;
+  cancelledAt?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const PICKUP_TASK_STATUSES = [
+  "AVAILABLE",
+  "CLAIMED",
+  "IN_TRANSIT",
+  "DELIVERED",
+  "CANCELLED"
+] as const;
+export type PickupTaskStatus = (typeof PICKUP_TASK_STATUSES)[number];
+
+export interface PickupTaskRecord {
+  taskId: string;
+  organisationId: string;
+  allocationId: string;
+  requestId: string;
+  centreId: string;
+  centreName?: string;
+  shelterId: string;
+  shelterName?: string;
+  category: DonationCategory;
+  quantity: number;
+  volunteerId?: string;
+  status: PickupTaskStatus;
+  claimedAt?: string;
+  claimExpiresAt?: string;
+  pickedUpAt?: string;
+  deliveredAt?: string;
+  cancelledAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface IdempotencyRecord {
   actorId: string;
   orgScope: string;

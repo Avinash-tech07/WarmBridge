@@ -2,21 +2,19 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  ArrowLeftRight,
   Building2,
   CheckCircle2,
   Copy,
   Loader2,
-  LogOut,
   ShieldAlert,
   UserPlus,
-  Users,
   Warehouse,
   Home
 } from "lucide-react";
+import { NgoAdminSidebar } from "@/components/allocations/role-sidebars";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
 import { DashboardContent } from "@/components/layout/containers";
 import { DashboardShell } from "@/components/layout/app-shell";
@@ -48,10 +46,8 @@ import {
   type ShelterSummary,
   type VolunteerApplicationSummary
 } from "@/lib/onboarding-api";
-import { clearSession } from "@/lib/session";
 
 function NgoAdminContent() {
-  const router = useRouter();
   const session = useAuthenticatedSession();
   const searchParams = useSearchParams();
   const queryOrgId = searchParams.get("orgId")?.trim() || null;
@@ -285,44 +281,15 @@ function NgoAdminContent() {
     }
   }
 
-  const sidebar = (
-    <nav aria-label="NGO Admin navigation" className="flex flex-col gap-wb-xs">
-      <Link
-        href="/ngo/volunteers"
-        className="flex items-center gap-wb-sm rounded-btn bg-primary-blue px-wb-md py-wb-sm text-label-md text-on-primary-blue"
-      >
-        <Users size={ICON_SIZES.ui} aria-hidden="true" />
-        <span>Onboarding, Invites &amp; Roster</span>
-      </Link>
-      <Link
-        href="/workspaces"
-        className="flex items-center gap-wb-sm rounded-btn px-wb-md py-wb-sm text-label-md text-light-on-surface-muted hover:bg-light-surface-subtle"
-      >
-        <ArrowLeftRight size={ICON_SIZES.ui} aria-hidden="true" />
-        <span>Switch Workspace</span>
-      </Link>
-    </nav>
-  );
-
-  const sidebarFooter = (
-    <button
-      type="button"
-      onClick={() => {
-        void clearSession().then(() => {
-          router.push("/login?signedOut=1");
-        });
-      }}
-      className="flex w-full items-center gap-wb-sm rounded-btn px-wb-md py-wb-sm text-left text-label-md text-raspberry-pink hover:bg-raspberry-tint"
-    >
-      <LogOut size={ICON_SIZES.ui} aria-hidden="true" />
-      <span>Sign Out</span>
-    </button>
-  );
+  const nav = NgoAdminSidebar({
+    activeRoute: "team",
+    orgId: selectedOrgId ?? undefined
+  });
 
   return (
     <DashboardShell
-      sidebar={sidebar}
-      sidebarFooter={sidebarFooter}
+      sidebar={nav.sidebar}
+      sidebarFooter={nav.footer}
       headerRight={
         <div className="flex items-center gap-wb-sm">
           <StatusPill tone="primary" icon={Building2} label="NGO Admin" />

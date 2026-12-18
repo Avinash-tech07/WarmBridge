@@ -67,8 +67,9 @@ function SidebarFooterActions() {
         variant="ghost"
         size="compact"
         onClick={() => {
-          clearSession();
-          router.push("/login?signedOut=1");
+          void clearSession().then(() => {
+            router.push("/login?signedOut=1");
+          });
         }}
         className="justify-start gap-wb-md px-wb-md py-wb-sm text-label-md text-raspberry-pink hover:bg-raspberry-tint"
       >

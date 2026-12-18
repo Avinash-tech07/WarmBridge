@@ -1,9 +1,12 @@
 import type {
+  AllocationStatus,
   DonationCategory,
   DonationStatus,
   MembershipStatus,
   OrganisationStatus,
+  PickupTaskStatus,
   Role,
+  ShelterRequestStatus,
   VolunteerApplicationStatus
 } from "../domain/types.js";
 
@@ -287,5 +290,85 @@ export function inventoryMovementGsi2Keys(params: {
   return {
     GSI2PK: `SCOPE#${params.orgId}#${params.centreId}#MOVEMENT`,
     GSI2SK: `${params.category}#${params.timestamp}#${params.movementId}`
+  };
+}
+
+export function shelterRequestKey(
+  orgId: string,
+  requestId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `REQUEST#${requestId}`
+  };
+}
+
+export function shelterRequestGsi2Keys(params: {
+  orgId: string;
+  shelterId: string;
+  status: ShelterRequestStatus;
+  createdAt: string;
+  requestId: string;
+}): { GSI2PK: string; GSI2SK: string } {
+  return {
+    GSI2PK: `SCOPE#${params.orgId}#${params.shelterId}#REQUEST`,
+    GSI2SK: `${params.status}#${params.createdAt}#${params.requestId}`
+  };
+}
+
+export function shelterRequestGsi3Keys(params: {
+  orgId: string;
+  status: ShelterRequestStatus;
+  createdAt: string;
+  requestId: string;
+}): { GSI3PK: string; GSI3SK: string } {
+  return {
+    GSI3PK: `ORG_QUEUE#${params.orgId}#REQUEST`,
+    GSI3SK: `${params.status}#${params.createdAt}#${params.requestId}`
+  };
+}
+
+export function allocationKey(
+  orgId: string,
+  allocationId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `ALLOCATION#${allocationId}`
+  };
+}
+
+export function allocationGsi2Keys(params: {
+  orgId: string;
+  requestId: string;
+  status: AllocationStatus;
+  createdAt: string;
+  allocationId: string;
+}): { GSI2PK: string; GSI2SK: string } {
+  return {
+    GSI2PK: `SCOPE#${params.orgId}#${params.requestId}#ALLOCATION`,
+    GSI2SK: `${params.status}#${params.createdAt}#${params.allocationId}`
+  };
+}
+
+export function pickupTaskKey(
+  orgId: string,
+  taskId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `TASK#${taskId}`
+  };
+}
+
+export function pickupTaskGsi2Keys(params: {
+  orgId: string;
+  status: PickupTaskStatus;
+  createdAt: string;
+  taskId: string;
+}): { GSI2PK: string; GSI2SK: string } {
+  return {
+    GSI2PK: `SCOPE#${params.orgId}#ORGANISATION#TASK`,
+    GSI2SK: `${params.status}#${params.createdAt}#${params.taskId}`
   };
 }

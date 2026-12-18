@@ -1,4 +1,6 @@
 import type {
+  AllocationRecord,
+  AllocationStatus,
   AuditEventRecord,
   CentreRecord,
   DonationCategory,
@@ -15,8 +17,13 @@ import type {
   OrganisationRecord,
   OrganisationReviewDecision,
   OrganisationStatus,
+  PickupTaskRecord,
+  PickupTaskStatus,
   Role,
   ShelterRecord,
+  ShelterRequestRecord,
+  ShelterRequestReviewDecision,
+  ShelterRequestStatus,
   UploadRecord,
   UserProfile,
   VolunteerApplicationRecord,
@@ -29,9 +36,13 @@ import {
 import { AppError } from "../middleware/errorHandler.js";
 import {
   applyAcceptedInventoryDelta,
+  applyReleaseReservedInventoryDelta,
+  applyReserveInventoryDelta,
   createEmptyInventoryBalance
 } from "../modules/donations/inventoryLedger.js";
 import type {
+  AllocationCommitResult,
+  AllocationRepository,
   ApiRepositories,
   AuditRepository,
   CentreRepository,
@@ -43,7 +54,10 @@ import type {
   InvitationRepository,
   MembershipRepository,
   OrganisationRepository,
+  PickupTaskRepository,
   ShelterRepository,
+  ShelterRequestMutationResult,
+  ShelterRequestRepository,
   UploadRepository,
   UpsertUserProfileInput,
   UserRepository,
@@ -1302,6 +1316,566 @@ export class InMemoryDonationRepository implements DonationRepository {
   }
 }
 
+export class InMemoryShelterRequestRepository
+  implements ShelterRequestRepository
+{
+  readonly requests = new Map<string, ShelterRequestRecord>();
+
+  constructor(
+    private readonly audits: InMemoryAuditRepository,
+    private readonly idempotency: InMemoryIdempotencyRepository
+  ) {}
+
+  private static key(orgId: string, requestId: string): string {
+    return `${orgId}#${requestId}`;
+  }
+
+  private async checkReplay(idempotency: IdempotencyRecord): Promise<{
+    replayed: true;
+    storedStatusCode: number;
+    storedResponseBody: unknown;
+  } | null> {
+    const existing = await this.idempotency.get({
+      actorId: idempotency.actorId,
+      orgScope: idempotency.orgScope,
+      operation: idempotency.operation,
+      idempotencyKey: idempotency.idempotencyKey
+    });
+    if (!existing) return null;
+    if (existing.requestHash !== idempotency.requestHash) {
+      throw new AppError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "Idempotency-Key was reused with a different payload."
+      );
+    }
+    return {
+      replayed: true,
+      storedStatusCode: existing.statusCode,
+      storedResponseBody: existing.responseBody
+    };
+  }
+
+  async getById(
+    organisationId: string,
+    requestId: string
+  ): Promise<ShelterRequestRecord | null> {
+    const found = this.requests.get(
+      InMemoryShelterRequestRepository.key(organisationId, requestId)
+    );
+    return found ? { ...found } : null;
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: { shelterId?: string; status?: ShelterRequestStatus }
+  ): Promise<ShelterRequestRecord[]> {
+    return [...this.requests.values()]
+      .filter((r) => r.organisationId === organisationId)
+      .filter((r) =>
+        filters?.shelterId ? r.shelterId === filters.shelterId : true
+      )
+      .filter((r) => (filters?.status ? r.status === filters.status : true))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((r) => ({ ...r }));
+  }
+
+  async createAtomic(params: {
+    request: ShelterRequestRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<ShelterRequestMutationResult> {
+    const replay = await this.checkReplay(params.idempotency);
+    if (replay) return { request: params.request, ...replay };
+
+    const key = InMemoryShelterRequestRepository.key(
+      params.request.organisationId,
+      params.request.requestId
+    );
+    if (this.requests.has(key)) {
+      throw new AppError(409, "CONFLICT", "Duplicate shelter request.");
+    }
+    this.requests.set(key, { ...params.request });
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put(params.idempotency);
+    return { request: { ...params.request } };
+  }
+
+  async reviewAtomic(params: {
+    organisationId: string;
+    requestId: string;
+    decision: ShelterRequestReviewDecision;
+    approvedQty: number;
+    reviewerId: string;
+    reason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<ShelterRequestMutationResult> {
+    const replay = await this.checkReplay(params.idempotency);
+    if (replay) {
+      const existing = await this.getById(
+        params.organisationId,
+        params.requestId
+      );
+      return { request: existing as ShelterRequestRecord, ...replay };
+    }
+
+    const key = InMemoryShelterRequestRepository.key(
+      params.organisationId,
+      params.requestId
+    );
+    const current = this.requests.get(key);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Shelter request not found.");
+    }
+    if (current.status !== "SUBMITTED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only SUBMITTED shelter requests can be reviewed."
+      );
+    }
+
+    const nextStatus: ShelterRequestStatus =
+      params.decision === "APPROVE"
+        ? "APPROVED"
+        : params.decision === "PARTIALLY_APPROVE"
+          ? "PARTIALLY_APPROVED"
+          : "REJECTED";
+    const updated: ShelterRequestRecord = {
+      ...current,
+      approvedQty: params.decision === "REJECT" ? 0 : params.approvedQty,
+      status: nextStatus,
+      reason: params.reason ?? current.reason,
+      reviewedBy: params.reviewerId,
+      reviewedAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+    this.requests.set(key, updated);
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: { data: { request: updated } }
+    });
+    return { request: { ...updated } };
+  }
+
+  async cancelUnallocatedAtomic(params: {
+    organisationId: string;
+    requestId: string;
+    actorId: string;
+    expectedShelterId?: string;
+    reason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<ShelterRequestMutationResult> {
+    const replay = await this.checkReplay(params.idempotency);
+    if (replay) {
+      const existing = await this.getById(
+        params.organisationId,
+        params.requestId
+      );
+      return { request: existing as ShelterRequestRecord, ...replay };
+    }
+
+    const key = InMemoryShelterRequestRepository.key(
+      params.organisationId,
+      params.requestId
+    );
+    const current = this.requests.get(key);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Shelter request not found.");
+    }
+    if (
+      params.expectedShelterId &&
+      current.shelterId !== params.expectedShelterId
+    ) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Shelter request does not belong to your assigned shelter."
+      );
+    }
+    if (
+      current.status !== "SUBMITTED" &&
+      current.status !== "APPROVED" &&
+      current.status !== "PARTIALLY_APPROVED"
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only SUBMITTED, APPROVED, or PARTIALLY_APPROVED requests can be cancelled."
+      );
+    }
+    if (current.allocatedQty > 0 && current.approvedQty <= current.allocatedQty) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Request has no unallocated remaining quantity; cancel eligible pre-handover allocations first."
+      );
+    }
+
+    const cancellingRemainderOnly = current.allocatedQty > 0;
+    const nextStatus: ShelterRequestStatus = cancellingRemainderOnly
+      ? current.fulfilledQty >= current.allocatedQty
+        ? "FULFILLED"
+        : "PARTIALLY_APPROVED"
+      : "CANCELLED";
+
+    const updated: ShelterRequestRecord = {
+      ...current,
+      approvedQty: cancellingRemainderOnly ? current.allocatedQty : 0,
+      status: nextStatus,
+      reason: params.reason ?? current.reason,
+      cancelledBy: params.actorId,
+      cancelledAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+    this.requests.set(key, updated);
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: { data: { request: updated } }
+    });
+    return { request: { ...updated } };
+  }
+}
+
+export class InMemoryPickupTaskRepository implements PickupTaskRepository {
+  readonly tasks = new Map<string, PickupTaskRecord>();
+
+  static key(orgId: string, taskId: string): string {
+    return `${orgId}#${taskId}`;
+  }
+
+  async getById(
+    organisationId: string,
+    taskId: string
+  ): Promise<PickupTaskRecord | null> {
+    const found = this.tasks.get(
+      InMemoryPickupTaskRepository.key(organisationId, taskId)
+    );
+    return found ? { ...found } : null;
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: {
+      status?: PickupTaskStatus;
+      centreId?: string;
+      shelterId?: string;
+      volunteerId?: string;
+    }
+  ): Promise<PickupTaskRecord[]> {
+    return [...this.tasks.values()]
+      .filter((t) => t.organisationId === organisationId)
+      .filter((t) => (filters?.status ? t.status === filters.status : true))
+      .filter((t) =>
+        filters?.centreId ? t.centreId === filters.centreId : true
+      )
+      .filter((t) =>
+        filters?.shelterId ? t.shelterId === filters.shelterId : true
+      )
+      .filter((t) =>
+        filters?.volunteerId ? t.volunteerId === filters.volunteerId : true
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((t) => ({ ...t }));
+  }
+}
+
+export class InMemoryAllocationRepository implements AllocationRepository {
+  readonly allocations = new Map<string, AllocationRecord>();
+
+  constructor(
+    private readonly requests: InMemoryShelterRequestRepository,
+    private readonly inventory: InMemoryInventoryRepository,
+    private readonly tasks: InMemoryPickupTaskRepository,
+    private readonly audits: InMemoryAuditRepository,
+    private readonly idempotency: InMemoryIdempotencyRepository
+  ) {}
+
+  private static key(orgId: string, allocationId: string): string {
+    return `${orgId}#${allocationId}`;
+  }
+
+  private async checkReplay(idempotency: IdempotencyRecord): Promise<{
+    replayed: true;
+    storedStatusCode: number;
+    storedResponseBody: unknown;
+  } | null> {
+    const existing = await this.idempotency.get({
+      actorId: idempotency.actorId,
+      orgScope: idempotency.orgScope,
+      operation: idempotency.operation,
+      idempotencyKey: idempotency.idempotencyKey
+    });
+    if (!existing) return null;
+    if (existing.requestHash !== idempotency.requestHash) {
+      throw new AppError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "Idempotency-Key was reused with a different payload."
+      );
+    }
+    return {
+      replayed: true,
+      storedStatusCode: existing.statusCode,
+      storedResponseBody: existing.responseBody
+    };
+  }
+
+  async getById(
+    organisationId: string,
+    allocationId: string
+  ): Promise<AllocationRecord | null> {
+    const found = this.allocations.get(
+      InMemoryAllocationRepository.key(organisationId, allocationId)
+    );
+    return found ? { ...found } : null;
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: { requestId?: string; centreId?: string; status?: AllocationStatus }
+  ): Promise<AllocationRecord[]> {
+    return [...this.allocations.values()]
+      .filter((a) => a.organisationId === organisationId)
+      .filter((a) =>
+        filters?.requestId ? a.requestId === filters.requestId : true
+      )
+      .filter((a) => (filters?.centreId ? a.centreId === filters.centreId : true))
+      .filter((a) => (filters?.status ? a.status === filters.status : true))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((a) => ({ ...a }));
+  }
+
+  async allocateAtomic(params: {
+    allocation: AllocationRecord;
+    task: PickupTaskRecord;
+    movement: InventoryMovementRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<AllocationCommitResult> {
+    const replay = await this.checkReplay(params.idempotency);
+    if (replay) {
+      return {
+        allocation: params.allocation,
+        task: params.task,
+        balance: {} as InventoryBalanceRecord,
+        request: {} as ShelterRequestRecord,
+        ...replay
+      };
+    }
+
+    const { allocation, task } = params;
+    const reqKey = `${allocation.organisationId}#${allocation.requestId}`;
+    const request = this.requests.requests.get(reqKey);
+    if (!request) {
+      throw new AppError(404, "NOT_FOUND", "Shelter request not found.");
+    }
+    if (
+      request.status !== "APPROVED" &&
+      request.status !== "PARTIALLY_APPROVED"
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only APPROVED or PARTIALLY_APPROVED requests may be allocated."
+      );
+    }
+    if (request.allocatedQty + allocation.quantity > request.approvedQty) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        `Allocation quantity (${allocation.quantity}) exceeds remaining approved request demand (${request.approvedQty - request.allocatedQty}).`
+      );
+    }
+
+    const balance = await this.inventory.getBalance(
+      allocation.organisationId,
+      allocation.centreId,
+      allocation.category
+    );
+    const nextBalance = applyReserveInventoryDelta(balance, {
+      qty: allocation.quantity,
+      nowIso: allocation.updatedAt
+    });
+    const nextRequest: ShelterRequestRecord = {
+      ...request,
+      allocatedQty: request.allocatedQty + allocation.quantity,
+      updatedAt: allocation.updatedAt
+    };
+
+    this.inventory.setBalance(nextBalance);
+    this.requests.requests.set(reqKey, nextRequest);
+    this.allocations.set(
+      InMemoryAllocationRepository.key(
+        allocation.organisationId,
+        allocation.allocationId
+      ),
+      { ...allocation }
+    );
+    this.tasks.tasks.set(
+      InMemoryPickupTaskRepository.key(task.organisationId, task.taskId),
+      { ...task }
+    );
+    this.inventory.movements.push({ ...params.movement });
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          allocation,
+          task,
+          balance: nextBalance,
+          request: nextRequest
+        }
+      }
+    });
+
+    return {
+      allocation: { ...allocation },
+      task: { ...task },
+      balance: { ...nextBalance },
+      request: { ...nextRequest }
+    };
+  }
+
+  async cancelPreHandoverAtomic(params: {
+    organisationId: string;
+    allocationId: string;
+    actorId: string;
+    reason?: string;
+    nowIso: string;
+    movement: InventoryMovementRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<AllocationCommitResult> {
+    const replay = await this.checkReplay(params.idempotency);
+    if (replay) {
+      return {
+        allocation: {} as AllocationRecord,
+        task: {} as PickupTaskRecord,
+        balance: {} as InventoryBalanceRecord,
+        request: {} as ShelterRequestRecord,
+        ...replay
+      };
+    }
+
+    const allocKey = InMemoryAllocationRepository.key(
+      params.organisationId,
+      params.allocationId
+    );
+    const currentAlloc = this.allocations.get(allocKey);
+    if (!currentAlloc) {
+      throw new AppError(404, "NOT_FOUND", "Allocation not found.");
+    }
+    const taskKey = InMemoryPickupTaskRepository.key(
+      params.organisationId,
+      currentAlloc.taskId
+    );
+    const currentTask = this.tasks.tasks.get(taskKey);
+    if (!currentTask) {
+      throw new AppError(404, "NOT_FOUND", "Associated pickup task not found.");
+    }
+
+    if (
+      currentAlloc.status === "PICKUP_IN_PROGRESS" ||
+      currentTask.status === "IN_TRANSIT"
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Cannot cancel an allocation after handover or while IN_TRANSIT."
+      );
+    }
+    if (currentAlloc.status !== "RESERVED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only RESERVED allocations prior to handover can be cancelled."
+      );
+    }
+    if (currentTask.status !== "AVAILABLE" && currentTask.status !== "CLAIMED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Pickup task state does not allow cancellation."
+      );
+    }
+
+    const reqKey = `${params.organisationId}#${currentAlloc.requestId}`;
+    const currentRequest = this.requests.requests.get(reqKey);
+    if (!currentRequest) {
+      throw new AppError(404, "NOT_FOUND", "Associated shelter request not found.");
+    }
+
+    const balance = await this.inventory.getBalance(
+      params.organisationId,
+      currentAlloc.centreId,
+      currentAlloc.category
+    );
+    const nextBalance = applyReleaseReservedInventoryDelta(balance, {
+      qty: currentAlloc.quantity,
+      nowIso: params.nowIso
+    });
+
+    const nextAllocation: AllocationRecord = {
+      ...currentAlloc,
+      status: "CANCELLED",
+      cancelReason: params.reason ?? currentAlloc.cancelReason,
+      cancelledBy: params.actorId,
+      cancelledAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+    const nextTask: PickupTaskRecord = {
+      ...currentTask,
+      status: "CANCELLED",
+      volunteerId: undefined,
+      claimedAt: undefined,
+      claimExpiresAt: undefined,
+      cancelledAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+    const nextRequest: ShelterRequestRecord = {
+      ...currentRequest,
+      allocatedQty: Math.max(
+        0,
+        currentRequest.allocatedQty - currentAlloc.quantity
+      ),
+      updatedAt: params.nowIso
+    };
+
+    this.inventory.setBalance(nextBalance);
+    this.allocations.set(allocKey, nextAllocation);
+    this.tasks.tasks.set(taskKey, nextTask);
+    this.requests.requests.set(reqKey, nextRequest);
+    this.inventory.movements.push({ ...params.movement });
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          allocation: nextAllocation,
+          task: nextTask,
+          balance: nextBalance,
+          request: nextRequest
+        }
+      }
+    });
+
+    return {
+      allocation: { ...nextAllocation },
+      task: { ...nextTask },
+      balance: { ...nextBalance },
+      request: { ...nextRequest }
+    };
+  }
+}
+
 export interface InMemoryTestStore extends ApiRepositories {
   users: InMemoryUserRepository;
   memberships: InMemoryMembershipRepository;
@@ -1313,6 +1887,9 @@ export interface InMemoryTestStore extends ApiRepositories {
   volunteerApplications: InMemoryVolunteerApplicationRepository;
   donations: InMemoryDonationRepository;
   inventory: InMemoryInventoryRepository;
+  shelterRequests: InMemoryShelterRequestRepository;
+  allocations: InMemoryAllocationRepository;
+  pickupTasks: InMemoryPickupTaskRepository;
   audits: InMemoryAuditRepository;
   idempotency: InMemoryIdempotencyRepository;
 }
@@ -1341,6 +1918,18 @@ export function createInMemoryTestRepositories(): InMemoryTestStore {
     audits,
     idempotency
   );
+  const shelterRequests = new InMemoryShelterRequestRepository(
+    audits,
+    idempotency
+  );
+  const pickupTasks = new InMemoryPickupTaskRepository();
+  const allocations = new InMemoryAllocationRepository(
+    shelterRequests,
+    inventory,
+    pickupTasks,
+    audits,
+    idempotency
+  );
 
   return {
     users,
@@ -1353,6 +1942,9 @@ export function createInMemoryTestRepositories(): InMemoryTestStore {
     volunteerApplications,
     donations,
     inventory,
+    shelterRequests,
+    allocations,
+    pickupTasks,
     audits,
     idempotency
   };
