@@ -2636,7 +2636,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
     await this.audits.record(params.auditEvent);
     await this.idempotency.put({
       ...params.idempotency,
-      responseBody: {
+      responseBody: params.idempotency.responseBody ?? {
         data: {
           payment: p,
           providerOrder: {

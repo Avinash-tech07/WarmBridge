@@ -5353,7 +5353,7 @@ export class DynamoPaymentRepository implements PaymentRepository {
     });
     const nextIdemp: IdempotencyRecord = {
       ...params.idempotency,
-      responseBody: {
+      responseBody: params.idempotency.responseBody ?? {
         data: {
           payment: p,
           providerOrder: {

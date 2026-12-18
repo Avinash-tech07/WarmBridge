@@ -269,7 +269,17 @@ export function createPaymentsRouter(deps: {
             currency: "INR"
           }),
           statusCode: 201,
-          responseBody: null,
+          responseBody: {
+            data: {
+              payment,
+              providerOrder: {
+                id: providerOrder.id,
+                amount: providerOrder.amount,
+                currency: providerOrder.currency,
+                keyId: deps.razorpay.getPublicKeyId()
+              }
+            }
+          },
           nowMs: now.getTime()
         });
 
