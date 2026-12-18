@@ -2,18 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  ArrowLeftRight,
-  ClipboardCheck,
   Loader2,
-  LogOut,
   ShieldCheck
 } from "lucide-react";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
 import { DashboardShell } from "@/components/layout/app-shell";
 import { DashboardContent } from "@/components/layout/containers";
+import { SuperAdminSidebar } from "@/components/platform/super-admin-sidebar";
 import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { StatusPill } from "@/components/shared/status-pill";
@@ -26,7 +23,6 @@ import {
   type OrganisationApplication,
   type OrganisationStatus
 } from "@/lib/onboarding-api";
-import { clearSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const STATUS_TABS: Array<{ key: "ALL" | OrganisationStatus; label: string }> = [
@@ -39,7 +35,6 @@ const STATUS_TABS: Array<{ key: "ALL" | OrganisationStatus; label: string }> = [
 ];
 
 export default function AdminApplicationsQueuePage() {
-  const router = useRouter();
   const session = useAuthenticatedSession();
   const isSuperAdmin = (session.memberships ?? []).some(
     (m) => m.role === "SUPER_ADMIN" && m.status === "ACTIVE"
@@ -99,47 +94,12 @@ export default function AdminApplicationsQueuePage() {
     );
   });
 
-  const sidebar = (
-    <nav
-      aria-label="Super Admin navigation"
-      className="flex flex-col gap-wb-xs"
-    >
-      <Link
-        href="/admin/applications"
-        className="flex items-center gap-wb-sm rounded-btn bg-primary-blue px-wb-md py-wb-sm text-label-md text-on-primary-blue"
-      >
-        <ClipboardCheck size={ICON_SIZES.ui} aria-hidden="true" />
-        <span>NGO Applications</span>
-      </Link>
-      <Link
-        href="/workspaces"
-        className="flex items-center gap-wb-sm rounded-btn px-wb-md py-wb-sm text-label-md text-light-on-surface-muted hover:bg-light-surface-subtle"
-      >
-        <ArrowLeftRight size={ICON_SIZES.ui} aria-hidden="true" />
-        <span>Switch Workspace</span>
-      </Link>
-    </nav>
-  );
-
-  const sidebarFooter = (
-    <button
-      type="button"
-      onClick={() => {
-        void clearSession().then(() => {
-          router.push("/login?signedOut=1");
-        });
-      }}
-      className="flex w-full items-center gap-wb-sm rounded-btn px-wb-md py-wb-sm text-left text-label-md text-raspberry-pink hover:bg-raspberry-tint"
-    >
-      <LogOut size={ICON_SIZES.ui} aria-hidden="true" />
-      <span>Sign Out</span>
-    </button>
-  );
+  const nav = SuperAdminSidebar({ activeRoute: "applications" });
 
   return (
     <DashboardShell
-      sidebar={sidebar}
-      sidebarFooter={sidebarFooter}
+      sidebar={nav.sidebar}
+      sidebarFooter={nav.footer}
       headerRight={
         <StatusPill tone="berry" icon={ShieldCheck} label="Super Admin" />
       }

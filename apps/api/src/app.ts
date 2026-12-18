@@ -9,6 +9,10 @@ import {
 } from "./modules/auth/cognito.js";
 import { createApiRouter } from "./modules/index.js";
 import {
+  createRazorpayClient,
+  type RazorpayClient
+} from "./modules/payments/razorpayClient.js";
+import {
   createStorageAdapter,
   type ObjectStorageAdapter
 } from "./modules/uploads/s3Storage.js";
@@ -23,6 +27,7 @@ export interface CreateAppOptions {
   auth?: AuthDependencies;
   repositories?: ApiRepositories;
   storage?: ObjectStorageAdapter;
+  razorpay?: RazorpayClient;
   inviteHmacSecret?: string;
   otpHmacSecret?: string;
   now?: () => Date;
@@ -53,6 +58,7 @@ export function createApp(
   const auth = options.auth ?? createAuthDependencies(env);
   const repositories = options.repositories ?? resolveDefaultRepositories(env);
   const storage = options.storage ?? createStorageAdapter(env);
+  const razorpay = options.razorpay ?? createRazorpayClient(env);
   const inviteHmacSecret =
     "inviteHmacSecret" in options
       ? options.inviteHmacSecret
@@ -65,6 +71,10 @@ export function createApp(
   app.disable("x-powered-by");
   app.use(requestIdMiddleware);
   app.use(createCorsMiddleware(env.allowedOrigins));
+  app.use(
+    "/payments/webhook",
+    express.raw({ type: () => true, limit: "128kb" })
+  );
   app.use(express.json({ limit: "64kb" }));
 
   app.use(
@@ -72,6 +82,7 @@ export function createApp(
       auth,
       repositories,
       storage,
+      razorpay,
       inviteHmacSecret,
       otpHmacSecret,
       now: options.now

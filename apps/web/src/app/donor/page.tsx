@@ -149,6 +149,15 @@ export default function DonorDashboardPage() {
                   <span>Donate Blankets</span>
                 </Link>
                 <Link
+                  href="/donor/donate-money"
+                  className={buttonVariants({
+                    variant: "secondary",
+                    size: "default"
+                  })}
+                >
+                  Donate Money (Test)
+                </Link>
+                <Link
                   href="/donor/donations"
                   className={buttonVariants({
                     variant: "outline",

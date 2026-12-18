@@ -4,6 +4,8 @@ export interface PublicEnvConfig {
   cognitoUserPoolId?: string;
   cognitoClientId?: string;
   isCognitoConfigured: boolean;
+  razorpayKeyId?: string;
+  isRazorpayConfigured?: boolean;
 }
 
 export function normalizeApiBaseUrl(rawUrl?: string): string {
@@ -14,7 +16,19 @@ export function normalizeApiBaseUrl(rawUrl?: string): string {
 
 function parseConfiguredPublicValue(raw?: string): string | undefined {
   const value = raw?.trim();
-  if (!value || value.startsWith("replace-with-")) {
+  if (
+    !value ||
+    value.startsWith("replace-with-") ||
+    value === "rzp_test_replace_me"
+  ) {
+    return undefined;
+  }
+  return value;
+}
+
+function parseRazorpayTestKeyId(raw?: string): string | undefined {
+  const value = parseConfiguredPublicValue(raw);
+  if (!value || !value.startsWith("rzp_test_")) {
     return undefined;
   }
   return value;
@@ -35,7 +49,8 @@ export function resolvePublicEnv(
     NEXT_PUBLIC_AWS_REGION: process.env.NEXT_PUBLIC_AWS_REGION,
     NEXT_PUBLIC_COGNITO_USER_POOL_ID:
       process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID,
-    NEXT_PUBLIC_COGNITO_CLIENT_ID: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID
+    NEXT_PUBLIC_COGNITO_CLIENT_ID: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID,
+    NEXT_PUBLIC_RAZORPAY_KEY_ID: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID
   }
 ): PublicEnvConfig {
   const cognitoUserPoolId = parseCognitoUserPoolId(
@@ -43,6 +58,9 @@ export function resolvePublicEnv(
   );
   const cognitoClientId = parseConfiguredPublicValue(
     envSource.NEXT_PUBLIC_COGNITO_CLIENT_ID
+  );
+  const razorpayKeyId = parseRazorpayTestKeyId(
+    envSource.NEXT_PUBLIC_RAZORPAY_KEY_ID
   );
 
   return {
@@ -52,7 +70,9 @@ export function resolvePublicEnv(
       "ap-south-1",
     cognitoUserPoolId,
     cognitoClientId,
-    isCognitoConfigured: Boolean(cognitoUserPoolId && cognitoClientId)
+    isCognitoConfigured: Boolean(cognitoUserPoolId && cognitoClientId),
+    razorpayKeyId,
+    isRazorpayConfigured: Boolean(razorpayKeyId)
   };
 }
 

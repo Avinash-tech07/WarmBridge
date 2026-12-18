@@ -36,7 +36,7 @@ function resolveMembershipTarget(
   organisationId: string,
   scopeId?: string
 ): string {
-  if (role === "SUPER_ADMIN") return "/admin/applications";
+  if (role === "SUPER_ADMIN") return "/admin";
   if (role === "NGO_ADMIN")
     return `/ngo/overview?orgId=${encodeURIComponent(organisationId)}`;
   if (role === "CENTRE_MANAGER") {

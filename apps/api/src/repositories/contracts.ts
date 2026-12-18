@@ -17,6 +17,9 @@ import type {
   OrganisationRecord,
   OrganisationReviewDecision,
   OrganisationStatus,
+  PaymentRecord,
+  PaymentSignatureStatus,
+  PaymentStatus,
   PickupTaskRecord,
   PickupTaskStatus,
   DeliveryVerificationRecord,
@@ -466,6 +469,57 @@ export interface DeliveryVerificationRepository {
   }): Promise<DeliveryVerifyResult>;
 }
 
+export interface PaymentMutationResult {
+  payment: PaymentRecord;
+  replayed?: boolean;
+  storedStatusCode?: number;
+  storedResponseBody?: unknown;
+}
+
+export interface PaymentWebhookResult {
+  deduplicated: boolean;
+  payment?: PaymentRecord;
+}
+
+export interface PaymentRepository {
+  getById(organisationId: string, paymentId: string): Promise<PaymentRecord | null>;
+  findByProviderOrderId(providerOrderId: string): Promise<PaymentRecord | null>;
+  listByDonor(
+    donorId: string,
+    filters?: { paymentStatus?: PaymentStatus }
+  ): Promise<PaymentRecord[]>;
+  listByOrganisation(
+    organisationId: string,
+    filters?: { paymentStatus?: PaymentStatus }
+  ): Promise<PaymentRecord[]>;
+  createOrderAtomic(params: {
+    payment: PaymentRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PaymentMutationResult>;
+  verifyCheckoutAtomic(params: {
+    organisationId: string;
+    paymentId: string;
+    donorId: string;
+    providerPaymentId: string;
+    signatureStatus: PaymentSignatureStatus;
+    paymentStatus: PaymentStatus;
+    failureReason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PaymentMutationResult>;
+  applyWebhookEventAtomic(params: {
+    providerEventId: string;
+    providerOrderId: string;
+    providerPaymentId?: string;
+    targetStatus: PaymentStatus;
+    failureReason?: string;
+    nowIso: string;
+    auditEventBuilder: (payment: PaymentRecord) => AuditEventRecord;
+  }): Promise<PaymentWebhookResult>;
+}
+
 export interface ApiRepositories {
   users: UserRepository;
   memberships: MembershipRepository;
@@ -481,6 +535,7 @@ export interface ApiRepositories {
   allocations: AllocationRepository;
   pickupTasks: PickupTaskRepository;
   deliveryVerifications: DeliveryVerificationRepository;
+  payments: PaymentRepository;
   audits: AuditRepository;
   idempotency: IdempotencyRepository;
 }

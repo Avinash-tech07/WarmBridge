@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   History,
   Inbox,
+  IndianRupee,
   LayoutDashboard,
   LogOut,
   PackagePlus,
@@ -84,7 +85,7 @@ function SidebarFooterActions() {
 export function DonorSidebar({
   activeRoute
 }: {
-  activeRoute: "overview" | "pledge" | "history";
+  activeRoute: "overview" | "pledge" | "donate-money" | "history";
 }) {
   const navItems = [
     {
@@ -98,6 +99,12 @@ export function DonorSidebar({
       href: "/donor/pledge",
       label: "Donate Blankets",
       icon: PackagePlus
+    },
+    {
+      id: "donate-money" as const,
+      href: "/donor/donate-money",
+      label: "Donate Money (Test)",
+      icon: IndianRupee
     },
     {
       id: "history" as const,

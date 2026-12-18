@@ -33,6 +33,9 @@ import type {
   OrganisationRecord,
   OrganisationReviewDecision,
   OrganisationStatus,
+  PaymentRecord,
+  PaymentSignatureStatus,
+  PaymentStatus,
   PickupTaskRecord,
   PickupTaskStatus,
   Role,
@@ -70,6 +73,11 @@ import {
   organisationGsi3Keys,
   organisationMetaKey,
   orgRegistrationUniqueKey,
+  paymentGsi1Keys,
+  paymentGsi2Keys,
+  paymentKey,
+  paymentOrderLookupKey,
+  paymentWebhookDedupKey,
   pickupTaskGsi1Keys,
   pickupTaskGsi2Keys,
   pickupTaskKey,
@@ -112,6 +120,9 @@ import type {
   InvitationRepository,
   MembershipRepository,
   OrganisationRepository,
+  PaymentMutationResult,
+  PaymentRepository,
+  PaymentWebhookResult,
   PickupHandoverResult,
   PickupTaskMutationResult,
   PickupTaskRepository,
@@ -5175,6 +5186,497 @@ export class DynamoAllocationRepository implements AllocationRepository {
   }
 }
 
+function mapPaymentItem(item: Record<string, unknown>): PaymentRecord {
+  return {
+    paymentId: String(item.paymentId),
+    organisationId: String(item.organisationId),
+    organisationName:
+      typeof item.organisationName === "string"
+        ? item.organisationName
+        : undefined,
+    donorId: String(item.donorId),
+    provider: "RAZORPAY_TEST",
+    providerOrderId: String(item.providerOrderId),
+    providerPaymentId:
+      typeof item.providerPaymentId === "string"
+        ? item.providerPaymentId
+        : undefined,
+    amount: Number(item.amount),
+    currency: "INR",
+    signatureStatus: String(item.signatureStatus) as PaymentSignatureStatus,
+    paymentStatus: String(item.paymentStatus) as PaymentStatus,
+    failureReason:
+      typeof item.failureReason === "string" ? item.failureReason : undefined,
+    lastWebhookEventId:
+      typeof item.lastWebhookEventId === "string"
+        ? item.lastWebhookEventId
+        : undefined,
+    verifiedAt:
+      typeof item.verifiedAt === "string" ? item.verifiedAt : undefined,
+    createdAt: String(item.createdAt),
+    updatedAt: String(item.updatedAt)
+  };
+}
+
+function shouldAdvanceWebhookStatus(
+  current: PaymentStatus,
+  target: PaymentStatus
+): boolean {
+  if (current === "REFUNDED") return false;
+  if (current === "SUCCESS") return target === "REFUNDED";
+  if (current === "FAILED") return target === "SUCCESS";
+  if (current === "PENDING") {
+    return target === "SUCCESS" || target === "FAILED";
+  }
+  return target === "PENDING" || target === "SUCCESS" || target === "FAILED";
+}
+
+export class DynamoPaymentRepository implements PaymentRepository {
+  constructor(
+    private readonly docClient: DynamoDBDocumentClient,
+    private readonly tableName: string,
+    private readonly idempotencyRepo: IdempotencyRepository
+  ) {}
+
+  async getById(
+    organisationId: string,
+    paymentId: string
+  ): Promise<PaymentRecord | null> {
+    const res = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: paymentKey(organisationId, paymentId),
+        ConsistentRead: true
+      })
+    );
+    return res.Item ? mapPaymentItem(res.Item) : null;
+  }
+
+  async findByProviderOrderId(
+    providerOrderId: string
+  ): Promise<PaymentRecord | null> {
+    const lookupRes = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: paymentOrderLookupKey(providerOrderId),
+        ConsistentRead: true
+      })
+    );
+    if (!lookupRes.Item) return null;
+    const orgId = String(lookupRes.Item.orgId ?? "");
+    const paymentId = String(lookupRes.Item.paymentId ?? "");
+    if (!orgId || !paymentId) return null;
+    return this.getById(orgId, paymentId);
+  }
+
+  async listByDonor(
+    donorId: string,
+    filters?: { paymentStatus?: PaymentStatus }
+  ): Promise<PaymentRecord[]> {
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        IndexName: "GSI1",
+        KeyConditionExpression:
+          "GSI1PK = :pk AND begins_with(GSI1SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":pk": `USER#${donorId}`,
+          ":prefix": "PAYMENT#"
+        },
+        ScanIndexForward: false
+      })
+    );
+    const keys = (res.Items ?? [])
+      .map((i) => ({ PK: String(i.PK ?? ""), SK: String(i.SK ?? "") }))
+      .filter((k) => k.PK && k.SK);
+    const items = await batchGetAuthoritativeItems(
+      this.docClient,
+      this.tableName,
+      keys
+    );
+    return items
+      .map(mapPaymentItem)
+      .filter((p) => p.donorId === donorId)
+      .filter((p) =>
+        filters?.paymentStatus ? p.paymentStatus === filters.paymentStatus : true
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: { paymentStatus?: PaymentStatus }
+  ): Promise<PaymentRecord[]> {
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":pk": `ORG#${organisationId}`,
+          ":prefix": "PAYMENT#"
+        },
+        ConsistentRead: true
+      })
+    );
+    return (res.Items ?? [])
+      .map(mapPaymentItem)
+      .filter((p) =>
+        filters?.paymentStatus ? p.paymentStatus === filters.paymentStatus : true
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async createOrderAtomic(params: {
+    payment: PaymentRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PaymentMutationResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return { payment: params.payment, ...replay };
+    }
+
+    const p = params.payment;
+    const gsi1 = paymentGsi1Keys({
+      donorId: p.donorId,
+      createdAt: p.createdAt,
+      paymentId: p.paymentId
+    });
+    const gsi2 = paymentGsi2Keys({
+      orgId: p.organisationId,
+      paymentStatus: p.paymentStatus,
+      createdAt: p.createdAt,
+      paymentId: p.paymentId
+    });
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          payment: p,
+          providerOrder: {
+            id: p.providerOrderId,
+            amount: p.amount,
+            currency: p.currency
+          }
+        }
+      }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...paymentKey(p.organisationId, p.paymentId),
+                  ...gsi1,
+                  ...gsi2,
+                  ...p
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...paymentOrderLookupKey(p.providerOrderId),
+                  orgId: p.organisationId,
+                  paymentId: p.paymentId,
+                  createdAt: p.createdAt
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+      return { payment: p };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) return { payment: p, ...concurrent };
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Payment order collided with an existing record."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async verifyCheckoutAtomic(params: {
+    organisationId: string;
+    paymentId: string;
+    donorId: string;
+    providerPaymentId: string;
+    signatureStatus: PaymentSignatureStatus;
+    paymentStatus: PaymentStatus;
+    failureReason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PaymentMutationResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return { payment: {} as PaymentRecord, ...replay };
+    }
+
+    const current = await this.getById(params.organisationId, params.paymentId);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Payment order was not found.");
+    }
+    if (current.donorId !== params.donorId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Only the originating donor can verify this payment."
+      );
+    }
+
+    if (
+      current.paymentStatus === "SUCCESS" ||
+      current.paymentStatus === "REFUNDED"
+    ) {
+      return { payment: current };
+    }
+
+    const updated: PaymentRecord = {
+      ...current,
+      providerPaymentId: params.providerPaymentId,
+      signatureStatus: params.signatureStatus,
+      paymentStatus: params.paymentStatus,
+      ...(params.failureReason !== undefined
+        ? { failureReason: params.failureReason }
+        : {}),
+      ...(params.paymentStatus === "SUCCESS"
+        ? { verifiedAt: params.nowIso }
+        : {}),
+      updatedAt: params.nowIso
+    };
+    const gsi2 = paymentGsi2Keys({
+      orgId: current.organisationId,
+      paymentStatus: updated.paymentStatus,
+      createdAt: current.createdAt,
+      paymentId: current.paymentId
+    });
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: { data: { payment: updated } }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: paymentKey(current.organisationId, current.paymentId),
+                UpdateExpression:
+                  "SET providerPaymentId = :pid, signatureStatus = :sigStatus, paymentStatus = :payStatus, updatedAt = :nowIso, GSI2SK = :gsi2sk" +
+                  (updated.verifiedAt ? ", verifiedAt = :verifiedAt" : "") +
+                  (updated.failureReason !== undefined
+                    ? ", failureReason = :reason"
+                    : ""),
+                ConditionExpression:
+                  "attribute_exists(PK) AND paymentStatus <> :success AND paymentStatus <> :refunded",
+                ExpressionAttributeValues: {
+                  ":pid": params.providerPaymentId,
+                  ":sigStatus": params.signatureStatus,
+                  ":payStatus": params.paymentStatus,
+                  ":nowIso": params.nowIso,
+                  ":gsi2sk": gsi2.GSI2SK,
+                  ":success": "SUCCESS",
+                  ":refunded": "REFUNDED",
+                  ...(updated.verifiedAt
+                    ? { ":verifiedAt": updated.verifiedAt }
+                    : {}),
+                  ...(updated.failureReason !== undefined
+                    ? { ":reason": updated.failureReason }
+                    : {})
+                }
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+      return { payment: updated };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const latest = await this.getById(
+          params.organisationId,
+          params.paymentId
+        );
+        if (latest && latest.paymentStatus === "SUCCESS") {
+          return { payment: latest };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Payment verification conflicted with a concurrent payment state update."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async applyWebhookEventAtomic(params: {
+    providerEventId: string;
+    providerOrderId: string;
+    providerPaymentId?: string;
+    targetStatus: PaymentStatus;
+    failureReason?: string;
+    nowIso: string;
+    auditEventBuilder: (payment: PaymentRecord) => AuditEventRecord;
+  }): Promise<PaymentWebhookResult> {
+    const existingDedup = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: paymentWebhookDedupKey(params.providerEventId),
+        ConsistentRead: true
+      })
+    );
+    if (existingDedup.Item) {
+      return { deduplicated: true };
+    }
+
+    const current = await this.findByProviderOrderId(params.providerOrderId);
+    if (!current) {
+      return { deduplicated: false };
+    }
+
+    const advance = shouldAdvanceWebhookStatus(
+      current.paymentStatus,
+      params.targetStatus
+    );
+    const updated: PaymentRecord = advance
+      ? {
+          ...current,
+          ...(params.providerPaymentId
+            ? { providerPaymentId: params.providerPaymentId }
+            : {}),
+          signatureStatus:
+            params.targetStatus === "SUCCESS"
+              ? "VERIFIED"
+              : current.signatureStatus,
+          paymentStatus: params.targetStatus,
+          ...(params.failureReason !== undefined
+            ? { failureReason: params.failureReason }
+            : {}),
+          ...(params.targetStatus === "SUCCESS" && !current.verifiedAt
+            ? { verifiedAt: params.nowIso }
+            : {}),
+          lastWebhookEventId: params.providerEventId,
+          updatedAt: params.nowIso
+        }
+      : current;
+
+    const transactItems: NonNullable<
+      ConstructorParameters<typeof TransactWriteCommand>[0]["TransactItems"]
+    > = [
+      {
+        Put: {
+          TableName: this.tableName,
+          Item: {
+            ...paymentWebhookDedupKey(params.providerEventId),
+            orgId: current.organisationId,
+            paymentId: current.paymentId,
+            processedAt: params.nowIso
+          },
+          ConditionExpression: "attribute_not_exists(PK)"
+        }
+      }
+    ];
+
+    if (advance) {
+      const gsi2 = paymentGsi2Keys({
+        orgId: current.organisationId,
+        paymentStatus: updated.paymentStatus,
+        createdAt: current.createdAt,
+        paymentId: current.paymentId
+      });
+      transactItems.push({
+        Update: {
+          TableName: this.tableName,
+          Key: paymentKey(current.organisationId, current.paymentId),
+          UpdateExpression:
+            "SET paymentStatus = :nextStatus, signatureStatus = :sigStatus, lastWebhookEventId = :evtId, updatedAt = :nowIso, GSI2SK = :gsi2sk" +
+            (updated.providerPaymentId ? ", providerPaymentId = :pid" : "") +
+            (updated.verifiedAt ? ", verifiedAt = :verifiedAt" : "") +
+            (updated.failureReason !== undefined
+              ? ", failureReason = :reason"
+              : ""),
+          ConditionExpression:
+            "attribute_exists(PK) AND paymentStatus = :expectedStatus",
+          ExpressionAttributeValues: {
+            ":nextStatus": updated.paymentStatus,
+            ":expectedStatus": current.paymentStatus,
+            ":sigStatus": updated.signatureStatus,
+            ":evtId": params.providerEventId,
+            ":nowIso": params.nowIso,
+            ":gsi2sk": gsi2.GSI2SK,
+            ...(updated.providerPaymentId
+              ? { ":pid": updated.providerPaymentId }
+              : {}),
+            ...(updated.verifiedAt ? { ":verifiedAt": updated.verifiedAt } : {}),
+            ...(updated.failureReason !== undefined
+              ? { ":reason": updated.failureReason }
+              : {})
+          }
+        }
+      });
+      transactItems.push(
+        buildAuditPutItem(this.tableName, params.auditEventBuilder(updated))
+      );
+    }
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: transactItems
+        })
+      );
+      return { deduplicated: false, payment: updated };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const retryDedup = await this.docClient.send(
+          new GetCommand({
+            TableName: this.tableName,
+            Key: paymentWebhookDedupKey(params.providerEventId),
+            ConsistentRead: true
+          })
+        );
+        if (retryDedup.Item) {
+          return { deduplicated: true };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Webhook delivery conflicted with concurrent payment update."
+        );
+      }
+      throw error;
+    }
+  }
+}
+
 export function createDynamoRepositories(params: {
   region: string;
   tableName: string;
@@ -5247,6 +5749,11 @@ export function createDynamoRepositories(params: {
     allocations,
     pickupTasks,
     deliveryVerifications,
+    payments: new DynamoPaymentRepository(
+      docClient,
+      params.tableName,
+      idempotency
+    ),
     audits: new DynamoAuditRepository(docClient, params.tableName),
     idempotency
   };
@@ -5343,6 +5850,15 @@ export function createUnconfiguredRepositories(): ApiRepositories {
       getByTaskId: fail,
       issueOtpAtomic: fail,
       verifyOtpAndDeliverAtomic: fail
+    },
+    payments: {
+      getById: fail,
+      findByProviderOrderId: fail,
+      listByDonor: fail,
+      listByOrganisation: fail,
+      createOrderAtomic: fail,
+      verifyCheckoutAtomic: fail,
+      applyWebhookEventAtomic: fail
     },
     audits: { record: fail, listByOrgScope: fail },
     idempotency: { get: fail, put: fail }

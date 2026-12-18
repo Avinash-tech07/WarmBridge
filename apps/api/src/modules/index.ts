@@ -3,10 +3,14 @@ import type { ApiRepositories } from "../repositories/contracts.js";
 import { createAuthRouter } from "./auth/auth.routes.js";
 import type { AuthDependencies } from "./auth/cognito.js";
 import { createAllocationsRouter } from "./allocations/allocations.routes.js";
+import { createAnalyticsRouter } from "./analytics/analytics.routes.js";
+import { createAuditRouter } from "./audit/audit.routes.js";
 import { createDeliveriesRouter } from "./deliveries/deliveries.routes.js";
 import { createDonationsRouter } from "./donations/donations.routes.js";
 import { healthRouter } from "./health/health.routes.js";
 import { createInventoryRouter } from "./inventory/inventory.routes.js";
+import { createPaymentsRouter } from "./payments/payments.routes.js";
+import type { RazorpayClient } from "./payments/razorpayClient.js";
 import { createPickupsRouter } from "./pickups/pickups.routes.js";
 import { createShelterRequestsRouter } from "./requests/shelterRequests.routes.js";
 import { createMembershipsRouter } from "./memberships/memberships.routes.js";
@@ -26,6 +30,7 @@ export function createApiRouter(deps: {
   auth: AuthDependencies;
   repositories: ApiRepositories;
   storage: ObjectStorageAdapter;
+  razorpay: RazorpayClient;
   inviteHmacSecret?: string;
   otpHmacSecret?: string;
   now?: () => Date;
@@ -137,6 +142,39 @@ export function createApiRouter(deps: {
       organisationRepo: deps.repositories.organisations,
       membershipRepo: deps.repositories.memberships,
       otpHmacSecret: deps.otpHmacSecret,
+      now: deps.now
+    })
+  );
+  router.use(
+    createAnalyticsRouter({
+      verifier: deps.auth.verifier,
+      organisationRepo: deps.repositories.organisations,
+      membershipRepo: deps.repositories.memberships,
+      centreRepo: deps.repositories.centres,
+      shelterRepo: deps.repositories.shelters,
+      donationRepo: deps.repositories.donations,
+      inventoryRepo: deps.repositories.inventory,
+      shelterRequestRepo: deps.repositories.shelterRequests,
+      allocationRepo: deps.repositories.allocations,
+      pickupTaskRepo: deps.repositories.pickupTasks,
+      paymentRepo: deps.repositories.payments
+    })
+  );
+  router.use(
+    createAuditRouter({
+      verifier: deps.auth.verifier,
+      auditRepo: deps.repositories.audits,
+      membershipRepo: deps.repositories.memberships,
+      organisationRepo: deps.repositories.organisations
+    })
+  );
+  router.use(
+    createPaymentsRouter({
+      verifier: deps.auth.verifier,
+      paymentRepo: deps.repositories.payments,
+      organisationRepo: deps.repositories.organisations,
+      membershipRepo: deps.repositories.memberships,
+      razorpay: deps.razorpay,
       now: deps.now
     })
   );

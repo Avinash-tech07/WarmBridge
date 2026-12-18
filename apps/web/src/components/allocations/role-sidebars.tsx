@@ -10,12 +10,14 @@ import {
   ClipboardCheck,
   History,
   Home,
+  IndianRupee,
   LayoutDashboard,
   LogOut,
   PackageSearch,
   PlusCircle,
   Truck,
   Users,
+  Warehouse,
   XCircle
 } from "lucide-react";
 import { WarmBridgeLogoMark } from "@/components/layout/public-header";
@@ -219,7 +221,15 @@ export function NgoAdminSidebar({
   activeRoute,
   orgId
 }: {
-  activeRoute: "overview" | "team" | "inventory" | "requests" | "allocations";
+  activeRoute:
+    | "overview"
+    | "centres"
+    | "shelters"
+    | "team"
+    | "inventory"
+    | "requests"
+    | "allocations"
+    | "ledger";
   orgId?: string;
 }) {
   const qs = orgId
@@ -234,9 +244,21 @@ export function NgoAdminSidebar({
       icon: LayoutDashboard
     },
     {
+      id: "centres" as const,
+      href: `/ngo/centres${qs}`,
+      label: "Collection Centres",
+      icon: Warehouse
+    },
+    {
+      id: "shelters" as const,
+      href: `/ngo/shelters${qs}`,
+      label: "Shelters",
+      icon: Home
+    },
+    {
       id: "team" as const,
       href: `/ngo/volunteers${qs}`,
-      label: "Team & Setup",
+      label: "Volunteers & Invites",
       icon: Users
     },
     {
@@ -256,6 +278,12 @@ export function NgoAdminSidebar({
       href: `/ngo/allocations${qs}`,
       label: "Allocations & Tasks",
       icon: Truck
+    },
+    {
+      id: "ledger" as const,
+      href: `/ngo/ledger${qs}`,
+      label: "Financial Ledger",
+      icon: IndianRupee
     }
   ];
 

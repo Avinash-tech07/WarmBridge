@@ -4,6 +4,7 @@ import type {
   DonationStatus,
   MembershipStatus,
   OrganisationStatus,
+  PaymentStatus,
   PickupTaskStatus,
   Role,
   ShelterRequestStatus,
@@ -392,5 +393,58 @@ export function deliveryVerificationKey(
   return {
     PK: `ORG#${orgId}`,
     SK: `VERIFY#${taskId}`
+  };
+}
+
+export function paymentKey(
+  orgId: string,
+  paymentId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `PAYMENT#${paymentId}`
+  };
+}
+
+export function paymentGsi1Keys(params: {
+  donorId: string;
+  createdAt: string;
+  paymentId: string;
+}): { GSI1PK: string; GSI1SK: string } {
+  return {
+    GSI1PK: `USER#${params.donorId}`,
+    GSI1SK: `PAYMENT#${params.createdAt}#${params.paymentId}`
+  };
+}
+
+export function paymentGsi2Keys(params: {
+  orgId: string;
+  paymentStatus: PaymentStatus;
+  createdAt: string;
+  paymentId: string;
+}): { GSI2PK: string; GSI2SK: string } {
+  return {
+    GSI2PK: `SCOPE#${params.orgId}#ORGANISATION#PAYMENT`,
+    GSI2SK: `${params.paymentStatus}#${params.createdAt}#${params.paymentId}`
+  };
+}
+
+export function paymentOrderLookupKey(providerOrderId: string): {
+  PK: string;
+  SK: string;
+} {
+  return {
+    PK: `PAY_ORDER#${providerOrderId}`,
+    SK: "META"
+  };
+}
+
+export function paymentWebhookDedupKey(providerEventId: string): {
+  PK: string;
+  SK: string;
+} {
+  return {
+    PK: `PAY_WEBHOOK#${providerEventId}`,
+    SK: "META"
   };
 }

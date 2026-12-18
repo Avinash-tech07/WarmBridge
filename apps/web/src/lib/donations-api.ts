@@ -4,6 +4,7 @@ import {
   type ApiRequestOptions
 } from "./api-client";
 import type { PublicCentreItem } from "./onboarding-api";
+export type { PublicCentreItem, PublicCentreItem as PublicCentreSummary } from "./onboarding-api";
 
 export type DonationCategory = "blankets";
 export type DonationSource = "PLEDGE" | "WALK_IN";

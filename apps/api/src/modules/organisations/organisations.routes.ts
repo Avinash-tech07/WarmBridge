@@ -233,16 +233,50 @@ export function createOrganisationsRouter(deps: {
   router.get("/public/centres", async (req, res, next) => {
     try {
       const pagination = parsePaginationQuery(req.query);
+      const cityFilter = optionalString(req.query.city, "city", 100);
+      const orgFilter = optionalString(
+        req.query.organisationId,
+        "organisationId",
+        100
+      );
+      const searchFilter = optionalString(req.query.q, "q", 100);
+
       const centres = await deps.centresRepo.listPublicActive();
-      const sanitized = centres.map((c) => ({
-        centreId: c.centreId,
-        organisationId: c.organisationId,
-        organisationName: c.organisationName ?? "",
-        name: c.name,
-        address: c.address,
-        city: c.city,
-        status: c.status
-      }));
+      const sanitized = centres
+        .map((c) => ({
+          centreId: c.centreId,
+          organisationId: c.organisationId,
+          organisationName: c.organisationName ?? "",
+          name: c.name,
+          address: c.address,
+          city: c.city,
+          status: c.status
+        }))
+        .filter((c) =>
+          cityFilter
+            ? c.city.toLowerCase().includes(cityFilter.toLowerCase())
+            : true
+        )
+        .filter((c) =>
+          orgFilter ? c.organisationId === orgFilter : true
+        )
+        .filter((c) => {
+          if (!searchFilter) return true;
+          const q = searchFilter.toLowerCase();
+          return (
+            c.name.toLowerCase().includes(q) ||
+            c.city.toLowerCase().includes(q) ||
+            c.organisationName.toLowerCase().includes(q) ||
+            c.organisationId.toLowerCase().includes(q)
+          );
+        })
+        .sort((a, b) => {
+          const byOrg = a.organisationName.localeCompare(b.organisationName);
+          if (byOrg !== 0) return byOrg;
+          const byName = a.name.localeCompare(b.name);
+          if (byName !== 0) return byName;
+          return a.centreId.localeCompare(b.centreId);
+        });
       const page = paginateItems(sanitized, pagination);
       res.status(200).json({ data: page });
     } catch (error) {

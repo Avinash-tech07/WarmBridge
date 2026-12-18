@@ -9,10 +9,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "#top", label: "Home" },
-  { href: "#impact", label: "Impact" },
-  { href: "#how-it-works", label: "How It Works" },
-  { href: "#trust", label: "Trust" }
+  { href: "/#top", label: "Home" },
+  { href: "/centres", label: "Centres Directory" },
+  { href: "/#how-it-works", label: "How It Works" },
+  { href: "/#trust", label: "Trust" }
 ] as const;
 
 export function WarmBridgeLogoMark({
@@ -78,28 +78,28 @@ export function PublicHeader() {
   return (
     <header className="sticky top-0 z-40 h-16 border-b border-light-border bg-light-surface lg:h-20">
       <PublicPageContainer className="flex h-full items-center justify-between gap-wb-sm lg:gap-wb-lg">
-        <a
-          href="#top"
+        <Link
+          href="/"
           className="flex items-center gap-wb-sm rounded-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue lg:gap-wb-md"
         >
           <WarmBridgeLogoMark size={36} />
           <span className="text-title-md text-primary-blue lg:text-title-lg">
             WarmBridge
           </span>
-        </a>
+        </Link>
 
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-wb-xl md:flex"
         >
           {navItems.map((item) => (
-            <a
+            <Link
               key={item.href}
               href={item.href}
               className="rounded-default px-wb-xs py-wb-xs text-label-lg text-light-on-surface-muted transition-colors duration-150 ease-out hover:text-primary-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue"
             >
               {item.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -160,14 +160,14 @@ export function PublicHeader() {
           className="absolute inset-x-0 top-full z-40 flex flex-col gap-wb-md border-b border-light-border bg-light-surface px-wb-base py-wb-base shadow-card md:hidden"
         >
           {navItems.map((item) => (
-            <a
+            <Link
               key={item.href}
               href={item.href}
               onClick={() => setMenuOpen(false)}
               className="rounded-default py-wb-xs text-label-lg text-light-on-surface-muted transition-colors duration-150 ease-out hover:text-primary-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue"
             >
               {item.label}
-            </a>
+            </Link>
           ))}
           <Link
             href="/login"

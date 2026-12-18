@@ -410,6 +410,42 @@ export interface DeliveryVerificationRecord {
   updatedAt: string;
 }
 
+export const PAYMENT_STATUSES = [
+  "CREATED",
+  "PENDING",
+  "SUCCESS",
+  "FAILED",
+  "REFUNDED"
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const PAYMENT_SIGNATURE_STATUSES = [
+  "NOT_VERIFIED",
+  "VERIFIED",
+  "FAILED"
+] as const;
+export type PaymentSignatureStatus =
+  (typeof PAYMENT_SIGNATURE_STATUSES)[number];
+
+export interface PaymentRecord {
+  paymentId: string;
+  organisationId: string;
+  organisationName?: string;
+  donorId: string;
+  provider: "RAZORPAY_TEST";
+  providerOrderId: string;
+  providerPaymentId?: string;
+  amount: number;
+  currency: "INR";
+  signatureStatus: PaymentSignatureStatus;
+  paymentStatus: PaymentStatus;
+  failureReason?: string;
+  lastWebhookEventId?: string;
+  verifiedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface IdempotencyRecord {
   actorId: string;
   orgScope: string;

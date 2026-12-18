@@ -11,6 +11,9 @@ export interface ApiEnv {
   uploadBucketName?: string;
   inviteHmacSecret?: string;
   otpHmacSecret?: string;
+  razorpayKeyId?: string;
+  razorpayKeySecret?: string;
+  razorpayWebhookSecret?: string;
 }
 
 function parsePort(raw: string | undefined, fallback: number): number {
@@ -32,8 +35,21 @@ function parseAllowedOrigins(raw: string | undefined): string[] {
 
 function parseConfiguredValue(raw: string | undefined): string | undefined {
   const value = raw?.trim();
-  if (!value || value.startsWith("replace-with-")) {
+  if (
+    !value ||
+    value.startsWith("replace-with-") ||
+    value === "rzp_test_replace_me"
+  ) {
     return undefined;
+  }
+  return value;
+}
+
+function parseRazorpayKeyId(raw: string | undefined): string | undefined {
+  const value = parseConfiguredValue(raw);
+  if (!value) return undefined;
+  if (value.startsWith("rzp_live_")) {
+    throw new Error("Live-mode Razorpay keys are strictly forbidden; configure Test Mode (rzp_test_...) only.");
   }
   return value;
 }
@@ -58,6 +74,11 @@ export function loadEnv(): ApiEnv {
     dynamoDbTableName: parseConfiguredValue(process.env.DYNAMODB_TABLE_NAME),
     uploadBucketName: parseConfiguredValue(process.env.UPLOAD_BUCKET_NAME),
     inviteHmacSecret: parseConfiguredValue(process.env.INVITE_HMAC_SECRET),
-    otpHmacSecret: parseConfiguredValue(process.env.OTP_HMAC_SECRET)
+    otpHmacSecret: parseConfiguredValue(process.env.OTP_HMAC_SECRET),
+    razorpayKeyId: parseRazorpayKeyId(process.env.RAZORPAY_KEY_ID),
+    razorpayKeySecret: parseConfiguredValue(process.env.RAZORPAY_KEY_SECRET),
+    razorpayWebhookSecret: parseConfiguredValue(
+      process.env.RAZORPAY_WEBHOOK_SECRET
+    )
   };
 }

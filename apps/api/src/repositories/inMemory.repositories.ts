@@ -19,6 +19,9 @@ import type {
   OrganisationRecord,
   OrganisationReviewDecision,
   OrganisationStatus,
+  PaymentRecord,
+  PaymentSignatureStatus,
+  PaymentStatus,
   PickupTaskRecord,
   PickupTaskStatus,
   Role,
@@ -60,6 +63,9 @@ import type {
   InvitationRepository,
   MembershipRepository,
   OrganisationRepository,
+  PaymentMutationResult,
+  PaymentRepository,
+  PaymentWebhookResult,
   PickupHandoverResult,
   PickupTaskMutationResult,
   PickupTaskRepository,
@@ -2516,6 +2522,270 @@ export class InMemoryAllocationRepository implements AllocationRepository {
   }
 }
 
+function shouldAdvanceInMemoryWebhookStatus(
+  current: PaymentStatus,
+  target: PaymentStatus
+): boolean {
+  if (current === "REFUNDED") return false;
+  if (current === "SUCCESS") return target === "REFUNDED";
+  if (current === "FAILED") return target === "SUCCESS";
+  if (current === "PENDING") {
+    return target === "SUCCESS" || target === "FAILED";
+  }
+  return target === "PENDING" || target === "SUCCESS" || target === "FAILED";
+}
+
+export class InMemoryPaymentRepository implements PaymentRepository {
+  readonly payments = new Map<string, PaymentRecord>();
+  readonly orderLookup = new Map<
+    string,
+    { organisationId: string; paymentId: string }
+  >();
+  readonly webhookDedup = new Set<string>();
+
+  constructor(
+    private readonly audits: InMemoryAuditRepository,
+    private readonly idempotency: InMemoryIdempotencyRepository
+  ) {}
+
+  static key(orgId: string, paymentId: string): string {
+    return `${orgId}#${paymentId}`;
+  }
+
+  async getById(
+    organisationId: string,
+    paymentId: string
+  ): Promise<PaymentRecord | null> {
+    const found = this.payments.get(
+      InMemoryPaymentRepository.key(organisationId, paymentId)
+    );
+    return found ? { ...found } : null;
+  }
+
+  async findByProviderOrderId(
+    providerOrderId: string
+  ): Promise<PaymentRecord | null> {
+    const ref = this.orderLookup.get(providerOrderId);
+    if (!ref) return null;
+    return this.getById(ref.organisationId, ref.paymentId);
+  }
+
+  async listByDonor(
+    donorId: string,
+    filters?: { paymentStatus?: PaymentStatus }
+  ): Promise<PaymentRecord[]> {
+    return [...this.payments.values()]
+      .filter((p) => p.donorId === donorId)
+      .filter((p) =>
+        filters?.paymentStatus ? p.paymentStatus === filters.paymentStatus : true
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((p) => ({ ...p }));
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: { paymentStatus?: PaymentStatus }
+  ): Promise<PaymentRecord[]> {
+    return [...this.payments.values()]
+      .filter((p) => p.organisationId === organisationId)
+      .filter((p) =>
+        filters?.paymentStatus ? p.paymentStatus === filters.paymentStatus : true
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((p) => ({ ...p }));
+  }
+
+  async createOrderAtomic(params: {
+    payment: PaymentRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PaymentMutationResult> {
+    const existing = await this.idempotency.get({
+      actorId: params.idempotency.actorId,
+      orgScope: params.idempotency.orgScope,
+      operation: params.idempotency.operation,
+      idempotencyKey: params.idempotency.idempotencyKey
+    });
+    if (existing) {
+      if (existing.requestHash !== params.idempotency.requestHash) {
+        throw new AppError(
+          409,
+          "IDEMPOTENCY_CONFLICT",
+          "Idempotency-Key was reused with a different request payload."
+        );
+      }
+      return {
+        payment: params.payment,
+        replayed: true,
+        storedStatusCode: existing.statusCode,
+        storedResponseBody: existing.responseBody
+      };
+    }
+
+    const p = params.payment;
+    const key = InMemoryPaymentRepository.key(p.organisationId, p.paymentId);
+    if (this.payments.has(key) || this.orderLookup.has(p.providerOrderId)) {
+      throw new AppError(409, "CONFLICT", "Duplicate payment order record.");
+    }
+    this.payments.set(key, { ...p });
+    this.orderLookup.set(p.providerOrderId, {
+      organisationId: p.organisationId,
+      paymentId: p.paymentId
+    });
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          payment: p,
+          providerOrder: {
+            id: p.providerOrderId,
+            amount: p.amount,
+            currency: p.currency
+          }
+        }
+      }
+    });
+    return { payment: { ...p } };
+  }
+
+  async verifyCheckoutAtomic(params: {
+    organisationId: string;
+    paymentId: string;
+    donorId: string;
+    providerPaymentId: string;
+    signatureStatus: PaymentSignatureStatus;
+    paymentStatus: PaymentStatus;
+    failureReason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PaymentMutationResult> {
+    const existing = await this.idempotency.get({
+      actorId: params.idempotency.actorId,
+      orgScope: params.idempotency.orgScope,
+      operation: params.idempotency.operation,
+      idempotencyKey: params.idempotency.idempotencyKey
+    });
+    if (existing) {
+      if (existing.requestHash !== params.idempotency.requestHash) {
+        throw new AppError(
+          409,
+          "IDEMPOTENCY_CONFLICT",
+          "Idempotency-Key was reused with a different request payload."
+        );
+      }
+      return {
+        payment: {} as PaymentRecord,
+        replayed: true,
+        storedStatusCode: existing.statusCode,
+        storedResponseBody: existing.responseBody
+      };
+    }
+
+    const key = InMemoryPaymentRepository.key(
+      params.organisationId,
+      params.paymentId
+    );
+    const current = this.payments.get(key);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Payment order was not found.");
+    }
+    if (current.donorId !== params.donorId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Only the originating donor can verify this payment."
+      );
+    }
+    if (
+      current.paymentStatus === "SUCCESS" ||
+      current.paymentStatus === "REFUNDED"
+    ) {
+      return { payment: { ...current } };
+    }
+
+    const updated: PaymentRecord = {
+      ...current,
+      providerPaymentId: params.providerPaymentId,
+      signatureStatus: params.signatureStatus,
+      paymentStatus: params.paymentStatus,
+      ...(params.failureReason !== undefined
+        ? { failureReason: params.failureReason }
+        : {}),
+      ...(params.paymentStatus === "SUCCESS"
+        ? { verifiedAt: params.nowIso }
+        : {}),
+      updatedAt: params.nowIso
+    };
+    this.payments.set(key, updated);
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: { data: { payment: updated } }
+    });
+    return { payment: { ...updated } };
+  }
+
+  async applyWebhookEventAtomic(params: {
+    providerEventId: string;
+    providerOrderId: string;
+    providerPaymentId?: string;
+    targetStatus: PaymentStatus;
+    failureReason?: string;
+    nowIso: string;
+    auditEventBuilder: (payment: PaymentRecord) => AuditEventRecord;
+  }): Promise<PaymentWebhookResult> {
+    if (this.webhookDedup.has(params.providerEventId)) {
+      return { deduplicated: true };
+    }
+
+    const ref = this.orderLookup.get(params.providerOrderId);
+    if (!ref) {
+      return { deduplicated: false };
+    }
+    const key = InMemoryPaymentRepository.key(ref.organisationId, ref.paymentId);
+    const current = this.payments.get(key);
+    if (!current) {
+      return { deduplicated: false };
+    }
+
+    this.webhookDedup.add(params.providerEventId);
+
+    const advance = shouldAdvanceInMemoryWebhookStatus(
+      current.paymentStatus,
+      params.targetStatus
+    );
+    if (!advance) {
+      return { deduplicated: false, payment: { ...current } };
+    }
+
+    const updated: PaymentRecord = {
+      ...current,
+      ...(params.providerPaymentId
+        ? { providerPaymentId: params.providerPaymentId }
+        : {}),
+      signatureStatus:
+        params.targetStatus === "SUCCESS"
+          ? "VERIFIED"
+          : current.signatureStatus,
+      paymentStatus: params.targetStatus,
+      ...(params.failureReason !== undefined
+        ? { failureReason: params.failureReason }
+        : {}),
+      ...(params.targetStatus === "SUCCESS" && !current.verifiedAt
+        ? { verifiedAt: params.nowIso }
+        : {}),
+      lastWebhookEventId: params.providerEventId,
+      updatedAt: params.nowIso
+    };
+    this.payments.set(key, updated);
+    await this.audits.record(params.auditEventBuilder(updated));
+    return { deduplicated: false, payment: { ...updated } };
+  }
+}
+
 export interface InMemoryTestStore extends ApiRepositories {
   users: InMemoryUserRepository;
   memberships: InMemoryMembershipRepository;
@@ -2531,6 +2801,7 @@ export interface InMemoryTestStore extends ApiRepositories {
   allocations: InMemoryAllocationRepository;
   pickupTasks: InMemoryPickupTaskRepository;
   deliveryVerifications: InMemoryDeliveryVerificationRepository;
+  payments: InMemoryPaymentRepository;
   audits: InMemoryAuditRepository;
   idempotency: InMemoryIdempotencyRepository;
 }
@@ -2584,6 +2855,7 @@ export function createInMemoryTestRepositories(): InMemoryTestStore {
     audits,
     idempotency
   );
+  const payments = new InMemoryPaymentRepository(audits, idempotency);
 
   return {
     users,
@@ -2600,6 +2872,7 @@ export function createInMemoryTestRepositories(): InMemoryTestStore {
     allocations,
     pickupTasks,
     deliveryVerifications,
+    payments,
     audits,
     idempotency
   };
