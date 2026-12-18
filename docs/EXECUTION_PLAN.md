@@ -19,7 +19,7 @@ Core integration target remains **20 Dec 2026 08:00 IST** (~67h remaining across
 
 Do not claim phases completed based on clock alone. Time-box blockers; cut P1/P2 polish first while protecting P0 core path. Official rules checked 17 Dec (external reference): https://www.wemakedevs.org/aws/winter and /rules (rules last updated Dec 16). Verify student status per member and separately check fast-track eligibility conditions.
 
-## Current Status (18 Dec 2026, Phase 3 Complete Locally)
-- Phases 1–2 and all local Phase 3 tasks (`WB-P3-T01`–`WB-P3-T06A`, `WB-P3-T04` committed at `ac62841`, and `WB-P3-T08` frontend–backend `/health` connectivity + `WB-P3-T04` review refinements) are **COMPLETE locally** on `main`.
-- `WB-P3-T07` (first live AWS `/health` deployment) is explicitly **DEFERRED / PENDING** (awaiting human deployment approval and AWS promotional credit confirmation) and is **NOT a blocker** for Phase 4 implementation.
-- **Ready to begin Phase 4:** Authentication and RBAC (`WB-P4-T01`).
+## Current Status (18 Dec 2026, `WB-P4-T01` Complete Locally)
+- Phases 1–3 (`WB-P3-T01`–`WB-P3-T08`, `d6f3697`) and Phase 4 Auth/RBAC backend foundation (`WB-P4-T01`: Cognito JWT/GetUser verification, DynamoDB single-table user/membership/org adapters + deterministic test doubles, `requireAuth` / `requireMembership` / `requirePlatformRole`, `POST /auth/profile-sync`, `GET /me/memberships`) are complete locally and verified with offline RS256 JWKS + test repositories.
+- `WB-P3-T07` (first live AWS `/health` deployment) and live Cognito/DynamoDB cloud provisioning remain explicitly **DEFERRED / PENDING** and are not blockers for frontend auth/RBAC work.
+- **Immediate next task:** `WB-P4-T02` — Frontend Cognito authentication screens and session integration.

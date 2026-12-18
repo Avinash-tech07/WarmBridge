@@ -3,9 +3,48 @@ import { loadEnv, type ApiEnv } from "./config/env.js";
 import { createCorsMiddleware } from "./middleware/cors.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { requestIdMiddleware } from "./middleware/requestId.js";
+import {
+  createAuthDependencies,
+  type AuthDependencies
+} from "./modules/auth/cognito.js";
 import { createApiRouter } from "./modules/index.js";
+import type { ApiRepositories } from "./repositories/contracts.js";
+import {
+  createDynamoRepositories,
+  createUnconfiguredRepositories
+} from "./repositories/dynamodb.repositories.js";
 
-export function createApp(env: ApiEnv = loadEnv()): Express {
+export interface CreateAppOptions {
+  env?: ApiEnv;
+  auth?: AuthDependencies;
+  repositories?: ApiRepositories;
+}
+
+function isApiEnv(value: ApiEnv | CreateAppOptions): value is ApiEnv {
+  return "port" in value && "allowedOrigins" in value;
+}
+
+function resolveDefaultRepositories(env: ApiEnv): ApiRepositories {
+  if (!env.dynamoDbTableName) {
+    return createUnconfiguredRepositories();
+  }
+  return createDynamoRepositories({
+    region: env.awsRegion,
+    tableName: env.dynamoDbTableName
+  });
+}
+
+export function createApp(
+  envOrOptions: ApiEnv | CreateAppOptions = {}
+): Express {
+  const options: CreateAppOptions = isApiEnv(envOrOptions)
+    ? { env: envOrOptions }
+    : envOrOptions;
+
+  const env = options.env ?? loadEnv();
+  const auth = options.auth ?? createAuthDependencies(env);
+  const repositories = options.repositories ?? resolveDefaultRepositories(env);
+
   const app = express();
 
   app.disable("x-powered-by");
@@ -13,7 +52,7 @@ export function createApp(env: ApiEnv = loadEnv()): Express {
   app.use(createCorsMiddleware(env.allowedOrigins));
   app.use(express.json({ limit: "64kb" }));
 
-  app.use(createApiRouter());
+  app.use(createApiRouter({ auth, repositories }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

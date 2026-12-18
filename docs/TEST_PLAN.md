@@ -1,9 +1,9 @@
 # Test plan
-**Status (18 Dec 2026, Phase 3 complete locally):** Phase 3 baseline automated checks PASS locally (`8/8` Vitest/Supertest API `/health`, CORS & Lambda adapter tests; `5/5` `tsx --test` frontend `api-client` tests; Chrome E2E local browser `http://localhost:3000` -> `http://localhost:4000/health` offline/online & `1440px`/`390px` checks). Node.js 22 exact Lambda runtime execution (`sam local invoke` / Docker unavailable) and all Phase 4–9 domain scenarios below remain `NOT RUN`. Run formatter, lint, typecheck/build and targeted tests as appropriate.
+**Status (18 Dec 2026, `WB-P4-T01` complete locally):** Phase 3 checks pass locally (`5/5` web `tsx --test` + `8/8` API health/Lambda Vitest), and Phase 4 auth/RBAC security checks pass locally (`8/8` new Vitest/Supertest tests covering RS256 JWKS verification using synthetic keys, `POST /auth/profile-sync` idempotency, unverified email rejection, `SUPER_ADMIN` escalation blocking, `GetUser` error safety, `GET /me/memberships` isolation, and scoped RBAC). Live AWS Cognito `GetUser`, live DynamoDB table operations, Node.js 22 runtime execution, and remaining Phase 4–9 domain flows remain `NOT RUN`.
 
 | Critical scenario | Expected | Result |
 |---|---|---|
-| Cognito access token + `GetUser` profile sync & invite accept | Verified email matched case-insensitively; unverified email denied | NOT RUN |
+| Cognito access token + `GetUser` profile sync & invite accept | Verified email matched case-insensitively; unverified email denied | PARTIAL PASS (access token JWKS RS256, `GetUser` profile sync, unverified email denial, and `GetUser` error safety tested with synthetic keys & test doubles; invitation accept & live AWS Cognito NOT RUN) |
 | Approve NGO (`NEEDS_INFO` → resubmit → `APPROVE`), create centre/shelter | Active first `NGO_ADMIN`, correct tenant; `SUPER_ADMIN` cannot self-register | NOT RUN |
 | Private S3 upload validation (<=5 MB, JPEG/PNG/PDF, magic bytes) | Invalid MIME/size/spoofed magic bytes or cross-user key rejected | NOT RUN |
 | 24h invitation expiry & replay | Expired or already-accepted token denied | NOT RUN |

@@ -5,6 +5,9 @@ export interface ApiEnv {
   port: number;
   allowedOrigins: string[];
   awsRegion: string;
+  cognitoUserPoolId?: string;
+  cognitoClientId?: string;
+  dynamoDbTableName?: string;
 }
 
 function parsePort(raw: string | undefined, fallback: number): number {
@@ -24,11 +27,31 @@ function parseAllowedOrigins(raw: string | undefined): string[] {
     .filter(Boolean);
 }
 
+function parseConfiguredValue(raw: string | undefined): string | undefined {
+  const value = raw?.trim();
+  if (!value || value.startsWith("replace-with-")) {
+    return undefined;
+  }
+  return value;
+}
+
+function parseCognitoUserPoolId(raw: string | undefined): string | undefined {
+  const value = parseConfiguredValue(raw);
+  if (!value) return undefined;
+  if (!/^[a-z0-9-]+_[A-Za-z0-9]+$/.test(value)) {
+    throw new Error("Invalid COGNITO_USER_POOL_ID format.");
+  }
+  return value;
+}
+
 export function loadEnv(): ApiEnv {
   return {
     nodeEnv: process.env.NODE_ENV?.trim() || "development",
     port: parsePort(process.env.PORT, 4000),
     allowedOrigins: parseAllowedOrigins(process.env.APP_ORIGIN),
-    awsRegion: process.env.AWS_REGION?.trim() || "ap-south-1"
+    awsRegion: process.env.AWS_REGION?.trim() || "ap-south-1",
+    cognitoUserPoolId: parseCognitoUserPoolId(process.env.COGNITO_USER_POOL_ID),
+    cognitoClientId: parseConfiguredValue(process.env.COGNITO_CLIENT_ID),
+    dynamoDbTableName: parseConfiguredValue(process.env.DYNAMODB_TABLE_NAME)
   };
 }

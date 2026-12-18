@@ -1,31 +1,28 @@
 # Progress
-Updated: 18 Dec 2026 ~13:10 IST.
-Current: **Phase 3 COMPLETE LOCALLY** (`WB-P3-T04` + `WB-P3-T08` + Full QA) — Ready for commit/push to `main` and immediate **Phase 4 (`WB-P4-T01`) Authentication & RBAC** start. **`WB-P3-T07` (live AWS deployment) is explicitly DEFERRED (not blocking Phase 4).**
+Updated: 18 Dec 2026 ~13:35 IST.
+Current: **Phase 4 / `WB-P4-T01` COMPLETE LOCALLY** — Backend Cognito Authentication & Scoped RBAC Foundation implemented, verified with `21/21` automated tests + SAM `esbuild` bundle smoke, and ready for `WB-P4-T02`. **`WB-P3-T07` (live AWS deployment) remains DEFERRED.**
 Completed:
-- Previously committed on `main`: Phase 1 (`858ee44`), Phase 2 (`65258dc`), `WB-P3-T01`–`T03` & `T05` (`2d2447d`), `WB-P3-T06` (`7a1e09c`), `WB-P3-T06A` (`2589709`), `WB-P3-T04` initial landing page (`ac62841`).
-- `WB-P3-T04` (WarmBridge Public Landing Page — **COMPLETE** locally, manual human visual review pending):
-  - Reviewed and refined `ac62841` (`landing-data.ts`, `public-footer.tsx`, `page.tsx`), confirming responsive 8-section blankets-only layout at desktop (`1440px`) and mobile (`390px`).
-  - Verified accurate copy: `2-hour` volunteer claim expiry **before handover only**; delivery 6-digit OTP **issued after centre handover to the assigned volunteer and verified by the shelter manager once only**; honest `0` baseline metrics; valid same-page anchors only; no fabricated stats, secrets, or private shelter info.
-- `WB-P3-T08` (Frontend–Backend Connectivity — **COMPLETE**):
-  - Normalized `NEXT_PUBLIC_API_BASE_URL` in [env.ts](../apps/web/src/lib/env.ts) (no hardcoded AWS account IDs or production URLs).
-  - Created typed reusable frontend API client in [api-client.ts](../apps/web/src/lib/api-client.ts) (`ApiError`, `buildApiUrl`, `apiRequest`, `fetchHealthStatus` with `AbortController` timeout and strict `{ data }` / `{ error }` envelope validation).
-  - Created genuine client connectivity status widget in [api-connectivity-status.tsx](../apps/web/src/components/landing/api-connectivity-status.tsx) (`checking`, `connected`, `unavailable` states + `Recheck` button) mounted in `#impact` on [page.tsx](../apps/web/src/app/page.tsx).
-  - Added 5 frontend API client unit tests in [api-client.test.ts](../apps/web/tests/api-client.test.ts) (`tsx --test tests/*.test.ts` wired in [apps/web/package.json](../apps/web/package.json)) and CORS `OPTIONS` preflight test in [health.test.ts](../apps/api/tests/health.test.ts).
-Verification results (18 Dec 2026, Windows 11, Node.js `v24.22.1`, npm `11.19.1`, SAM CLI `1.175.0`, headless Google Chrome):
+- Committed milestones on `main`: Phase 1 (`858ee44`), Phase 2 (`65258dc`), `WB-P3-T01`–`T03` & `T05` (`2d2447d`), `WB-P3-T06` (`7a1e09c`), `WB-P3-T06A` (`2589709`), `WB-P3-T04` (`ac62841`), Phase 3 completion (`d6f3697`).
+- `WB-P4-T01` (Backend Authentication & Scoped RBAC Foundation):
+  - Updated [env.ts](../apps/api/src/config/env.ts) to parse optional `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, and `DYNAMODB_TABLE_NAME` safely (treating `replace-with-*` placeholders as unconfigured so auth/DB fail closed while `GET /health` remains active).
+  - Created domain & single-table key modules [types.ts](../apps/api/src/domain/types.ts), [dynamodbKeys.ts](../apps/api/src/lib/dynamodbKeys.ts), and [contracts.ts](../apps/api/src/repositories/contracts.ts).
+  - Implemented AWS DynamoDB DocumentClient repositories (`DynamoUserRepository`, `DynamoMembershipRepository`, `DynamoOrganisationRepository`, fail-closed `createUnconfiguredRepositories`) in [dynamodb.repositories.ts](../apps/api/src/repositories/dynamodb.repositories.ts) fetching authoritative base `PK`/`SK` items for authorization, plus deterministic test doubles in [inMemory.repositories.ts](../apps/api/src/repositories/inMemory.repositories.ts).
+  - Implemented `AwsCognitoAccessTokenVerifier` (`aws-jwt-verify` RS256 JWKS, `iss`, `exp`, `token_use="access"`, `client_id`), `AwsCognitoProfileFetcher` (`GetUserCommand`), and fail-closed defaults in [cognito.ts](../apps/api/src/modules/auth/cognito.ts).
+  - Implemented `requireAuth` in [auth.ts](../apps/api/src/middleware/auth.ts) and server-side RBAC (`requireMembership`, `requirePlatformRole`, `resolveAuthoritativeOrgMembership`, `X-Organisation-Id` validation) in [rbac.ts](../apps/api/src/middleware/rbac.ts).
+  - Implemented `POST /auth/profile-sync` ([auth.routes.ts](../apps/api/src/modules/auth/auth.routes.ts)) and `GET /me/memberships` ([memberships.routes.ts](../apps/api/src/modules/memberships/memberships.routes.ts)), wired cleanly into [modules/index.ts](../apps/api/src/modules/index.ts) and [app.ts](../apps/api/src/app.ts).
+  - Added 8 comprehensive Vitest + Supertest security tests in [auth.test.ts](../apps/api/tests/auth.test.ts) using generated RSA-2048 JWKS fixtures + test repositories/doubles.
+Verification results (18 Dec 2026, Windows 11, Node.js `v24.22.1`, npm `11.19.1`, SAM CLI `1.175.0`):
 - `npm run typecheck`: **PASS** (`@warmbridge/web` + `@warmbridge/api`).
 - `npm run lint`: **PASS** (`@warmbridge/web` + `@warmbridge/api`, zero warnings/errors).
-- `npm run test`: **PASS** (`13/13` total: `@warmbridge/web` `5/5` via `tsx --test`, `@warmbridge/api` `8/8` across `2` Vitest files).
-- `npm run build`: **PASS** (`@warmbridge/web` Next.js 16.5.3 Turbopack static prerender `/` & `/_not-found` + `@warmbridge/api` `tsc -p tsconfig.build.json`).
+- `npm run test`: **PASS** (`21/21` total: `@warmbridge/web` `5/5` `tsx --test`; `@warmbridge/api` `16/16` across `3` Vitest files — `3` Lambda + `5` health/CORS + `8` auth/RBAC).
+- `npm run build`: **PASS** (`@warmbridge/web` Next.js 16.5.3 Turbopack + `@warmbridge/api` `tsc -p tsconfig.build.json`).
 - `npm audit --omit=dev`: **PASS** (`found 0 vulnerabilities`).
-- `sam validate --lint --template-file infra/template.yaml --region ap-south-1`: **PASS** (`SAM_CLI_TELEMETRY=0`, valid SAM template).
-- `sam build --template-file infra/template.yaml --build-dir .aws-sam/build`: **PASS** (`SAM_CLI_TELEMETRY=0`, `.aws-sam/build/template.yaml` `2,557` bytes, `.aws-sam/build/WarmBridgeApiFunction/lambda.js` `901,747` bytes).
-- Packaged `lambda.js` local invocation (`Node v24.22.1`): **PASS** (`200`, `x-request-id: qa-p3-smoke-1`, ACAO `http://localhost:3000`, `{"data":{"status":"ok","timestamp":"2026-12-18T07:36:16.497Z"}}`).
-- Headless Chrome E2E (`http://localhost:3000` <-> `http://localhost:4000/health`):
-  - Backend offline (`apps/api` stopped): **PASS** (`data-connectivity-state="unavailable"`, honest `Unable to reach backend API (Failed to fetch)` message, zero fake success).
-  - Backend online (`apps/api` started, `Recheck` clicked): **PASS** (`GET http://localhost:4000/health` HTTP `200`, ACAO `http://localhost:3000`, `data-connectivity-state="connected"`, verified ISO timestamp displayed).
-  - Desktop (`1440x900`) & Mobile (`390x844`): **PASS** (zero horizontal overflow `1425<=1440` & `390<=390`, `Plus Jakarta Sans` & `Inter` loaded, `headerHeight` `80px`/`64px`, `h1` `52px`/`32px`, `tabular-nums`, zero missing `#` targets, mobile nav drawer click/`Escape` focus restoration).
-- **Not Run (explicitly recorded):**
-  - Manual human visual pixel-diff & screen-reader review of the rendered landing page.
+- `sam validate --lint --template-file infra/template.yaml --region ap-south-1`: **PASS** (`SAM_CLI_TELEMETRY=0`).
+- `sam build --template-file infra/template.yaml --build-dir .aws-sam/build`: **PASS** (`SAM_CLI_TELEMETRY=0`, `.aws-sam/build/template.yaml` `2,557` bytes, `.aws-sam/build/WarmBridgeApiFunction/lambda.js` `1,622,971` bytes).
+- Packaged `lambda.js` smoke (`Node v24.22.1`): **PASS** (`GET /health` -> `200 ok`; unconfigured `GET /me/memberships` -> `401 UNAUTHORIZED` fail-closed).
+- **Not Run / Still Requires Live AWS:**
+  - Real AWS Cognito User Pool JWKS/login/`GetUser` execution against provisioned Cognito User Pool.
+  - Real AWS DynamoDB `WarmBridgeTable` reads/writes/queries against provisioned DynamoDB table.
   - Node.js 22 exact Lambda runtime execution (`sam local invoke` / Docker unavailable; local runtime is `v24.22.1`).
-  - `WB-P3-T07` live AWS deployment (explicitly deferred; no AWS credentials accessed or cloud resources created).
-Next action: **Phase 4 (`WB-P4-T01`) — Authentication & RBAC Foundation**: Cognito access-token JWKS validation middleware, server-side Cognito `GetUser` adapter (`aws.cognito.signin.user.admin`), DynamoDB single-table `User`/`Membership` repository abstraction, `POST /auth/profile-sync`, and `GET /me/memberships`.
+  - `WB-P3-T07` live AWS deployment (deferred).
+Next action: **WB-P4-T02 — Frontend Cognito authentication screens and session integration**.
