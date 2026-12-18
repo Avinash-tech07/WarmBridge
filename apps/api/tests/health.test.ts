@@ -37,6 +37,18 @@ describe("WarmBridge API skeleton", () => {
     expect(blocked.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
+  it("handles browser CORS OPTIONS preflight for allowed origin", async () => {
+    const preflight = await request(app)
+      .options("/health")
+      .set("Origin", "http://localhost:3000")
+      .set("Access-Control-Request-Method", "GET");
+
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers["access-control-allow-origin"]).toBe(
+      "http://localhost:3000"
+    );
+  });
+
   it("returns standard error envelope for unknown routes", async () => {
     const res = await request(app).get("/unknown-route");
 

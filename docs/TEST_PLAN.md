@@ -1,5 +1,5 @@
 # Test plan
-**Status: all application tests NOT RUN (no application code exists in repo yet).** Verify actual repo scripts before invoking. Vitest/Jest for units, Supertest API, Playwright browser; focused TestSprite only after account limits checked. Manual fallback. Run formatter, lint, typecheck/build and targeted tests as appropriate.
+**Status (18 Dec 2026, Phase 3 complete locally):** Phase 3 baseline automated checks PASS locally (`8/8` Vitest/Supertest API `/health`, CORS & Lambda adapter tests; `5/5` `tsx --test` frontend `api-client` tests; Chrome E2E local browser `http://localhost:3000` -> `http://localhost:4000/health` offline/online & `1440px`/`390px` checks). Node.js 22 exact Lambda runtime execution (`sam local invoke` / Docker unavailable) and all Phase 4–9 domain scenarios below remain `NOT RUN`. Run formatter, lint, typecheck/build and targeted tests as appropriate.
 
 | Critical scenario | Expected | Result |
 |---|---|---|

@@ -114,7 +114,7 @@ export const workflowSteps: WorkflowStepItem[] = [
     step: 5,
     title: "Volunteer Pickup",
     description:
-      "Approved NGO volunteers claim tasks (2h pre-pickup window) and receive physical handover.",
+      "Approved NGO volunteers claim tasks (2-hour claim expiry applies before handover only; in-transit stock is never auto-released).",
     icon: Truck,
     badgeClass: "bg-warm-amber text-on-warm-amber"
   },
@@ -122,7 +122,7 @@ export const workflowSteps: WorkflowStepItem[] = [
     step: 6,
     title: "Verified Delivery",
     description:
-      "Assigned volunteers share a one-time 6-digit code; shelter managers verify delivery once only.",
+      "One-time 6-digit OTP is issued after centre handover to the assigned volunteer and verified by the shelter manager once only.",
     icon: KeyRound,
     badgeClass: "bg-deep-berry text-on-deep-berry"
   }
@@ -223,14 +223,14 @@ export const trustPillars: TrustPillar[] = [
   {
     title: "Approved volunteer pickups",
     description:
-      "Only active NGO-approved volunteers can claim tasks, with conditional atomic locking and 2h pre-pickup release.",
+      "Only active NGO-approved volunteers can claim tasks, with atomic locking and a 2-hour claim expiry before handover only.",
     icon: UserCheck,
     iconBoxClass: "bg-amber-tint text-on-amber-tint"
   },
   {
     title: "Secure one-time-code delivery verification",
     description:
-      "Assigned volunteers generate a short-lived 6-digit OTP after handover; shelter managers confirm arrival once only.",
+      "After centre handover, a short-lived 6-digit OTP is issued exclusively to the assigned volunteer and verified once by the shelter manager.",
     icon: LockKeyhole,
     iconBoxClass: "bg-berry-tint text-deep-berry"
   }

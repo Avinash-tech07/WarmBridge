@@ -112,8 +112,8 @@ export function PublicFooter() {
 
         <div className="flex flex-col items-start justify-between gap-wb-sm sm:flex-row sm:items-center">
           <p className="text-body-sm text-berry-tint">
-            WarmBridge Winter-Relief Coordination Platform. Zero live
-            operations connected on this static landing page.
+            WarmBridge Winter-Relief Coordination Platform. Operational sign-in,
+            pledges, and test payments open in Phase 4+.
           </p>
           <p className="text-body-sm text-berry-tint">
             Winter Relief, Reimagined.

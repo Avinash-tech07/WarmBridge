@@ -1,27 +1,31 @@
 # Progress
-Updated: 18 Dec 2026 ~12:20 IST.
-Current: Phase 3 / `WB-P3-T04` / DONE (pending human review/commit) — Responsive WarmBridge public landing page built on baseline `2589709` matching desktop (`1440px`) and mobile (`390px`) Stitch references under strict blankets-only scope, zero fabricated data, and valid same-page navigation; **no cloud deployment or commit performed**.
+Updated: 18 Dec 2026 ~13:10 IST.
+Current: **Phase 3 COMPLETE LOCALLY** (`WB-P3-T04` + `WB-P3-T08` + Full QA) — Ready for commit/push to `main` and immediate **Phase 4 (`WB-P4-T01`) Authentication & RBAC** start. **`WB-P3-T07` (live AWS deployment) is explicitly DEFERRED (not blocking Phase 4).**
 Completed:
-- Committed milestones on `main`: Phase 1 (`858ee44`), Phase 2 (`65258dc`), `WB-P3-T01`–`T03` & `T05` (`2d2447d`), `WB-P3-T06` (`7a1e09c`), `WB-P3-T06A` (`2589709`).
-- `WB-P3-T04` (WarmBridge Public Landing Page):
-  - Created [public-header.tsx](../apps/web/src/components/layout/public-header.tsx) (`64px` mobile / `80px` desktop header, inline SVG `WarmBridgeLogoMark`, desktop nav, accessible mobile nav toggle with `aria-expanded`, `aria-controls="mobile-public-nav"`, `Escape` close & focus restore).
-  - Created [public-footer.tsx](../apps/web/src/components/layout/public-footer.tsx) (Deep Berry footer with Quick Links, Participate role anchors, and Blankets-Only / Phase 4+ / Test Mode transparency notes).
-  - Created [hero-logistics-svg.tsx](../apps/web/src/components/landing/hero-logistics-svg.tsx) (blanket-scoped vector logistics diagram replacing Stitch raster hero elements).
-  - Created [landing-data.ts](../apps/web/src/components/landing/landing-data.ts) (`0`-baseline `impactMetrics`, 6 `workflowSteps`, 4 `roleActionCards`, and 5 `trustPillars`).
-  - Added `"bright"` variant (`#0496FF` / `#0F172A`) to [button.tsx](../apps/web/src/components/ui/button.tsx) and optional `id` prop to `PublicSection` in [containers.tsx](../apps/web/src/components/layout/containers.tsx).
-  - Replaced [page.tsx](../apps/web/src/app/page.tsx) placeholder with the complete 8-section responsive landing page (Skip link + `PublicHeader`, Hero, Platform Impact Overview with `0` baseline counters & `tabular-nums`, 6-step How WarmBridge Works, Get Involved 4 role cards with Phase 4+ `AlertBanner`, Trust & Transparency + Chain-of-Custody Blueprint card, Primary Blue CTA Banner, `PublicFooter`).
-  - Updated [EXECUTION_PLAN.md](EXECUTION_PLAN.md), [DECISIONS.md](DECISIONS.md), [PROGRESS.md](PROGRESS.md), and [AI_HANDOFF.md](AI_HANDOFF.md) so Phase 3 task status is accurate (`WB-P3-T04` distinguished cleanly from `WB-P3-T06A`).
-Verification results (18 Dec 2026, local Windows 11, Node.js `v24.22.1`, npm `11.19.1`, headless Google Chrome):
-- `npm run typecheck`: PASS (`@warmbridge/web` and `@warmbridge/api`).
-- `npm run lint`: PASS (`@warmbridge/web` and `@warmbridge/api`, zero warnings/errors).
-- `npm run test`: PASS (`2` test files, `7/7` API tests passed in Vitest; no React UI unit test suite in `@warmbridge/web`).
-- `npm run build`: PASS (`@warmbridge/web` Next.js 16.5.3 Turbopack static prerender `/` & `/_not-found` + `@warmbridge/api` `tsc -p tsconfig.build.json`).
-- Headless Chrome verification against `next start -p 3005`:
-  - HTTP smoke `/`: PASS (`200`, zero `fonts.googleapis.com` CDN links, zero forbidden non-MVP/sample-counter strings).
-  - Desktop `1440x900` & Mobile `390x844`: PASS (`noHorizontalOverflow: true` (`1425<=1440`, `390<=390`), `Plus Jakarta Sans` `600`/`700` & `Inter` `400`/`500`/`600` loaded, landmarks `1 header / 1 nav / 1 main / 1 footer / 6 sectionsInMain`, `h1Count: 1`, `headerHeight: 80px` desktop / `64px` mobile, `h1` computed `52px`/`60px` `-1.2px` desktop & `32px`/`38px` `-0.6px` mobile, `tabular-nums`, zero missing `#` targets, zero dead `href="#"`).
-  - Mobile drawer (`#mobile-public-nav`): PASS (`aria-expanded="true"` + visible on click, `aria-expanded="false"` + unmounted on `Escape` + focus restored to toggle button).
-- **Manual human visual pixel-diff & screen-reader inspection — NOT RUN** (automated Chrome computed checks passed; manual human visual review pending).
-- **Live AWS write/deployment (`WB-P3-T07`) & Node.js 22 Lambda runtime execution — NOT RUN** (`WB-P3-T04` made zero backend/AWS changes).
-Remaining blockers:
-- AWS promotional credit eligibility confirmation (`USD 100` displayed), live AWS write/deployment permissions, `WB-P3-T07` health deployment, Node.js 22 Lambda runtime verification, Vercel hosting eligibility, and Razorpay Test Mode credentials.
-Next action: Human review & commit of `WB-P3-T04`, then **WB-P3-T07: First Live AWS Health Deployment**, subject to human approval, AWS credit eligibility confirmation, and cost review.
+- Previously committed on `main`: Phase 1 (`858ee44`), Phase 2 (`65258dc`), `WB-P3-T01`–`T03` & `T05` (`2d2447d`), `WB-P3-T06` (`7a1e09c`), `WB-P3-T06A` (`2589709`), `WB-P3-T04` initial landing page (`ac62841`).
+- `WB-P3-T04` (WarmBridge Public Landing Page — **COMPLETE** locally, manual human visual review pending):
+  - Reviewed and refined `ac62841` (`landing-data.ts`, `public-footer.tsx`, `page.tsx`), confirming responsive 8-section blankets-only layout at desktop (`1440px`) and mobile (`390px`).
+  - Verified accurate copy: `2-hour` volunteer claim expiry **before handover only**; delivery 6-digit OTP **issued after centre handover to the assigned volunteer and verified by the shelter manager once only**; honest `0` baseline metrics; valid same-page anchors only; no fabricated stats, secrets, or private shelter info.
+- `WB-P3-T08` (Frontend–Backend Connectivity — **COMPLETE**):
+  - Normalized `NEXT_PUBLIC_API_BASE_URL` in [env.ts](../apps/web/src/lib/env.ts) (no hardcoded AWS account IDs or production URLs).
+  - Created typed reusable frontend API client in [api-client.ts](../apps/web/src/lib/api-client.ts) (`ApiError`, `buildApiUrl`, `apiRequest`, `fetchHealthStatus` with `AbortController` timeout and strict `{ data }` / `{ error }` envelope validation).
+  - Created genuine client connectivity status widget in [api-connectivity-status.tsx](../apps/web/src/components/landing/api-connectivity-status.tsx) (`checking`, `connected`, `unavailable` states + `Recheck` button) mounted in `#impact` on [page.tsx](../apps/web/src/app/page.tsx).
+  - Added 5 frontend API client unit tests in [api-client.test.ts](../apps/web/tests/api-client.test.ts) (`tsx --test tests/*.test.ts` wired in [apps/web/package.json](../apps/web/package.json)) and CORS `OPTIONS` preflight test in [health.test.ts](../apps/api/tests/health.test.ts).
+Verification results (18 Dec 2026, Windows 11, Node.js `v24.22.1`, npm `11.19.1`, SAM CLI `1.175.0`, headless Google Chrome):
+- `npm run typecheck`: **PASS** (`@warmbridge/web` + `@warmbridge/api`).
+- `npm run lint`: **PASS** (`@warmbridge/web` + `@warmbridge/api`, zero warnings/errors).
+- `npm run test`: **PASS** (`13/13` total: `@warmbridge/web` `5/5` via `tsx --test`, `@warmbridge/api` `8/8` across `2` Vitest files).
+- `npm run build`: **PASS** (`@warmbridge/web` Next.js 16.5.3 Turbopack static prerender `/` & `/_not-found` + `@warmbridge/api` `tsc -p tsconfig.build.json`).
+- `npm audit --omit=dev`: **PASS** (`found 0 vulnerabilities`).
+- `sam validate --lint --template-file infra/template.yaml --region ap-south-1`: **PASS** (`SAM_CLI_TELEMETRY=0`, valid SAM template).
+- `sam build --template-file infra/template.yaml --build-dir .aws-sam/build`: **PASS** (`SAM_CLI_TELEMETRY=0`, `.aws-sam/build/template.yaml` `2,557` bytes, `.aws-sam/build/WarmBridgeApiFunction/lambda.js` `901,747` bytes).
+- Packaged `lambda.js` local invocation (`Node v24.22.1`): **PASS** (`200`, `x-request-id: qa-p3-smoke-1`, ACAO `http://localhost:3000`, `{"data":{"status":"ok","timestamp":"2026-12-18T07:36:16.497Z"}}`).
+- Headless Chrome E2E (`http://localhost:3000` <-> `http://localhost:4000/health`):
+  - Backend offline (`apps/api` stopped): **PASS** (`data-connectivity-state="unavailable"`, honest `Unable to reach backend API (Failed to fetch)` message, zero fake success).
+  - Backend online (`apps/api` started, `Recheck` clicked): **PASS** (`GET http://localhost:4000/health` HTTP `200`, ACAO `http://localhost:3000`, `data-connectivity-state="connected"`, verified ISO timestamp displayed).
+  - Desktop (`1440x900`) & Mobile (`390x844`): **PASS** (zero horizontal overflow `1425<=1440` & `390<=390`, `Plus Jakarta Sans` & `Inter` loaded, `headerHeight` `80px`/`64px`, `h1` `52px`/`32px`, `tabular-nums`, zero missing `#` targets, mobile nav drawer click/`Escape` focus restoration).
+- **Not Run (explicitly recorded):**
+  - Manual human visual pixel-diff & screen-reader review of the rendered landing page.
+  - Node.js 22 exact Lambda runtime execution (`sam local invoke` / Docker unavailable; local runtime is `v24.22.1`).
+  - `WB-P3-T07` live AWS deployment (explicitly deferred; no AWS credentials accessed or cloud resources created).
+Next action: **Phase 4 (`WB-P4-T01`) — Authentication & RBAC Foundation**: Cognito access-token JWKS validation middleware, server-side Cognito `GetUser` adapter (`aws.cognito.signin.user.admin`), DynamoDB single-table `User`/`Membership` repository abstraction, `POST /auth/profile-sync`, and `GET /me/memberships`.

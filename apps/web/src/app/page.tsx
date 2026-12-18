@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Truck
 } from "lucide-react";
+import { ApiConnectivityStatus } from "@/components/landing/api-connectivity-status";
 import { HeroLogisticsSvg } from "@/components/landing/hero-logistics-svg";
 import {
   impactMetrics,
@@ -169,6 +170,8 @@ export default function LandingPage() {
                   label="Live Counters Pending Backend"
                 />
               </div>
+
+              <ApiConnectivityStatus />
 
               <div className="grid grid-cols-1 gap-wb-md sm:grid-cols-2 lg:grid-cols-4 lg:gap-wb-lg">
                 {impactMetrics.map((metric) => {
