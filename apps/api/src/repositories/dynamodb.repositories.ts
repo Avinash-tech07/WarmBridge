@@ -12,7 +12,13 @@ import type {
   AllowedUploadContentType,
   AuditEventRecord,
   CentreRecord,
+  DonationCategory,
+  DonationRecord,
+  DonationStatus,
   IdempotencyRecord,
+  InventoryBalanceRecord,
+  InventoryMovementRecord,
+  InventoryMovementType,
   InvitableRole,
   InvitationRecord,
   InvitationStatus,
@@ -35,7 +41,13 @@ import type {
 import {
   auditEventKey,
   centreKey,
+  donationGsi1Keys,
+  donationGsi2Keys,
+  donationKey,
   idempotencyRecordKey,
+  inventoryBalanceKey,
+  inventoryMovementGsi2Keys,
+  inventoryMovementKey,
   invitationKey,
   inviteTokenLookupKey,
   membershipBaseKey,
@@ -56,11 +68,20 @@ import {
   volunteerAppLockKey
 } from "../lib/dynamodbKeys.js";
 import { AppError } from "../middleware/errorHandler.js";
+import {
+  applyAcceptedInventoryDelta,
+  assertInventoryInvariant,
+  createEmptyInventoryBalance
+} from "../modules/donations/inventoryLedger.js";
 import type {
   ApiRepositories,
   AuditRepository,
   CentreRepository,
+  DonationInspectionResult,
+  DonationMutationResult,
+  DonationRepository,
   IdempotencyRepository,
+  InventoryRepository,
   InvitationRepository,
   MembershipRepository,
   OrganisationRepository,
@@ -1915,6 +1936,901 @@ export class DynamoIdempotencyRepository implements IdempotencyRepository {
   }
 }
 
+function mapDonationItem(item: Record<string, unknown>): DonationRecord {
+  return {
+    donationId: String(item.donationId),
+    organisationId: String(item.organisationId),
+    organisationName:
+      typeof item.organisationName === "string"
+        ? item.organisationName
+        : undefined,
+    centreId: String(item.centreId),
+    centreName:
+      typeof item.centreName === "string" ? item.centreName : undefined,
+    donorId: typeof item.donorId === "string" ? item.donorId : undefined,
+    source: String(item.source) as DonationRecord["source"],
+    category: String(item.category) as DonationCategory,
+    pledgedQty: Number(item.pledgedQty),
+    receivedQty:
+      typeof item.receivedQty === "number" ? item.receivedQty : undefined,
+    acceptedQty:
+      typeof item.acceptedQty === "number" ? item.acceptedQty : undefined,
+    rejectedQty:
+      typeof item.rejectedQty === "number" ? item.rejectedQty : undefined,
+    donorNote:
+      typeof item.donorNote === "string" ? item.donorNote : undefined,
+    rejectionReason:
+      typeof item.rejectionReason === "string"
+        ? item.rejectionReason
+        : undefined,
+    inspectionNotes:
+      typeof item.inspectionNotes === "string"
+        ? item.inspectionNotes
+        : undefined,
+    status: String(item.status) as DonationStatus,
+    inspectedBy:
+      typeof item.inspectedBy === "string" ? item.inspectedBy : undefined,
+    inspectedAt:
+      typeof item.inspectedAt === "string" ? item.inspectedAt : undefined,
+    cancelledAt:
+      typeof item.cancelledAt === "string" ? item.cancelledAt : undefined,
+    createdAt: String(item.createdAt),
+    updatedAt: String(item.updatedAt)
+  };
+}
+
+function mapInventoryBalanceItem(
+  item: Record<string, unknown>
+): InventoryBalanceRecord {
+  const record: InventoryBalanceRecord = {
+    organisationId: String(item.organisationId),
+    centreId: String(item.centreId),
+    centreName:
+      typeof item.centreName === "string" ? item.centreName : undefined,
+    category: String(item.category) as DonationCategory,
+    available: Number(item.available),
+    reserved: Number(item.reserved),
+    inTransit: Number(item.inTransit),
+    delivered: Number(item.delivered),
+    writtenOff: Number(item.writtenOff),
+    acceptedTotal: Number(item.acceptedTotal),
+    version: Number(item.version),
+    updatedAt: String(item.updatedAt)
+  };
+  assertInventoryInvariant(record);
+  return record;
+}
+
+function mapInventoryMovementItem(
+  item: Record<string, unknown>
+): InventoryMovementRecord {
+  return {
+    movementId: String(item.movementId),
+    organisationId: String(item.organisationId),
+    centreId: String(item.centreId),
+    category: String(item.category) as DonationCategory,
+    quantity: Number(item.quantity),
+    movementType: String(item.movementType) as InventoryMovementType,
+    linkedEntityId: String(item.linkedEntityId),
+    actorId: String(item.actorId),
+    note: typeof item.note === "string" ? item.note : undefined,
+    timestamp: String(item.timestamp)
+  };
+}
+
+function buildIdempotencyPutItem(
+  tableName: string,
+  record: IdempotencyRecord
+) {
+  return {
+    Put: {
+      TableName: tableName,
+      Item: {
+        ...idempotencyRecordKey(record),
+        ...record,
+        ttl: record.expiresAtEpochSec
+      },
+      ConditionExpression: "attribute_not_exists(PK)"
+    }
+  };
+}
+
+export class DynamoInventoryRepository implements InventoryRepository {
+  constructor(
+    private readonly docClient: DynamoDBDocumentClient,
+    private readonly tableName: string
+  ) {}
+
+  async getBalance(
+    organisationId: string,
+    centreId: string,
+    category: DonationCategory
+  ): Promise<InventoryBalanceRecord | null> {
+    const res = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: inventoryBalanceKey(organisationId, centreId, category),
+        ConsistentRead: true
+      })
+    );
+    return res.Item ? mapInventoryBalanceItem(res.Item) : null;
+  }
+
+  async listBalances(
+    organisationId: string,
+    filters?: { centreId?: string; category?: DonationCategory }
+  ): Promise<InventoryBalanceRecord[]> {
+    const prefix = filters?.centreId
+      ? filters.category
+        ? `STOCK#${filters.centreId}#${filters.category}`
+        : `STOCK#${filters.centreId}#`
+      : "STOCK#";
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":pk": `ORG#${organisationId}`,
+          ":prefix": prefix
+        },
+        ConsistentRead: true
+      })
+    );
+    return (res.Items ?? [])
+      .map(mapInventoryBalanceItem)
+      .filter((item) =>
+        filters?.category ? item.category === filters.category : true
+      );
+  }
+
+  async listMovements(
+    organisationId: string,
+    filters?: { centreId?: string; category?: DonationCategory }
+  ): Promise<InventoryMovementRecord[]> {
+    if (filters?.centreId) {
+      const res = await this.docClient.send(
+        new QueryCommand({
+          TableName: this.tableName,
+          IndexName: "GSI2",
+          KeyConditionExpression: filters.category
+            ? "GSI2PK = :gsi2pk AND begins_with(GSI2SK, :cat)"
+            : "GSI2PK = :gsi2pk",
+          ExpressionAttributeValues: {
+            ":gsi2pk": `SCOPE#${organisationId}#${filters.centreId}#MOVEMENT`,
+            ...(filters.category ? { ":cat": `${filters.category}#` } : {})
+          },
+          ScanIndexForward: false
+        })
+      );
+      return (res.Items ?? []).map(mapInventoryMovementItem);
+    }
+
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":pk": `ORG#${organisationId}`,
+          ":prefix": "MOVEMENT#"
+        },
+        ConsistentRead: true
+      })
+    );
+    return (res.Items ?? [])
+      .map(mapInventoryMovementItem)
+      .filter((item) =>
+        filters?.category ? item.category === filters.category : true
+      )
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  }
+}
+
+export class DynamoDonationRepository implements DonationRepository {
+  constructor(
+    private readonly docClient: DynamoDBDocumentClient,
+    private readonly tableName: string,
+    private readonly inventoryRepo: DynamoInventoryRepository,
+    private readonly idempotencyRepo: IdempotencyRepository
+  ) {}
+
+  private async resolveIdempotentReplay(
+    idempotency: IdempotencyRecord
+  ): Promise<{
+    replayed: true;
+    storedStatusCode: number;
+    storedResponseBody: unknown;
+  } | null> {
+    const existing = await this.idempotencyRepo.get({
+      actorId: idempotency.actorId,
+      orgScope: idempotency.orgScope,
+      operation: idempotency.operation,
+      idempotencyKey: idempotency.idempotencyKey
+    });
+    if (!existing) return null;
+    if (existing.requestHash !== idempotency.requestHash) {
+      throw new AppError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "Idempotency-Key was reused with a different request payload."
+      );
+    }
+    return {
+      replayed: true,
+      storedStatusCode: existing.statusCode,
+      storedResponseBody: existing.responseBody
+    };
+  }
+
+  async getById(
+    organisationId: string,
+    donationId: string
+  ): Promise<DonationRecord | null> {
+    const res = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: donationKey(organisationId, donationId),
+        ConsistentRead: true
+      })
+    );
+    return res.Item ? mapDonationItem(res.Item) : null;
+  }
+
+  async findOwnedById(
+    donorId: string,
+    donationId: string
+  ): Promise<DonationRecord | null> {
+    const owned = await this.listByDonor(donorId);
+    return owned.find((d) => d.donationId === donationId) ?? null;
+  }
+
+  async listByDonor(
+    donorId: string,
+    filters?: { status?: DonationStatus; centreId?: string }
+  ): Promise<DonationRecord[]> {
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        IndexName: "GSI1",
+        KeyConditionExpression:
+          "GSI1PK = :gsi1pk AND begins_with(GSI1SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":gsi1pk": `USER#${donorId}`,
+          ":prefix": "DONATION#"
+        },
+        ScanIndexForward: false
+      })
+    );
+
+    const keys = (res.Items ?? []).map((item) => ({
+      PK: String(item.PK),
+      SK: String(item.SK)
+    }));
+    if (keys.length === 0) return [];
+
+    const batch = await this.docClient.send(
+      new BatchGetCommand({
+        RequestItems: {
+          [this.tableName]: {
+            Keys: keys,
+            ConsistentRead: true
+          }
+        }
+      })
+    );
+
+    return (batch.Responses?.[this.tableName] ?? [])
+      .map(mapDonationItem)
+      .filter((d) => d.donorId === donorId)
+      .filter((d) => (filters?.status ? d.status === filters.status : true))
+      .filter((d) =>
+        filters?.centreId ? d.centreId === filters.centreId : true
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: { centreId?: string; status?: DonationStatus }
+  ): Promise<DonationRecord[]> {
+    if (filters?.centreId) {
+      const res = await this.docClient.send(
+        new QueryCommand({
+          TableName: this.tableName,
+          IndexName: "GSI2",
+          KeyConditionExpression: filters.status
+            ? "GSI2PK = :gsi2pk AND begins_with(GSI2SK, :status)"
+            : "GSI2PK = :gsi2pk",
+          ExpressionAttributeValues: {
+            ":gsi2pk": `SCOPE#${organisationId}#${filters.centreId}#DONATION`,
+            ...(filters.status ? { ":status": `${filters.status}#` } : {})
+          },
+          ScanIndexForward: false
+        })
+      );
+      const keys = (res.Items ?? []).map((item) => ({
+        PK: String(item.PK),
+        SK: String(item.SK)
+      }));
+      if (keys.length === 0) return [];
+
+      const batch = await this.docClient.send(
+        new BatchGetCommand({
+          RequestItems: {
+            [this.tableName]: {
+              Keys: keys,
+              ConsistentRead: true
+            }
+          }
+        })
+      );
+
+      return (batch.Responses?.[this.tableName] ?? [])
+        .map(mapDonationItem)
+        .filter((d) => (filters.status ? d.status === filters.status : true))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":pk": `ORG#${organisationId}`,
+          ":prefix": "DONATION#"
+        },
+        ConsistentRead: true
+      })
+    );
+
+    return (res.Items ?? [])
+      .map(mapDonationItem)
+      .filter((d) => (filters?.status ? d.status === filters.status : true))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async createPledgeAtomic(params: {
+    donation: DonationRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationMutationResult> {
+    const replay = await this.resolveIdempotentReplay(params.idempotency);
+    if (replay) {
+      return { donation: params.donation, ...replay };
+    }
+
+    const { donation } = params;
+    const gsi1 = donation.donorId
+      ? donationGsi1Keys({
+          donorId: donation.donorId,
+          createdAt: donation.createdAt,
+          donationId: donation.donationId
+        })
+      : {};
+    const gsi2 = donationGsi2Keys({
+      orgId: donation.organisationId,
+      centreId: donation.centreId,
+      status: donation.status,
+      createdAt: donation.createdAt,
+      donationId: donation.donationId
+    });
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...donationKey(donation.organisationId, donation.donationId),
+                  ...gsi1,
+                  ...gsi2,
+                  ...donation
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, params.idempotency)
+          ]
+        })
+      );
+      return { donation };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrentReplay = await this.resolveIdempotentReplay(
+          params.idempotency
+        );
+        if (concurrentReplay) {
+          return { donation, ...concurrentReplay };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Donation pledge conflicted with an existing record."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async cancelPledgeAtomic(params: {
+    organisationId: string;
+    donationId: string;
+    donorId: string;
+    cancelledAt: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationMutationResult> {
+    const replay = await this.resolveIdempotentReplay(params.idempotency);
+    if (replay) {
+      const existing = await this.getById(
+        params.organisationId,
+        params.donationId
+      );
+      return {
+        donation: existing as DonationRecord,
+        ...replay
+      };
+    }
+
+    const current = await this.getById(params.organisationId, params.donationId);
+    if (!current || current.donorId !== params.donorId) {
+      throw new AppError(404, "NOT_FOUND", "Donation pledge not found.");
+    }
+    if (current.status !== "PLEDGED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only PLEDGED donations can be cancelled before physical receipt."
+      );
+    }
+
+    const nextGsi2 = donationGsi2Keys({
+      orgId: current.organisationId,
+      centreId: current.centreId,
+      status: "CLOSED",
+      createdAt: current.createdAt,
+      donationId: current.donationId
+    });
+    const updated: DonationRecord = {
+      ...current,
+      status: "CLOSED",
+      cancelledAt: params.cancelledAt,
+      updatedAt: params.cancelledAt
+    };
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: { data: { donation: updated } }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: donationKey(params.organisationId, params.donationId),
+                UpdateExpression:
+                  "SET #status = :closed, cancelledAt = :cancelledAt, updatedAt = :cancelledAt, GSI2SK = :gsi2sk",
+                ConditionExpression:
+                  "attribute_exists(PK) AND #status = :pledged AND donorId = :donorId",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":closed": "CLOSED",
+                  ":pledged": "PLEDGED",
+                  ":donorId": params.donorId,
+                  ":cancelledAt": params.cancelledAt,
+                  ":gsi2sk": nextGsi2.GSI2SK
+                }
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+      return { donation: updated };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrentReplay = await this.resolveIdempotentReplay(
+          params.idempotency
+        );
+        if (concurrentReplay) {
+          return { donation: updated, ...concurrentReplay };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Donation cannot be cancelled because its status changed."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async createWalkInAtomic(params: {
+    donation: DonationRecord;
+    acceptedQty: number;
+    movement: InventoryMovementRecord | null;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationInspectionResult> {
+    const replay = await this.resolveIdempotentReplay(params.idempotency);
+    if (replay) {
+      const balance =
+        (await this.inventoryRepo.getBalance(
+          params.donation.organisationId,
+          params.donation.centreId,
+          params.donation.category
+        )) ??
+        createEmptyInventoryBalance(
+          params.donation.organisationId,
+          params.donation.centreId,
+          params.donation.category,
+          params.donation.updatedAt,
+          params.donation.centreName
+        );
+      return { donation: params.donation, balance, ...replay };
+    }
+
+    const { donation } = params;
+    const existingBalance = await this.inventoryRepo.getBalance(
+      donation.organisationId,
+      donation.centreId,
+      donation.category
+    );
+    const nextBalance = applyAcceptedInventoryDelta(existingBalance, {
+      organisationId: donation.organisationId,
+      centreId: donation.centreId,
+      centreName: donation.centreName,
+      category: donation.category,
+      acceptedQty: params.acceptedQty,
+      nowIso: donation.updatedAt
+    });
+
+    const gsi2 = donationGsi2Keys({
+      orgId: donation.organisationId,
+      centreId: donation.centreId,
+      status: donation.status,
+      createdAt: donation.createdAt,
+      donationId: donation.donationId
+    });
+
+    const transactItems: Array<Record<string, unknown>> = [
+      {
+        Put: {
+          TableName: this.tableName,
+          Item: {
+            ...donationKey(donation.organisationId, donation.donationId),
+            ...gsi2,
+            ...donation
+          },
+          ConditionExpression: "attribute_not_exists(PK)"
+        }
+      }
+    ];
+
+    if (params.acceptedQty > 0) {
+      transactItems.push({
+        Put: {
+          TableName: this.tableName,
+          Item: {
+            ...inventoryBalanceKey(
+              donation.organisationId,
+              donation.centreId,
+              donation.category
+            ),
+            ...nextBalance
+          },
+          ConditionExpression: existingBalance
+            ? "attribute_exists(PK) AND #ver = :expectedVersion"
+            : "attribute_not_exists(PK)",
+          ...(existingBalance
+            ? {
+                ExpressionAttributeNames: { "#ver": "version" },
+                ExpressionAttributeValues: {
+                  ":expectedVersion": existingBalance.version
+                }
+              }
+            : {})
+        }
+      });
+
+      if (params.movement) {
+        transactItems.push({
+          Put: {
+            TableName: this.tableName,
+            Item: {
+              ...inventoryMovementKey(
+                params.movement.organisationId,
+                params.movement.centreId,
+                params.movement.category,
+                params.movement.timestamp,
+                params.movement.movementId
+              ),
+              ...inventoryMovementGsi2Keys({
+                orgId: params.movement.organisationId,
+                centreId: params.movement.centreId,
+                category: params.movement.category,
+                timestamp: params.movement.timestamp,
+                movementId: params.movement.movementId
+              }),
+              ...params.movement
+            },
+            ConditionExpression: "attribute_not_exists(PK)"
+          }
+        });
+      }
+    }
+
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: { data: { donation, balance: nextBalance } }
+    };
+    transactItems.push(
+      buildAuditPutItem(this.tableName, params.auditEvent),
+      buildIdempotencyPutItem(this.tableName, nextIdemp)
+    );
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: transactItems as never
+        })
+      );
+      return { donation, balance: nextBalance };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrentReplay = await this.resolveIdempotentReplay(
+          params.idempotency
+        );
+        if (concurrentReplay) {
+          return { donation, balance: nextBalance, ...concurrentReplay };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Concurrent inventory or donation conflict. Retry with the latest state."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async inspectAndReceiveAtomic(params: {
+    organisationId: string;
+    donationId: string;
+    expectedCentreId: string;
+    receivedQty: number;
+    acceptedQty: number;
+    rejectedQty: number;
+    status: Extract<
+      DonationStatus,
+      "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED"
+    >;
+    rejectionReason?: string;
+    inspectionNotes?: string;
+    inspectorId: string;
+    nowIso: string;
+    movement: InventoryMovementRecord | null;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationInspectionResult> {
+    const replay = await this.resolveIdempotentReplay(params.idempotency);
+    if (replay) {
+      const existing = await this.getById(
+        params.organisationId,
+        params.donationId
+      );
+      const centreId = existing?.centreId ?? params.expectedCentreId;
+      const balance =
+        (await this.inventoryRepo.getBalance(
+          params.organisationId,
+          centreId,
+          "blankets"
+        )) ??
+        createEmptyInventoryBalance(
+          params.organisationId,
+          centreId,
+          "blankets",
+          params.nowIso
+        );
+      return { donation: existing as DonationRecord, balance, ...replay };
+    }
+
+    const current = await this.getById(params.organisationId, params.donationId);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Donation not found.");
+    }
+    if (current.centreId !== params.expectedCentreId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Donation does not belong to your assigned collection centre."
+      );
+    }
+    if (current.status !== "PLEDGED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only PLEDGED donations can be inspected and received."
+      );
+    }
+
+    const existingBalance = await this.inventoryRepo.getBalance(
+      params.organisationId,
+      current.centreId,
+      current.category
+    );
+    const nextBalance = applyAcceptedInventoryDelta(existingBalance, {
+      organisationId: current.organisationId,
+      centreId: current.centreId,
+      centreName: current.centreName,
+      category: current.category,
+      acceptedQty: params.acceptedQty,
+      nowIso: params.nowIso
+    });
+
+    const updatedDonation: DonationRecord = {
+      ...current,
+      receivedQty: params.receivedQty,
+      acceptedQty: params.acceptedQty,
+      rejectedQty: params.rejectedQty,
+      rejectionReason: params.rejectionReason,
+      inspectionNotes: params.inspectionNotes,
+      status: params.status,
+      inspectedBy: params.inspectorId,
+      inspectedAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+    const nextGsi2 = donationGsi2Keys({
+      orgId: current.organisationId,
+      centreId: current.centreId,
+      status: params.status,
+      createdAt: current.createdAt,
+      donationId: current.donationId
+    });
+
+    const setClauses = [
+      "#status = :nextStatus",
+      "receivedQty = :receivedQty",
+      "acceptedQty = :acceptedQty",
+      "rejectedQty = :rejectedQty",
+      "inspectedBy = :inspectorId",
+      "inspectedAt = :nowIso",
+      "updatedAt = :nowIso",
+      "GSI2SK = :gsi2sk"
+    ];
+    const exprValues: Record<string, unknown> = {
+      ":pledged": "PLEDGED",
+      ":expectedCentreId": params.expectedCentreId,
+      ":nextStatus": params.status,
+      ":receivedQty": params.receivedQty,
+      ":acceptedQty": params.acceptedQty,
+      ":rejectedQty": params.rejectedQty,
+      ":inspectorId": params.inspectorId,
+      ":nowIso": params.nowIso,
+      ":gsi2sk": nextGsi2.GSI2SK
+    };
+    if (params.rejectionReason !== undefined) {
+      setClauses.push("rejectionReason = :rejectionReason");
+      exprValues[":rejectionReason"] = params.rejectionReason;
+    }
+    if (params.inspectionNotes !== undefined) {
+      setClauses.push("inspectionNotes = :inspectionNotes");
+      exprValues[":inspectionNotes"] = params.inspectionNotes;
+    }
+
+    const transactItems: Array<Record<string, unknown>> = [
+      {
+        Update: {
+          TableName: this.tableName,
+          Key: donationKey(params.organisationId, params.donationId),
+          UpdateExpression: `SET ${setClauses.join(", ")}`,
+          ConditionExpression:
+            "attribute_exists(PK) AND #status = :pledged AND centreId = :expectedCentreId",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: exprValues
+        }
+      }
+    ];
+
+    if (params.acceptedQty > 0) {
+      transactItems.push({
+        Put: {
+          TableName: this.tableName,
+          Item: {
+            ...inventoryBalanceKey(
+              current.organisationId,
+              current.centreId,
+              current.category
+            ),
+            ...nextBalance
+          },
+          ConditionExpression: existingBalance
+            ? "attribute_exists(PK) AND #ver = :expectedVersion"
+            : "attribute_not_exists(PK)",
+          ...(existingBalance
+            ? {
+                ExpressionAttributeNames: { "#ver": "version" },
+                ExpressionAttributeValues: {
+                  ":expectedVersion": existingBalance.version
+                }
+              }
+            : {})
+        }
+      });
+
+      if (params.movement) {
+        transactItems.push({
+          Put: {
+            TableName: this.tableName,
+            Item: {
+              ...inventoryMovementKey(
+                params.movement.organisationId,
+                params.movement.centreId,
+                params.movement.category,
+                params.movement.timestamp,
+                params.movement.movementId
+              ),
+              ...inventoryMovementGsi2Keys({
+                orgId: params.movement.organisationId,
+                centreId: params.movement.centreId,
+                category: params.movement.category,
+                timestamp: params.movement.timestamp,
+                movementId: params.movement.movementId
+              }),
+              ...params.movement
+            },
+            ConditionExpression: "attribute_not_exists(PK)"
+          }
+        });
+      }
+    }
+
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: {
+        data: { donation: updatedDonation, balance: nextBalance }
+      }
+    };
+    transactItems.push(
+      buildAuditPutItem(this.tableName, params.auditEvent),
+      buildIdempotencyPutItem(this.tableName, nextIdemp)
+    );
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: transactItems as never
+        })
+      );
+      return { donation: updatedDonation, balance: nextBalance };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrentReplay = await this.resolveIdempotentReplay(
+          params.idempotency
+        );
+        if (concurrentReplay) {
+          return {
+            donation: updatedDonation,
+            balance: nextBalance,
+            ...concurrentReplay
+          };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Donation inspection conflicted with an already completed or concurrent update."
+        );
+      }
+      throw error;
+    }
+  }
+}
+
 export function createDynamoRepositories(params: {
   region: string;
   tableName: string;
@@ -1929,6 +2845,14 @@ export function createDynamoRepositories(params: {
   const organisations = new DynamoOrganisationRepository(
     docClient,
     params.tableName
+  );
+  const idempotency = new DynamoIdempotencyRepository(docClient, params.tableName);
+  const inventory = new DynamoInventoryRepository(docClient, params.tableName);
+  const donations = new DynamoDonationRepository(
+    docClient,
+    params.tableName,
+    inventory,
+    idempotency
   );
   return {
     users: new DynamoUserRepository(docClient, params.tableName),
@@ -1946,8 +2870,10 @@ export function createDynamoRepositories(params: {
       docClient,
       params.tableName
     ),
+    donations,
+    inventory,
     audits: new DynamoAuditRepository(docClient, params.tableName),
-    idempotency: new DynamoIdempotencyRepository(docClient, params.tableName)
+    idempotency
   };
 }
 
@@ -2002,6 +2928,21 @@ export function createUnconfiguredRepositories(): ApiRepositories {
       listByOrganisation: fail,
       getById: fail,
       reviewAtomic: fail
+    },
+    donations: {
+      getById: fail,
+      findOwnedById: fail,
+      listByDonor: fail,
+      listByOrganisation: fail,
+      createPledgeAtomic: fail,
+      cancelPledgeAtomic: fail,
+      createWalkInAtomic: fail,
+      inspectAndReceiveAtomic: fail
+    },
+    inventory: {
+      getBalance: fail,
+      listBalances: fail,
+      listMovements: fail
     },
     audits: { record: fail, listByOrgScope: fail },
     idempotency: { get: fail, put: fail }

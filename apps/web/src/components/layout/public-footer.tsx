@@ -63,28 +63,28 @@ export function PublicFooter() {
             <h3 className="text-title-md text-on-deep-berry">Participate</h3>
             <ul className="flex flex-col gap-wb-sm">
               <li>
-                <a
-                  href="#role-donor"
+                <Link
+                  href="/donor/pledge"
                   className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
                 >
                   Donate Blankets
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="#role-volunteer"
+                <Link
+                  href="/volunteer/apply"
                   className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
                 >
                   Become a Volunteer
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="#role-ngo"
+                <Link
+                  href="/ngo/apply"
                   className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
                 >
                   Register Your NGO
-                </a>
+                </Link>
               </li>
               <li>
                 <a

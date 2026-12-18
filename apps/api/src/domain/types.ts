@@ -201,6 +201,84 @@ export interface AuditEventRecord {
   createdAt: string;
 }
 
+export const DONATION_CATEGORIES = ["blankets"] as const;
+export type DonationCategory = (typeof DONATION_CATEGORIES)[number];
+
+export const DONATION_SOURCES = ["PLEDGE", "WALK_IN"] as const;
+export type DonationSource = (typeof DONATION_SOURCES)[number];
+
+export const DONATION_STATUSES = [
+  "PLEDGED",
+  "ACCEPTED",
+  "PARTIALLY_ACCEPTED",
+  "REJECTED",
+  "CLOSED"
+] as const;
+export type DonationStatus = (typeof DONATION_STATUSES)[number];
+
+export interface DonationRecord {
+  donationId: string;
+  organisationId: string;
+  organisationName?: string;
+  centreId: string;
+  centreName?: string;
+  donorId?: string;
+  source: DonationSource;
+  category: DonationCategory;
+  pledgedQty: number;
+  receivedQty?: number;
+  acceptedQty?: number;
+  rejectedQty?: number;
+  donorNote?: string;
+  rejectionReason?: string;
+  inspectionNotes?: string;
+  status: DonationStatus;
+  inspectedBy?: string;
+  inspectedAt?: string;
+  cancelledAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InventoryBalanceRecord {
+  organisationId: string;
+  centreId: string;
+  centreName?: string;
+  category: DonationCategory;
+  available: number;
+  reserved: number;
+  inTransit: number;
+  delivered: number;
+  writtenOff: number;
+  acceptedTotal: number;
+  version: number;
+  updatedAt: string;
+}
+
+export const INVENTORY_MOVEMENT_TYPES = [
+  "RECEIVE_ACCEPTED",
+  "RESERVE",
+  "RELEASE",
+  "HANDOVER",
+  "DELIVER",
+  "WRITE_OFF",
+  "ADJUSTMENT"
+] as const;
+export type InventoryMovementType = (typeof INVENTORY_MOVEMENT_TYPES)[number];
+
+export interface InventoryMovementRecord {
+  movementId: string;
+  organisationId: string;
+  centreId: string;
+  category: DonationCategory;
+  quantity: number;
+  movementType: InventoryMovementType;
+  linkedEntityId: string;
+  actorId: string;
+  note?: string;
+  timestamp: string;
+}
+
 export interface IdempotencyRecord {
   actorId: string;
   orgScope: string;

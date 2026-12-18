@@ -2,7 +2,9 @@ import { Router } from "express";
 import type { ApiRepositories } from "../repositories/contracts.js";
 import { createAuthRouter } from "./auth/auth.routes.js";
 import type { AuthDependencies } from "./auth/cognito.js";
+import { createDonationsRouter } from "./donations/donations.routes.js";
 import { healthRouter } from "./health/health.routes.js";
+import { createInventoryRouter } from "./inventory/inventory.routes.js";
 import { createMembershipsRouter } from "./memberships/memberships.routes.js";
 import { createOrganisationsRouter } from "./organisations/organisations.routes.js";
 import type { ObjectStorageAdapter } from "./uploads/s3Storage.js";
@@ -67,6 +69,24 @@ export function createApiRouter(deps: {
     createVolunteersRouter({
       verifier: deps.auth.verifier,
       volunteerAppsRepo: deps.repositories.volunteerApplications,
+      membershipRepo: deps.repositories.memberships,
+      organisationRepo: deps.repositories.organisations
+    })
+  );
+  router.use(
+    createDonationsRouter({
+      verifier: deps.auth.verifier,
+      donationsRepo: deps.repositories.donations,
+      organisationRepo: deps.repositories.organisations,
+      centreRepo: deps.repositories.centres,
+      membershipRepo: deps.repositories.memberships
+    })
+  );
+  router.use(
+    createInventoryRouter({
+      verifier: deps.auth.verifier,
+      inventoryRepo: deps.repositories.inventory,
+      centreRepo: deps.repositories.centres,
       membershipRepo: deps.repositories.memberships,
       organisationRepo: deps.repositories.organisations
     })

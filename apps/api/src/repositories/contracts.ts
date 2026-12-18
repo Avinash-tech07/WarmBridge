@@ -1,7 +1,12 @@
 import type {
   AuditEventRecord,
   CentreRecord,
+  DonationCategory,
+  DonationRecord,
+  DonationStatus,
   IdempotencyRecord,
+  InventoryBalanceRecord,
+  InventoryMovementRecord,
   InvitationRecord,
   InvitationStatus,
   MembershipRecord,
@@ -179,6 +184,95 @@ export interface IdempotencyRepository {
   put(record: IdempotencyRecord): Promise<void>;
 }
 
+export interface DonationMutationResult {
+  donation: DonationRecord;
+  replayed?: boolean;
+  storedStatusCode?: number;
+  storedResponseBody?: unknown;
+}
+
+export interface DonationInspectionResult {
+  donation: DonationRecord;
+  balance: InventoryBalanceRecord;
+  replayed?: boolean;
+  storedStatusCode?: number;
+  storedResponseBody?: unknown;
+}
+
+export interface DonationRepository {
+  getById(
+    organisationId: string,
+    donationId: string
+  ): Promise<DonationRecord | null>;
+  findOwnedById(
+    donorId: string,
+    donationId: string
+  ): Promise<DonationRecord | null>;
+  listByDonor(
+    donorId: string,
+    filters?: { status?: DonationStatus; centreId?: string }
+  ): Promise<DonationRecord[]>;
+  listByOrganisation(
+    organisationId: string,
+    filters?: { centreId?: string; status?: DonationStatus }
+  ): Promise<DonationRecord[]>;
+  createPledgeAtomic(params: {
+    donation: DonationRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationMutationResult>;
+  cancelPledgeAtomic(params: {
+    organisationId: string;
+    donationId: string;
+    donorId: string;
+    cancelledAt: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationMutationResult>;
+  createWalkInAtomic(params: {
+    donation: DonationRecord;
+    acceptedQty: number;
+    movement: InventoryMovementRecord | null;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationInspectionResult>;
+  inspectAndReceiveAtomic(params: {
+    organisationId: string;
+    donationId: string;
+    expectedCentreId: string;
+    receivedQty: number;
+    acceptedQty: number;
+    rejectedQty: number;
+    status: Extract<
+      DonationStatus,
+      "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED"
+    >;
+    rejectionReason?: string;
+    inspectionNotes?: string;
+    inspectorId: string;
+    nowIso: string;
+    movement: InventoryMovementRecord | null;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationInspectionResult>;
+}
+
+export interface InventoryRepository {
+  getBalance(
+    organisationId: string,
+    centreId: string,
+    category: DonationCategory
+  ): Promise<InventoryBalanceRecord | null>;
+  listBalances(
+    organisationId: string,
+    filters?: { centreId?: string; category?: DonationCategory }
+  ): Promise<InventoryBalanceRecord[]>;
+  listMovements(
+    organisationId: string,
+    filters?: { centreId?: string; category?: DonationCategory }
+  ): Promise<InventoryMovementRecord[]>;
+}
+
 export interface ApiRepositories {
   users: UserRepository;
   memberships: MembershipRepository;
@@ -188,6 +282,8 @@ export interface ApiRepositories {
   shelters: ShelterRepository;
   invitations: InvitationRepository;
   volunteerApplications: VolunteerApplicationRepository;
+  donations: DonationRepository;
+  inventory: InventoryRepository;
   audits: AuditRepository;
   idempotency: IdempotencyRepository;
 }

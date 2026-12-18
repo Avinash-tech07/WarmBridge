@@ -260,18 +260,21 @@ export default function WelcomePage() {
                 </div>
                 <div className="flex flex-col gap-wb-sm border-t border-light-border pt-wb-base">
                   <Link
-                    href="/workspaces"
+                    href="/donor/pledge"
                     className={cn(
                       buttonVariants({ variant: "default", size: "action" }),
                       "w-full justify-between"
                     )}
                   >
-                    <span>Open Workspaces</span>
+                    <span>Donate Blankets</span>
                     <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
                   </Link>
-                  <span className="text-label-sm text-light-on-surface-muted">
-                    Donor pledge workflows unlock next in Phase 5.
-                  </span>
+                  <Link
+                    href="/donor"
+                    className="text-label-sm text-primary-blue hover:underline"
+                  >
+                    Open Donor Dashboard &amp; History
+                  </Link>
                 </div>
               </Card>
 

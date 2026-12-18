@@ -1,7 +1,12 @@
 import type {
   AuditEventRecord,
   CentreRecord,
+  DonationCategory,
+  DonationRecord,
+  DonationStatus,
   IdempotencyRecord,
+  InventoryBalanceRecord,
+  InventoryMovementRecord,
   InvitationRecord,
   InvitationStatus,
   MembershipRecord,
@@ -22,11 +27,19 @@ import {
   PLATFORM_ORGANISATION_ID
 } from "../lib/dynamodbKeys.js";
 import { AppError } from "../middleware/errorHandler.js";
+import {
+  applyAcceptedInventoryDelta,
+  createEmptyInventoryBalance
+} from "../modules/donations/inventoryLedger.js";
 import type {
   ApiRepositories,
   AuditRepository,
   CentreRepository,
+  DonationInspectionResult,
+  DonationMutationResult,
+  DonationRepository,
   IdempotencyRepository,
+  InventoryRepository,
   InvitationRepository,
   MembershipRepository,
   OrganisationRepository,
@@ -898,6 +911,397 @@ export class InMemoryIdempotencyRepository implements IdempotencyRepository {
   }
 }
 
+export class InMemoryInventoryRepository implements InventoryRepository {
+  readonly balances = new Map<string, InventoryBalanceRecord>();
+  readonly movements: InventoryMovementRecord[] = [];
+
+  private static balanceKey(
+    organisationId: string,
+    centreId: string,
+    category: DonationCategory
+  ): string {
+    return `${organisationId}#${centreId}#${category}`;
+  }
+
+  async getBalance(
+    organisationId: string,
+    centreId: string,
+    category: DonationCategory
+  ): Promise<InventoryBalanceRecord | null> {
+    const found = this.balances.get(
+      InMemoryInventoryRepository.balanceKey(organisationId, centreId, category)
+    );
+    return found ? { ...found } : null;
+  }
+
+  setBalance(balance: InventoryBalanceRecord): void {
+    this.balances.set(
+      InMemoryInventoryRepository.balanceKey(
+        balance.organisationId,
+        balance.centreId,
+        balance.category
+      ),
+      { ...balance }
+    );
+  }
+
+  async listBalances(
+    organisationId: string,
+    filters?: { centreId?: string; category?: DonationCategory }
+  ): Promise<InventoryBalanceRecord[]> {
+    return [...this.balances.values()]
+      .filter((b) => b.organisationId === organisationId)
+      .filter((b) => (filters?.centreId ? b.centreId === filters.centreId : true))
+      .filter((b) => (filters?.category ? b.category === filters.category : true))
+      .map((b) => ({ ...b }));
+  }
+
+  async listMovements(
+    organisationId: string,
+    filters?: { centreId?: string; category?: DonationCategory }
+  ): Promise<InventoryMovementRecord[]> {
+    return this.movements
+      .filter((m) => m.organisationId === organisationId)
+      .filter((m) => (filters?.centreId ? m.centreId === filters.centreId : true))
+      .filter((m) => (filters?.category ? m.category === filters.category : true))
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+      .map((m) => ({ ...m }));
+  }
+}
+
+export class InMemoryDonationRepository implements DonationRepository {
+  readonly donations = new Map<string, DonationRecord>();
+
+  constructor(
+    private readonly inventory: InMemoryInventoryRepository,
+    private readonly audits: InMemoryAuditRepository,
+    private readonly idempotency: InMemoryIdempotencyRepository
+  ) {}
+
+  private static key(organisationId: string, donationId: string): string {
+    return `${organisationId}#${donationId}`;
+  }
+
+  private async checkIdempotencyReplay(idempotency: IdempotencyRecord): Promise<{
+    replayed: true;
+    storedStatusCode: number;
+    storedResponseBody: unknown;
+  } | null> {
+    const existing = await this.idempotency.get({
+      actorId: idempotency.actorId,
+      orgScope: idempotency.orgScope,
+      operation: idempotency.operation,
+      idempotencyKey: idempotency.idempotencyKey
+    });
+    if (!existing) return null;
+    if (existing.requestHash !== idempotency.requestHash) {
+      throw new AppError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "Idempotency-Key was reused with a different request payload."
+      );
+    }
+    return {
+      replayed: true,
+      storedStatusCode: existing.statusCode,
+      storedResponseBody: existing.responseBody
+    };
+  }
+
+  async getById(
+    organisationId: string,
+    donationId: string
+  ): Promise<DonationRecord | null> {
+    const found = this.donations.get(
+      InMemoryDonationRepository.key(organisationId, donationId)
+    );
+    return found ? { ...found } : null;
+  }
+
+  async findOwnedById(
+    donorId: string,
+    donationId: string
+  ): Promise<DonationRecord | null> {
+    for (const donation of this.donations.values()) {
+      if (donation.donorId === donorId && donation.donationId === donationId) {
+        return { ...donation };
+      }
+    }
+    return null;
+  }
+
+  async listByDonor(
+    donorId: string,
+    filters?: { status?: DonationStatus; centreId?: string }
+  ): Promise<DonationRecord[]> {
+    return [...this.donations.values()]
+      .filter((d) => d.donorId === donorId)
+      .filter((d) => (filters?.status ? d.status === filters.status : true))
+      .filter((d) =>
+        filters?.centreId ? d.centreId === filters.centreId : true
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((d) => ({ ...d }));
+  }
+
+  async listByOrganisation(
+    organisationId: string,
+    filters?: { centreId?: string; status?: DonationStatus }
+  ): Promise<DonationRecord[]> {
+    return [...this.donations.values()]
+      .filter((d) => d.organisationId === organisationId)
+      .filter((d) => (filters?.centreId ? d.centreId === filters.centreId : true))
+      .filter((d) => (filters?.status ? d.status === filters.status : true))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((d) => ({ ...d }));
+  }
+
+  async createPledgeAtomic(params: {
+    donation: DonationRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationMutationResult> {
+    const replay = await this.checkIdempotencyReplay(params.idempotency);
+    if (replay) {
+      return { donation: params.donation, ...replay };
+    }
+    const key = InMemoryDonationRepository.key(
+      params.donation.organisationId,
+      params.donation.donationId
+    );
+    if (this.donations.has(key)) {
+      throw new AppError(409, "CONFLICT", "Duplicate donationId.");
+    }
+    this.donations.set(key, { ...params.donation });
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put(params.idempotency);
+    return { donation: { ...params.donation } };
+  }
+
+  async cancelPledgeAtomic(params: {
+    organisationId: string;
+    donationId: string;
+    donorId: string;
+    cancelledAt: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationMutationResult> {
+    const replay = await this.checkIdempotencyReplay(params.idempotency);
+    if (replay) {
+      const existing = await this.getById(
+        params.organisationId,
+        params.donationId
+      );
+      return { donation: existing as DonationRecord, ...replay };
+    }
+    const key = InMemoryDonationRepository.key(
+      params.organisationId,
+      params.donationId
+    );
+    const current = this.donations.get(key);
+    if (!current || current.donorId !== params.donorId) {
+      throw new AppError(404, "NOT_FOUND", "Donation pledge not found.");
+    }
+    if (current.status !== "PLEDGED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only PLEDGED donations can be cancelled before physical receipt."
+      );
+    }
+    const updated: DonationRecord = {
+      ...current,
+      status: "CLOSED",
+      cancelledAt: params.cancelledAt,
+      updatedAt: params.cancelledAt
+    };
+    this.donations.set(key, updated);
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: { data: { donation: updated } }
+    });
+    return { donation: { ...updated } };
+  }
+
+  async createWalkInAtomic(params: {
+    donation: DonationRecord;
+    acceptedQty: number;
+    movement: InventoryMovementRecord | null;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationInspectionResult> {
+    const replay = await this.checkIdempotencyReplay(params.idempotency);
+    if (replay) {
+      const balance =
+        (await this.inventory.getBalance(
+          params.donation.organisationId,
+          params.donation.centreId,
+          params.donation.category
+        )) ??
+        createEmptyInventoryBalance(
+          params.donation.organisationId,
+          params.donation.centreId,
+          params.donation.category,
+          params.donation.updatedAt,
+          params.donation.centreName
+        );
+      return { donation: params.donation, balance, ...replay };
+    }
+
+    const key = InMemoryDonationRepository.key(
+      params.donation.organisationId,
+      params.donation.donationId
+    );
+    if (this.donations.has(key)) {
+      throw new AppError(409, "CONFLICT", "Duplicate donationId.");
+    }
+
+    const existingBalance = await this.inventory.getBalance(
+      params.donation.organisationId,
+      params.donation.centreId,
+      params.donation.category
+    );
+    const nextBalance = applyAcceptedInventoryDelta(existingBalance, {
+      organisationId: params.donation.organisationId,
+      centreId: params.donation.centreId,
+      centreName: params.donation.centreName,
+      category: params.donation.category,
+      acceptedQty: params.acceptedQty,
+      nowIso: params.donation.updatedAt
+    });
+
+    this.donations.set(key, { ...params.donation });
+    if (params.acceptedQty > 0) {
+      this.inventory.setBalance(nextBalance);
+      if (params.movement) {
+        this.inventory.movements.push({ ...params.movement });
+      }
+    }
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: { data: { donation: params.donation, balance: nextBalance } }
+    });
+    return {
+      donation: { ...params.donation },
+      balance: { ...nextBalance }
+    };
+  }
+
+  async inspectAndReceiveAtomic(params: {
+    organisationId: string;
+    donationId: string;
+    expectedCentreId: string;
+    receivedQty: number;
+    acceptedQty: number;
+    rejectedQty: number;
+    status: Extract<
+      DonationStatus,
+      "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED"
+    >;
+    rejectionReason?: string;
+    inspectionNotes?: string;
+    inspectorId: string;
+    nowIso: string;
+    movement: InventoryMovementRecord | null;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DonationInspectionResult> {
+    const replay = await this.checkIdempotencyReplay(params.idempotency);
+    if (replay) {
+      const existing = await this.getById(
+        params.organisationId,
+        params.donationId
+      );
+      const centreId = existing?.centreId ?? params.expectedCentreId;
+      const balance =
+        (await this.inventory.getBalance(
+          params.organisationId,
+          centreId,
+          "blankets"
+        )) ??
+        createEmptyInventoryBalance(
+          params.organisationId,
+          centreId,
+          "blankets",
+          params.nowIso
+        );
+      return { donation: existing as DonationRecord, balance, ...replay };
+    }
+
+    const key = InMemoryDonationRepository.key(
+      params.organisationId,
+      params.donationId
+    );
+    const current = this.donations.get(key);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Donation not found.");
+    }
+    if (current.centreId !== params.expectedCentreId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Donation does not belong to your assigned collection centre."
+      );
+    }
+    if (current.status !== "PLEDGED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only PLEDGED donations can be inspected and received."
+      );
+    }
+
+    const existingBalance = await this.inventory.getBalance(
+      current.organisationId,
+      current.centreId,
+      current.category
+    );
+    const nextBalance = applyAcceptedInventoryDelta(existingBalance, {
+      organisationId: current.organisationId,
+      centreId: current.centreId,
+      centreName: current.centreName,
+      category: current.category,
+      acceptedQty: params.acceptedQty,
+      nowIso: params.nowIso
+    });
+
+    const updatedDonation: DonationRecord = {
+      ...current,
+      receivedQty: params.receivedQty,
+      acceptedQty: params.acceptedQty,
+      rejectedQty: params.rejectedQty,
+      rejectionReason: params.rejectionReason,
+      inspectionNotes: params.inspectionNotes,
+      status: params.status,
+      inspectedBy: params.inspectorId,
+      inspectedAt: params.nowIso,
+      updatedAt: params.nowIso
+    };
+
+    this.donations.set(key, updatedDonation);
+    if (params.acceptedQty > 0) {
+      this.inventory.setBalance(nextBalance);
+      if (params.movement) {
+        this.inventory.movements.push({ ...params.movement });
+      }
+    }
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: {
+        data: { donation: updatedDonation, balance: nextBalance }
+      }
+    });
+
+    return {
+      donation: { ...updatedDonation },
+      balance: { ...nextBalance }
+    };
+  }
+}
+
 export interface InMemoryTestStore extends ApiRepositories {
   users: InMemoryUserRepository;
   memberships: InMemoryMembershipRepository;
@@ -907,6 +1311,8 @@ export interface InMemoryTestStore extends ApiRepositories {
   shelters: InMemoryShelterRepository;
   invitations: InMemoryInvitationRepository;
   volunteerApplications: InMemoryVolunteerApplicationRepository;
+  donations: InMemoryDonationRepository;
+  inventory: InMemoryInventoryRepository;
   audits: InMemoryAuditRepository;
   idempotency: InMemoryIdempotencyRepository;
 }
@@ -929,6 +1335,12 @@ export function createInMemoryTestRepositories(): InMemoryTestStore {
     audits
   );
   const idempotency = new InMemoryIdempotencyRepository();
+  const inventory = new InMemoryInventoryRepository();
+  const donations = new InMemoryDonationRepository(
+    inventory,
+    audits,
+    idempotency
+  );
 
   return {
     users,
@@ -939,6 +1351,8 @@ export function createInMemoryTestRepositories(): InMemoryTestStore {
     shelters,
     invitations,
     volunteerApplications,
+    donations,
+    inventory,
     audits,
     idempotency
   };

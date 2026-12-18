@@ -1,4 +1,6 @@
 import type {
+  DonationCategory,
+  DonationStatus,
   MembershipStatus,
   OrganisationStatus,
   Role,
@@ -214,5 +216,76 @@ export function idempotencyRecordKey(params: {
   return {
     PK: `IDEMP#${params.actorId}#${params.orgScope}#${params.operation}`,
     SK: `KEY#${params.idempotencyKey}`
+  };
+}
+
+export function donationKey(
+  orgId: string,
+  donationId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `DONATION#${donationId}`
+  };
+}
+
+export function donationGsi1Keys(params: {
+  donorId: string;
+  createdAt: string;
+  donationId: string;
+}): { GSI1PK: string; GSI1SK: string } {
+  return {
+    GSI1PK: `USER#${params.donorId}`,
+    GSI1SK: `DONATION#${params.createdAt}#${params.donationId}`
+  };
+}
+
+export function donationGsi2Keys(params: {
+  orgId: string;
+  centreId: string;
+  status: DonationStatus;
+  createdAt: string;
+  donationId: string;
+}): { GSI2PK: string; GSI2SK: string } {
+  return {
+    GSI2PK: `SCOPE#${params.orgId}#${params.centreId}#DONATION`,
+    GSI2SK: `${params.status}#${params.createdAt}#${params.donationId}`
+  };
+}
+
+export function inventoryBalanceKey(
+  orgId: string,
+  centreId: string,
+  category: DonationCategory
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `STOCK#${centreId}#${category}`
+  };
+}
+
+export function inventoryMovementKey(
+  orgId: string,
+  centreId: string,
+  category: DonationCategory,
+  timestamp: string,
+  movementId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `MOVEMENT#${centreId}#${category}#${timestamp}#${movementId}`
+  };
+}
+
+export function inventoryMovementGsi2Keys(params: {
+  orgId: string;
+  centreId: string;
+  category: DonationCategory;
+  timestamp: string;
+  movementId: string;
+}): { GSI2PK: string; GSI2SK: string } {
+  return {
+    GSI2PK: `SCOPE#${params.orgId}#${params.centreId}#MOVEMENT`,
+    GSI2SK: `${params.category}#${params.timestamp}#${params.movementId}`
   };
 }

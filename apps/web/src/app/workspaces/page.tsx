@@ -31,12 +31,23 @@ import {
 } from "@/lib/onboarding-api";
 import { cn } from "@/lib/utils";
 
-function resolveMembershipTarget(role: string, organisationId: string): string {
+function resolveMembershipTarget(
+  role: string,
+  organisationId: string,
+  scopeId?: string
+): string {
   if (role === "SUPER_ADMIN") return "/admin/applications";
   if (role === "NGO_ADMIN")
     return `/ngo/volunteers?orgId=${encodeURIComponent(organisationId)}`;
+  if (role === "CENTRE_MANAGER") {
+    const qs = new URLSearchParams({
+      orgId: organisationId,
+      ...(scopeId ? { centreId: scopeId } : {})
+    });
+    return `/centre?${qs.toString()}`;
+  }
   if (role === "VOLUNTEER") return "/volunteer/status";
-  return "/welcome";
+  return "/donor";
 }
 
 export default function WorkspacesPage() {
@@ -201,13 +212,13 @@ export default function WorkspacesPage() {
                 </div>
 
                 <Link
-                  href="/welcome"
+                  href="/donor"
                   className={cn(
                     buttonVariants({ variant: "default", size: "action" }),
                     "w-full justify-between"
                   )}
                 >
-                  <span>Donor Home</span>
+                  <span>Open Donor Workspace</span>
                   <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
                 </Link>
               </Card>
@@ -257,7 +268,8 @@ export default function WorkspacesPage() {
                   <Link
                     href={resolveMembershipTarget(
                       membership.role,
-                      membership.organisationId
+                      membership.organisationId,
+                      membership.scopeId
                     )}
                     className={cn(
                       buttonVariants({

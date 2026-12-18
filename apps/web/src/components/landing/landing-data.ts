@@ -146,9 +146,9 @@ export const roleActionCards: RoleActionCard[] = [
     title: "Donate Blankets",
     description:
       "Pledge winter blankets to an approved NGO collection centre and follow inspection status.",
-    readinessNote: "Donor pledge portal opens in Phase 4+",
-    ctaLabel: "View Blanket Flow",
-    ctaHref: "#how-it-works",
+    readinessNote: "Blanket pledge & history live (requires configured backend)",
+    ctaLabel: "Donate Blankets",
+    ctaHref: "/donor/pledge",
     icon: PackagePlus,
     iconBoxClass: "bg-primary-tint text-primary-blue",
     ctaVariant: "default"
@@ -158,9 +158,9 @@ export const roleActionCards: RoleActionCard[] = [
     title: "Become a Volunteer",
     description:
       "Apply with an approved NGO to claim pickup tasks and transport allocated blankets to shelters.",
-    readinessNote: "NGO approval required before claiming tasks",
-    ctaLabel: "View Pickup Flow",
-    ctaHref: "#how-it-works",
+    readinessNote: "Volunteer applications active; pickup claiming opens next",
+    ctaLabel: "Apply as Volunteer",
+    ctaHref: "/volunteer/apply",
     icon: Car,
     iconBoxClass: "bg-amber-tint text-on-amber-tint",
     ctaVariant: "secondary"
@@ -170,9 +170,9 @@ export const roleActionCards: RoleActionCard[] = [
     title: "Register Your NGO",
     description:
       "Submit organization details for platform review to operate centres, shelters, and stock.",
-    readinessNote: "Super Admin verification activates NGO Admin access",
-    ctaLabel: "See Verification Rules",
-    ctaHref: "#trust",
+    readinessNote: "NGO application & Super Admin review active",
+    ctaLabel: "Register Your NGO",
+    ctaHref: "/ngo/apply",
     icon: Building,
     iconBoxClass: "bg-bright-blue-tint text-on-bright-blue-tint",
     ctaVariant: "bright"
@@ -182,7 +182,7 @@ export const roleActionCards: RoleActionCard[] = [
     title: "Donate Money",
     description:
       "Contribute simulated INR support via Razorpay Test Mode, tracked in a separate financial ledger.",
-    readinessNote: "Test Mode only — never alters physical blanket stock",
+    readinessNote: "Test Mode only (opens in Phase 8) — never alters stock",
     ctaLabel: "See Ledger Isolation",
     ctaHref: "#trust",
     icon: Coins,

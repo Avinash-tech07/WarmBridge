@@ -108,8 +108,8 @@ export default function LandingPage() {
                 </div>
 
                 <div className="flex flex-col gap-wb-md sm:flex-row sm:flex-wrap sm:items-center">
-                  <a
-                    href="#get-involved"
+                  <Link
+                    href="/donor/pledge"
                     className={cn(
                       buttonVariants({ variant: "default", size: "hero" }),
                       "w-full gap-wb-sm sm:w-auto"
@@ -117,9 +117,9 @@ export default function LandingPage() {
                   >
                     <PackagePlus size={ICON_SIZES.header} aria-hidden="true" />
                     <span>Donate Blankets</span>
-                  </a>
-                  <a
-                    href="#role-volunteer"
+                  </Link>
+                  <Link
+                    href="/volunteer/apply"
                     className={cn(
                       buttonVariants({ variant: "secondary", size: "hero" }),
                       "w-full gap-wb-sm sm:w-auto"
@@ -127,11 +127,11 @@ export default function LandingPage() {
                   >
                     <Truck size={ICON_SIZES.header} aria-hidden="true" />
                     <span>Volunteer Delivery</span>
-                  </a>
+                  </Link>
                 </div>
 
                 <p className="text-body-sm text-light-on-surface-muted">
-                  Ready to set up your identity?{" "}
+                  Ready to participate?{" "}
                   <Link
                     href="/register"
                     className="font-medium text-primary-blue underline underline-offset-2"
@@ -145,8 +145,8 @@ export default function LandingPage() {
                   >
                     sign in
                   </Link>
-                  . NGO applications, blanket pledges, and Test Mode payments
-                  open next.
+                  . NGO onboarding, volunteer applications, and physical blanket
+                  pledges are built and require a configured live backend.
                 </p>
               </div>
 
@@ -311,33 +311,41 @@ export default function LandingPage() {
                   Choose How You Participate
                 </h2>
                 <p className="text-body-md text-light-on-surface-muted">
-                  Every role operates under strict RBAC isolation. Public
-                  onboarding portals and Test Mode financial flows arrive in
-                  upcoming Phase 4+ milestones.
+                  Every role operates under strict server-enforced RBAC
+                  isolation. Donor pledges, NGO onboarding, volunteer
+                  applications, and centre intake are ready once your backend
+                  environment is configured.
                 </p>
               </div>
 
               <AlertBanner
                 tone="info"
                 icon={Info}
-                title="Cognito Account Flows Active — Operational Modules Upcoming"
+                title="Onboarding & Physical Donation Flows Active — Live Operations Require Configured Backend"
               >
-                Personal{" "}
                 <Link
                   href="/register"
                   className="font-semibold underline underline-offset-2"
                 >
-                  account registration
+                  Account registration
                 </Link>
-                , email verification, password recovery, and{" "}
+                ,{" "}
                 <Link
-                  href="/login"
+                  href="/donor/pledge"
                   className="font-semibold underline underline-offset-2"
                 >
-                  sign-in
-                </Link>{" "}
-                use Amazon Cognito. Operational pledges, NGO applications, and
-                Razorpay Test Mode flows open next.
+                  blanket pledges
+                </Link>
+                ,{" "}
+                <Link
+                  href="/ngo/apply"
+                  className="font-semibold underline underline-offset-2"
+                >
+                  NGO applications
+                </Link>
+                , and collection-centre stock workflows require configured AWS
+                Cognito and API endpoints. Shelter allocations, OTP delivery,
+                and Razorpay Test Mode follow next.
               </AlertBanner>
 
               <div className="grid grid-cols-1 gap-wb-base md:grid-cols-2 lg:grid-cols-4 lg:gap-wb-lg">
@@ -362,7 +370,10 @@ export default function LandingPage() {
                           >
                             <Icon size={ICON_SIZES.feature} aria-hidden="true" />
                           </div>
-                          <StatusPill tone="neutral" label="Phase 4+" />
+                          <StatusPill
+                            tone={card.id === "role-financial" ? "neutral" : "primary"}
+                            label={card.id === "role-financial" ? "Upcoming" : "Active Flow"}
+                          />
                         </div>
 
                         <div className="flex flex-col gap-wb-sm">
@@ -379,7 +390,7 @@ export default function LandingPage() {
                         <span className="text-label-sm text-light-on-surface-muted">
                           {card.readinessNote}
                         </span>
-                        <a
+                        <Link
                           href={card.ctaHref}
                           className={cn(
                             buttonVariants({
@@ -394,7 +405,7 @@ export default function LandingPage() {
                             size={ICON_SIZES.ui}
                             aria-hidden="true"
                           />
-                        </a>
+                        </Link>
                       </div>
                     </Card>
                   );
