@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
@@ -130,8 +131,22 @@ export default function LandingPage() {
                 </div>
 
                 <p className="text-body-sm text-light-on-surface-muted">
-                  Account onboarding, NGO applications, and Razorpay Test Mode
-                  contributions open in Phase 4+ workflow releases.
+                  Ready to set up your identity?{" "}
+                  <Link
+                    href="/register"
+                    className="font-medium text-primary-blue underline underline-offset-2"
+                  >
+                    Create an account
+                  </Link>{" "}
+                  or{" "}
+                  <Link
+                    href="/login"
+                    className="font-medium text-primary-blue underline underline-offset-2"
+                  >
+                    sign in
+                  </Link>
+                  . NGO applications, blanket pledges, and Test Mode payments
+                  open next.
                 </p>
               </div>
 
@@ -305,11 +320,24 @@ export default function LandingPage() {
               <AlertBanner
                 tone="info"
                 icon={Info}
-                title="Phase 4+ Interactive Flows Upcoming"
+                title="Cognito Account Flows Active — Operational Modules Upcoming"
               >
-                Sign-in, blanket pledge forms, NGO applications, and Razorpay
-                Test Mode pledges are intentionally disabled on this public
-                foundation page until backend endpoints are live.
+                Personal{" "}
+                <Link
+                  href="/register"
+                  className="font-semibold underline underline-offset-2"
+                >
+                  account registration
+                </Link>
+                , email verification, password recovery, and{" "}
+                <Link
+                  href="/login"
+                  className="font-semibold underline underline-offset-2"
+                >
+                  sign-in
+                </Link>{" "}
+                use Amazon Cognito. Operational pledges, NGO applications, and
+                Razorpay Test Mode flows open next.
               </AlertBanner>
 
               <div className="grid grid-cols-1 gap-wb-base md:grid-cols-2 lg:grid-cols-4 lg:gap-wb-lg">

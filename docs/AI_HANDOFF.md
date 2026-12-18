@@ -1,29 +1,26 @@
 # AI HANDOFF - WarmBridge
-Updated: 18 Dec 2026 ~13:35 IST; Agent: Antigravity; Phase/task: WB-P4-T01; status: COMPLETE LOCALLY (ready for WB-P4-T02; live Cognito/DynamoDB awaiting AWS provisioning).
+Updated: 18 Dec 2026 ~13:55 IST; Agent: Antigravity; Phase/task: WB-P4-T02; status: COMPLETE LOCALLY (ready for WB-P4-T03; live Cognito provisioning deferred with T07).
 
 ## Goal / acceptance
-Implement production-oriented backend Cognito access-token authentication, `GetUser` profile synchronization, DynamoDB single-table data/repository foundation, server-side RBAC guards, `POST /auth/profile-sync`, and `GET /me/memberships` with offline security test coverage and zero cloud provisioning.
+Implement frontend Cognito authentication screens (`/login`, `/register`, `/verify-email`, `/forgot-password`, `/welcome`), AWS-supported Cognito client integration (`amazon-cognito-identity-js`), access-token-only backend synchronization (`POST /auth/profile-sync` & `GET /me/memberships`), session restore/expiry/sign-out handling, and working landing navigation with tests, validation, docs, commit, and push.
 
 ## Completed
-- Added `aws-jwt-verify@5.2.1`, `@aws-sdk/client-cognito-identity-provider@3.1193.0`, `@aws-sdk/client-dynamodb@3.1193.0`, and `@aws-sdk/lib-dynamodb@3.1193.0` to `apps/api`.
-- Implemented `apps/api/src/config/env.ts` optional auth/DB config parsing (ignores empty/`replace-with-*` placeholders so unconfigured auth/DB fail closed while `GET /health` remains active).
-- Implemented single-table domain types & key helpers (`apps/api/src/domain/types.ts`, `apps/api/src/lib/dynamodbKeys.ts`), repository contracts (`apps/api/src/repositories/contracts.ts`), real DynamoDB repositories (`apps/api/src/repositories/dynamodb.repositories.ts`), and deterministic test doubles (`apps/api/src/repositories/inMemory.repositories.ts`).
-- Implemented Cognito RS256 access-token verifier & `GetUser` adapter (`apps/api/src/modules/auth/cognito.ts`), `requireAuth` (`apps/api/src/middleware/auth.ts`), and server-side RBAC (`requireMembership`, `requirePlatformRole`, `resolveAuthoritativeOrgMembership` in `apps/api/src/middleware/rbac.ts`).
-- Implemented `POST /auth/profile-sync` (`apps/api/src/modules/auth/auth.routes.ts`) and `GET /me/memberships` (`apps/api/src/modules/memberships/memberships.routes.ts`), wired into `apps/api/src/modules/index.ts` and `apps/api/src/app.ts`.
-- Added 8 security tests in `apps/api/tests/auth.test.ts` testing real RS256 JWKS verification (synthetic RSA-2048 keys + `SimpleJwksCache`), fail-closed auth/DB, `GetUser` profile sync idempotency, unverified email rejection, self-assigned `SUPER_ADMIN` denial, `GetUser` error safety, and tenant/scope/platform RBAC.
+- Configured `NEXT_PUBLIC_AWS_REGION`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, and `NEXT_PUBLIC_COGNITO_CLIENT_ID` in `.env.example`, `apps/web/.env.example`, and `apps/web/src/lib/env.ts` (placeholders resolve to unconfigured fail-closed state).
+- Added `amazon-cognito-identity-js@10.0.3` and created `apps/web/src/lib/cognito-auth.ts` (`AmazonCognitoAuthAdapter`, email/password/6-digit validators, safe error mapping, non-enumerating password recovery, `getValidSession`, `signOut`).
+- Extended `apps/web/src/lib/api-client.ts` (`assertAccessTokenJwt` blocking Cognito ID tokens, `syncUserProfile`, `fetchMyMemberships`) and created `apps/web/src/lib/session.ts` (`signInAndEstablishSession`, `restoreAndSyncSession`, 401 expiry cleanup, `clearSession`).
+- Built Stitch-faithful responsive auth views using centralized tokens: `apps/web/src/components/auth/auth-shell.tsx`, `apps/web/src/components/ui/input.tsx` (`FormField`/`FormError`), `apps/web/src/app/login/page.tsx`, `apps/web/src/app/register/page.tsx`, `apps/web/src/app/verify-email/page.tsx`, `apps/web/src/app/forgot-password/page.tsx`, and `apps/web/src/app/welcome/page.tsx`.
+- Connected landing header/footer/banner auth links (`/login`, `/register`) in `public-header.tsx`, `public-footer.tsx`, and `apps/web/src/app/page.tsx`.
+- Added 7 automated tests in `apps/web/tests/auth.test.ts`; verified `typecheck`, `lint`, `test` (`28/28`), `build`, `npm audit --omit=dev` (`0` vulnerabilities), and headless Chrome desktop (`1440px`) + mobile (`390px`) layout/redirect behavior.
 
-## Offline Doubles vs. Live AWS Verification
-- **Verified locally (with synthetic RSA keys & in-memory/SDK test doubles):** JWT RS256 signature/`iss`/`exp`/`token_use="access"`/`client_id` validation (`aws-jwt-verify`), `requireAuth`, `POST /auth/profile-sync`, `GET /me/memberships`, `requireMembership`, `requirePlatformRole`, fail-closed unconfigured behavior, and SAM `esbuild` packaging (`lambda.js` `1,622,971` bytes).
-- **Still requires live AWS provisioning (NOT RUN here):** Real Cognito User Pool issuance + `GetUser` HTTP calls, real DynamoDB `WarmBridgeTable` reads/writes/GSI queries, Node.js 22 runtime execution, and `WB-P3-T07` cloud deployment (deferred).
+## Mocked / Local Verification vs. Live AWS Setup
+- **Verified offline:** Client validation, fail-closed unconfigured behavior, ID-token rejection, `POST /auth/profile-sync` & `GET /me/memberships` request/response contracts, session restoration, 401 session expiry cleanup, sign-out (`tsx --test` with deterministic adapter/fetch doubles), plus real built Next.js pages at `1440px`/`390px` in headless Chrome.
+- **Still requires live AWS Cognito & API provisioning:** Configuring real `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, `NEXT_PUBLIC_COGNITO_CLIENT_ID` (with Cognito `aws.cognito.signin.user.admin` scope + email verification enabled), provisioned DynamoDB table (`DYNAMODB_TABLE_NAME`), and `WB-P3-T07` API deployment.
+- **Not Run:** Manual human visual inspection; Node.js 22 runtime execution (`v24.22.1` locally).
 
-## Commands / verification
-- `npm run typecheck` — PASS (`@warmbridge/web` & `@warmbridge/api`)
-- `npm run lint` — PASS (`@warmbridge/web` & `@warmbridge/api`)
-- `npm run test` — PASS (`21/21`: `5/5` `@warmbridge/web` + `16/16` `@warmbridge/api`)
-- `npm run build` — PASS (`@warmbridge/web` + `@warmbridge/api`)
-- `npm audit --omit=dev` — PASS (`found 0 vulnerabilities`)
-- `sam validate --lint` & `sam build` — PASS (`SAM_CLI_TELEMETRY=0`, `.aws-sam/build/WarmBridgeApiFunction/lambda.js` `1,622,971` bytes); packaged `lambda.js` local invoke returned `200 ok` on `/health` and `401 UNAUTHORIZED` on unconfigured `/me/memberships`.
-
-## Immediate Next Task: `WB-P4-T02` — Frontend Cognito Authentication Screens & Session Integration
-1. Read `design-references/INDEX.md` and inspect desktop (`1440px`) + mobile (`390px`) Stitch references under `design-references/authentication/` (Login, Register, Verify Email, Forgot/Reset Password).
-2. Implement native Next.js authentication screens using the centralized `wb-*` design system (`apps/web/src/app/(auth)/...` or contract routes), Cognito Hosted/SDK auth integration configured via `NEXT_PUBLIC_COGNITO_*`, post-login `POST /auth/profile-sync` + `GET /me/memberships` client flow, and role/organisation context selection without inventing unauthorized backend APIs or exposing private credentials.
+## Immediate Next Task: `WB-P4-T03` — Organization Membership, Invitations & Administrative Approval Flows
+1. Implement backend & frontend endpoints/workflows per `API_CONTRACT.md` & `DATA_MODEL.md`:
+   - `POST /uploads/presign`, `GET /uploads/:uploadId/download` (<= 5 MB JPEG/PNG/PDF + server `HeadObject` / magic-byte verification)
+   - `POST /organisations/applications`, `GET /organisations/applications/me`, `POST /organisations/:orgId/resubmit` (`APPLICANT` onboarding & `/ngo/apply`, `/ngo/application`)
+   - `GET /admin/organisations`, `POST /admin/organisations/:orgId/review` (`SUPER_ADMIN` `APPROVE`/`REJECT`/`NEEDS_INFO`/`SUSPEND`, atomically activating first `NGO_ADMIN` membership)
+   - Scoped 24h invitations (`POST /memberships/invitations`, `GET /memberships/invitations`, `POST /memberships/invitations/accept` verifying `GetUser` `email_verified=true` match) + `/invitations/accept` & role/org switcher (`/workspaces`)
+   - Volunteer applications (`POST /volunteer-applications`, `GET /volunteer-applications`, `review`, `GET /memberships`, `POST /memberships/:membershipId/status`).

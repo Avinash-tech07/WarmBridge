@@ -1,9 +1,9 @@
 # Test plan
-**Status (18 Dec 2026, `WB-P4-T01` complete locally):** Phase 3 checks pass locally (`5/5` web `tsx --test` + `8/8` API health/Lambda Vitest), and Phase 4 auth/RBAC security checks pass locally (`8/8` new Vitest/Supertest tests covering RS256 JWKS verification using synthetic keys, `POST /auth/profile-sync` idempotency, unverified email rejection, `SUPER_ADMIN` escalation blocking, `GetUser` error safety, `GET /me/memberships` isolation, and scoped RBAC). Live AWS Cognito `GetUser`, live DynamoDB table operations, Node.js 22 runtime execution, and remaining Phase 4–9 domain flows remain `NOT RUN`.
+**Status (18 Dec 2026, `WB-P4-T02` complete locally):** Local automated checks pass (`12/12` web `tsx --test` covering API client, Cognito client adapter validation/errors, access-token checks, session restore/expiry & sign out; `16/16` API Vitest tests covering `/health`, Lambda adapter, RS256 JWKS & RBAC; headless Chrome `1440px`/`390px` layout checks on `/`, `/login`, `/register`, `/verify-email`, `/forgot-password`, and `/welcome` unauthenticated redirect). Live AWS Cognito User Pool signup/sign-in/`GetUser`, live DynamoDB table operations, manual human visual review, and Node.js 22 runtime execution remain `NOT RUN`.
 
 | Critical scenario | Expected | Result |
 |---|---|---|
-| Cognito access token + `GetUser` profile sync & invite accept | Verified email matched case-insensitively; unverified email denied | PARTIAL PASS (access token JWKS RS256, `GetUser` profile sync, unverified email denial, and `GetUser` error safety tested with synthetic keys & test doubles; invitation accept & live AWS Cognito NOT RUN) |
+| Cognito access token + `GetUser` profile sync & invite accept | Verified email matched case-insensitively; unverified email denied | PARTIAL PASS (backend JWT/profile-sync + frontend Cognito auth/session flows verified with cryptographic fixtures & test doubles; invitation accept & live AWS Cognito NOT RUN) |
 | Approve NGO (`NEEDS_INFO` → resubmit → `APPROVE`), create centre/shelter | Active first `NGO_ADMIN`, correct tenant; `SUPER_ADMIN` cannot self-register | NOT RUN |
 | Private S3 upload validation (<=5 MB, JPEG/PNG/PDF, magic bytes) | Invalid MIME/size/spoofed magic bytes or cross-user key rejected | NOT RUN |
 | 24h invitation expiry & replay | Expired or already-accepted token denied | NOT RUN |

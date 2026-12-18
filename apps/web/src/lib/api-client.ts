@@ -23,6 +23,51 @@ export interface HealthCheckResult {
   requestId: string | null;
 }
 
+export interface UserProfile {
+  userId: string;
+  email: string;
+  emailVerified: boolean;
+  name: string;
+  phone: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type Role =
+  | "DONOR"
+  | "APPLICANT"
+  | "NGO_ADMIN"
+  | "CENTRE_MANAGER"
+  | "SHELTER_MANAGER"
+  | "VOLUNTEER"
+  | "SUPER_ADMIN";
+
+export type MembershipScopeType =
+  | "PLATFORM"
+  | "ORGANISATION"
+  | "CENTRE"
+  | "SHELTER";
+
+export type MembershipStatus =
+  | "INVITED"
+  | "PENDING"
+  | "ACTIVE"
+  | "SUSPENDED"
+  | "REVOKED"
+  | "REJECTED";
+
+export interface MembershipSummary {
+  membershipId: string;
+  organisationId: string;
+  userId: string;
+  role: Role;
+  scopeType: MembershipScopeType;
+  scopeId: string;
+  status: MembershipStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -74,6 +119,57 @@ export function buildApiUrl(
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
+  try {
+    const padded = segment
+      .replace(/-/g, "+")
+      .replace(/_/g, "/")
+      .padEnd(Math.ceil(segment.length / 4) * 4, "=");
+    const jsonText =
+      typeof atob === "function"
+        ? atob(padded)
+        : Buffer.from(padded, "base64").toString("utf8");
+    const parsed = JSON.parse(jsonText) as unknown;
+    return isObjectRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ensures callers send a Cognito access token (never an ID token) as Bearer auth.
+ */
+export function assertAccessTokenJwt(token: string): string {
+  const trimmed = token.trim();
+  const segments = trimmed.split(".");
+  if (!trimmed || segments.length !== 3) {
+    throw new ApiError({
+      status: 401,
+      code: "UNAUTHORIZED",
+      message: "Invalid Cognito access token format."
+    });
+  }
+
+  const payload = decodeBase64UrlJson(segments[1] ?? "");
+  if (!payload) {
+    throw new ApiError({
+      status: 401,
+      code: "UNAUTHORIZED",
+      message: "Malformed Cognito access token payload."
+    });
+  }
+
+  if (payload.token_use && payload.token_use !== "access") {
+    throw new ApiError({
+      status: 401,
+      code: "UNAUTHORIZED",
+      message: "Only Cognito access tokens may authorize API requests."
+    });
+  }
+
+  return trimmed;
 }
 
 async function parseJsonSafely(response: Response): Promise<unknown> {
@@ -189,7 +285,7 @@ export async function apiRequest<T>(
       throw new ApiError({
         status: 0,
         code: "TIMEOUT",
-        message: "Backend health check timed out before responding."
+        message: "Backend request timed out before responding."
       });
     }
 
@@ -242,6 +338,81 @@ export async function fetchHealthStatus(
       status: "ok",
       timestamp: result.data.timestamp
     },
+    requestId: result.requestId
+  };
+}
+
+export async function syncUserProfile(
+  accessToken: string,
+  fallback: { name?: string; phone?: string } = {},
+  options: Omit<ApiRequestOptions, "method" | "body"> = {}
+): Promise<{ user: UserProfile; requestId: string | null }> {
+  const verifiedToken = assertAccessTokenJwt(accessToken);
+  const sanitizedBody: Record<string, string> = {};
+  if (fallback.name?.trim()) {
+    sanitizedBody.name = fallback.name.trim();
+  }
+  if (fallback.phone?.trim()) {
+    sanitizedBody.phone = fallback.phone.trim();
+  }
+
+  const result = await apiRequest<unknown>("/auth/profile-sync", {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers ?? {}),
+      Authorization: `Bearer ${verifiedToken}`
+    },
+    body: JSON.stringify(sanitizedBody)
+  });
+
+  if (
+    !isObjectRecord(result.data) ||
+    !isObjectRecord(result.data.user) ||
+    typeof result.data.user.userId !== "string" ||
+    typeof result.data.user.email !== "string"
+  ) {
+    throw new ApiError({
+      status: 200,
+      code: "INVALID_RESPONSE",
+      message: "Backend profile sync response was invalid.",
+      requestId: result.requestId ?? undefined
+    });
+  }
+
+  return {
+    user: result.data.user as unknown as UserProfile,
+    requestId: result.requestId
+  };
+}
+
+export async function fetchMyMemberships(
+  accessToken: string,
+  options: Omit<ApiRequestOptions, "method" | "body"> = {}
+): Promise<{ items: MembershipSummary[]; requestId: string | null }> {
+  const verifiedToken = assertAccessTokenJwt(accessToken);
+
+  const result = await apiRequest<unknown>("/me/memberships", {
+    ...options,
+    method: "GET",
+    headers: {
+      ...(options.headers ?? {}),
+      Authorization: `Bearer ${verifiedToken}`
+    }
+  });
+
+  if (!isObjectRecord(result.data) || !Array.isArray(result.data.items)) {
+    throw new ApiError({
+      status: 200,
+      code: "INVALID_RESPONSE",
+      message: "Backend memberships response was invalid.",
+      requestId: result.requestId ?? undefined
+    });
+  }
+
+  return {
+    items: result.data.items as MembershipSummary[],
     requestId: result.requestId
   };
 }

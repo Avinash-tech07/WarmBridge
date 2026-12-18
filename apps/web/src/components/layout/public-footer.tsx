@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PublicPageContainer } from "@/components/layout/containers";
 import { WarmBridgeLogoMark } from "@/components/layout/public-header";
 
@@ -98,9 +99,25 @@ export function PublicFooter() {
 
           <div className="flex flex-col gap-wb-md lg:col-span-3">
             <h3 className="text-title-md text-on-deep-berry">
-              Scope &amp; Transparency
+              Account &amp; Scope
             </h3>
             <ul className="flex flex-col gap-wb-sm text-body-sm text-berry-tint">
+              <li>
+                <Link
+                  href="/login"
+                  className="rounded-sm transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  Sign In
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/register"
+                  className="rounded-sm transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  Create Account
+                </Link>
+              </li>
               <li>Primary MVP Category: Blankets</li>
               <li>Private Shelter Details Protected</li>
               <li className="text-warm-amber">

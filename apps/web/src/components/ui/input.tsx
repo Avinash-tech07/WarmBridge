@@ -95,6 +95,15 @@ export const SearchInput = React.forwardRef<
 });
 SearchInput.displayName = "SearchInput";
 
+export function FormField({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cn("flex flex-col gap-wb-xs", className)} {...props} />
+  );
+}
+
 export function FormLabel({
   className,
   ...props
@@ -123,3 +132,5 @@ export function FieldError({
     </p>
   );
 }
+
+export const FormError = FieldError;

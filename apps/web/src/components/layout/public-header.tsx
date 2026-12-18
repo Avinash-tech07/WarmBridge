@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { PublicPageContainer } from "@/components/layout/containers";
 import { ICON_SIZES } from "@/components/shared/icon";
@@ -103,30 +104,30 @@ export function PublicHeader() {
         </nav>
 
         <div className="hidden items-center gap-wb-md md:flex">
-          <a
-            href="#get-involved"
+          <Link
+            href="/login"
             className={cn(
               buttonVariants({ variant: "ghost", size: "action" }),
               "text-label-lg text-primary-blue hover:bg-primary-tint"
             )}
           >
-            Role Portals
-          </a>
-          <a
-            href="#get-involved"
+            Sign In
+          </Link>
+          <Link
+            href="/register"
             className={buttonVariants({ variant: "default", size: "default" })}
           >
-            Get Started
-          </a>
+            Create Account
+          </Link>
         </div>
 
         <div className="flex items-center gap-wb-sm md:hidden">
-          <a
-            href="#get-involved"
+          <Link
+            href="/login"
             className={buttonVariants({ variant: "default", size: "action-sm" })}
           >
-            Get Started
-          </a>
+            Sign In
+          </Link>
           <Button
             ref={toggleBtnRef}
             type="button"
@@ -168,16 +169,26 @@ export function PublicHeader() {
               {item.label}
             </a>
           ))}
-          <a
-            href="#get-involved"
+          <Link
+            href="/login"
             onClick={() => setMenuOpen(false)}
             className={cn(
               buttonVariants({ variant: "outline", size: "default" }),
               "w-full text-primary-blue"
             )}
           >
-            Explore Roles
-          </a>
+            Sign In
+          </Link>
+          <Link
+            href="/register"
+            onClick={() => setMenuOpen(false)}
+            className={cn(
+              buttonVariants({ variant: "default", size: "default" }),
+              "w-full"
+            )}
+          >
+            Create Account
+          </Link>
         </nav>
       ) : null}
     </header>
