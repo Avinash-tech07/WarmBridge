@@ -25,6 +25,8 @@ const buttonVariants = cva(
           "border-raspberry-pink bg-light-surface text-raspberry-pink hover:bg-raspberry-tint",
         berry:
           "bg-deep-berry text-on-deep-berry hover:bg-deep-berry/90",
+        bright:
+          "bg-bright-blue text-on-bright-blue hover:bg-bright-blue/90",
         link: "border-transparent bg-transparent text-primary-blue underline-offset-4 hover:underline"
       },
       size: {

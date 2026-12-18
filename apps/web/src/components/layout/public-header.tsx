@@ -1,0 +1,185 @@
+"use client";
+
+import * as React from "react";
+import { Menu, X } from "lucide-react";
+import { PublicPageContainer } from "@/components/layout/containers";
+import { ICON_SIZES } from "@/components/shared/icon";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const navItems = [
+  { href: "#top", label: "Home" },
+  { href: "#impact", label: "Impact" },
+  { href: "#how-it-works", label: "How It Works" },
+  { href: "#trust", label: "Trust" }
+] as const;
+
+export function WarmBridgeLogoMark({
+  inverted = false,
+  size = 38
+}: {
+  inverted?: boolean;
+  size?: number;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 38 38"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <rect
+        width="38"
+        height="38"
+        rx="10"
+        fill={inverted ? "#FFFFFF" : "#E8F2FF"}
+      />
+      <path
+        d="M19 8C15.6863 8 13 10.6863 13 14C13 15.1 13.3 16.1 13.8 17H24.2C24.7 16.1 25 15.1 25 14C25 10.6863 22.3137 8 19 8Z"
+        fill="#FFBC42"
+      />
+      <path
+        d="M7 26C9.5 20.5 13.9 18 19 18C24.1 18 28.5 20.5 31 26"
+        stroke="#006BA6"
+        strokeWidth="2.75"
+        strokeLinecap="round"
+      />
+      <path
+        d="M11 26V29M19 18V29M27 26V29M7 26H31"
+        stroke="#0496FF"
+        strokeWidth="2.25"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function PublicHeader() {
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const toggleBtnRef = React.useRef<HTMLButtonElement>(null);
+
+  React.useEffect(() => {
+    if (!menuOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        toggleBtnRef.current?.focus();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [menuOpen]);
+
+  return (
+    <header className="sticky top-0 z-40 h-16 border-b border-light-border bg-light-surface lg:h-20">
+      <PublicPageContainer className="flex h-full items-center justify-between gap-wb-sm lg:gap-wb-lg">
+        <a
+          href="#top"
+          className="flex items-center gap-wb-sm rounded-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue lg:gap-wb-md"
+        >
+          <WarmBridgeLogoMark size={36} />
+          <span className="text-title-md text-primary-blue lg:text-title-lg">
+            WarmBridge
+          </span>
+        </a>
+
+        <nav
+          aria-label="Primary navigation"
+          className="hidden items-center gap-wb-xl md:flex"
+        >
+          {navItems.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="rounded-default px-wb-xs py-wb-xs text-label-lg text-light-on-surface-muted transition-colors duration-150 ease-out hover:text-primary-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue"
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="hidden items-center gap-wb-md md:flex">
+          <a
+            href="#get-involved"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "action" }),
+              "text-label-lg text-primary-blue hover:bg-primary-tint"
+            )}
+          >
+            Role Portals
+          </a>
+          <a
+            href="#get-involved"
+            className={buttonVariants({ variant: "default", size: "default" })}
+          >
+            Get Started
+          </a>
+        </div>
+
+        <div className="flex items-center gap-wb-sm md:hidden">
+          <a
+            href="#get-involved"
+            className={buttonVariants({ variant: "default", size: "action-sm" })}
+          >
+            Get Started
+          </a>
+          <Button
+            ref={toggleBtnRef}
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-public-nav"
+            aria-label={
+              menuOpen ? "Close navigation menu" : "Open navigation menu"
+            }
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            {menuOpen ? (
+              <X size={ICON_SIZES.header} strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Menu
+                size={ICON_SIZES.header}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            )}
+          </Button>
+        </div>
+      </PublicPageContainer>
+
+      {menuOpen ? (
+        <nav
+          id="mobile-public-nav"
+          aria-label="Mobile navigation"
+          className="absolute inset-x-0 top-full z-40 flex flex-col gap-wb-md border-b border-light-border bg-light-surface px-wb-base py-wb-base shadow-card md:hidden"
+        >
+          {navItems.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              onClick={() => setMenuOpen(false)}
+              className="rounded-default py-wb-xs text-label-lg text-light-on-surface-muted transition-colors duration-150 ease-out hover:text-primary-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue"
+            >
+              {item.label}
+            </a>
+          ))}
+          <a
+            href="#get-involved"
+            onClick={() => setMenuOpen(false)}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "default" }),
+              "w-full text-primary-blue"
+            )}
+          >
+            Explore Roles
+          </a>
+        </nav>
+      ) : null}
+    </header>
+  );
+}

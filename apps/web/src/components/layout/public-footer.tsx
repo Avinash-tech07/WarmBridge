@@ -1,0 +1,125 @@
+import { PublicPageContainer } from "@/components/layout/containers";
+import { WarmBridgeLogoMark } from "@/components/layout/public-header";
+
+export function PublicFooter() {
+  return (
+    <footer className="bg-deep-berry py-wb-2xl text-on-deep-berry lg:py-wb-3xl">
+      <PublicPageContainer className="flex flex-col gap-wb-xl">
+        <div className="grid grid-cols-1 gap-wb-2xl border-b border-on-berry-tint pb-wb-2xl md:grid-cols-2 lg:grid-cols-12">
+          <div className="flex flex-col gap-wb-md lg:col-span-4">
+            <div className="flex items-center gap-wb-md">
+              <WarmBridgeLogoMark inverted size={34} />
+              <span className="text-title-lg text-on-deep-berry">
+                WarmBridge
+              </span>
+            </div>
+            <p className="max-w-sm text-body-sm text-berry-tint">
+              A winter-relief coordination and verified blanket delivery
+              platform connecting donors, NGOs, collection centres, shelters,
+              and volunteers.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-wb-md lg:col-span-2">
+            <h3 className="text-title-md text-on-deep-berry">Quick Links</h3>
+            <ul className="flex flex-col gap-wb-sm">
+              <li>
+                <a
+                  href="#top"
+                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  Home
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#impact"
+                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  Impact Baseline
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#how-it-works"
+                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  How It Works
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#trust"
+                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  Trust &amp; Verification
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="flex flex-col gap-wb-md lg:col-span-3">
+            <h3 className="text-title-md text-on-deep-berry">Participate</h3>
+            <ul className="flex flex-col gap-wb-sm">
+              <li>
+                <a
+                  href="#role-donor"
+                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  Donate Blankets
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#role-volunteer"
+                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  Become a Volunteer
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#role-ngo"
+                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  Register Your NGO
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#role-financial"
+                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                >
+                  Donate Money (Test Mode)
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="flex flex-col gap-wb-md lg:col-span-3">
+            <h3 className="text-title-md text-on-deep-berry">
+              Scope &amp; Transparency
+            </h3>
+            <ul className="flex flex-col gap-wb-sm text-body-sm text-berry-tint">
+              <li>Primary MVP Category: Blankets</li>
+              <li>Private Shelter Details Protected</li>
+              <li className="text-warm-amber">
+                Hackathon Build — Test Mode Ledger Only
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="flex flex-col items-start justify-between gap-wb-sm sm:flex-row sm:items-center">
+          <p className="text-body-sm text-berry-tint">
+            WarmBridge Winter-Relief Coordination Platform. Zero live
+            operations connected on this static landing page.
+          </p>
+          <p className="text-body-sm text-berry-tint">
+            Winter Relief, Reimagined.
+          </p>
+        </div>
+      </PublicPageContainer>
+    </footer>
+  );
+}

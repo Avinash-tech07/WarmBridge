@@ -1,36 +1,36 @@
 # AI HANDOFF - WarmBridge
-Updated: 18 Dec 2026 ~10:15 IST; Agent: Antigravity; Phase/task: WB-P3-T06A; status: DONE (pending human review/commit; NOT deployed).
+Updated: 18 Dec 2026 ~12:20 IST; Agent: Antigravity; Phase/task: WB-P3-T04; status: DONE (pending human review/commit; NOT deployed).
 
 ## Goal / acceptance
-Reconcile replacement AWS account migration across project documentation, audit repository configuration for stale account-specific values/secrets/samconfig files, and revalidate all local build/test/SAM checks without deploying, creating cloud resources, touching AWS credentials, or committing.
+Replace the `apps/web/src/app/page.tsx` placeholder with the responsive WarmBridge public landing page matching the Stitch desktop (`1440px`) and mobile (`390px`) references and centralized Tailwind v4 design system (`WB-P3-T02A`), constrained strictly to **blankets only**, zero fake statistics, zero unapproved backend APIs/auth/payments, and valid same-page navigation links.
 
 ## Completed
-- Inspected `main` at baseline commit `7a1e09c` (clean working tree synchronized with `origin/main`).
-- Audited `.env.example`, `README.md`, `apps/api/.env.example`, `apps/api/tests/lambda.test.ts`, `apps/web/.env.example`, `infra/template.yaml`, and repository files: confirmed zero real account IDs, ARNs, deployed URLs, Cognito IDs, S3 bucket names, `.env` files, `samconfig` files, or secrets. Preserved legitimate synthetic test fixtures (`000000000000`, `api.example.execute-api...`) and dynamic CloudFormation `!Sub` outputs unchanged.
-- Reconciled `docs/AWS_RUNBOOK.md`, `docs/DEPLOYMENT.md`, `docs/DECISIONS.md`, `docs/EXECUTION_PLAN.md`, `infra/README.md`, `docs/PROGRESS.md`, and `docs/AI_HANDOFF.md` with human-reported replacement AWS account state (`FREE`/`ACTIVE`, expiration `2027-06-18 UTC`, displayed `USD 100` credits, `ap-south-1`, `warmbridge` profile, empty read-only preflight across 7 AWS services, temporary root CLI logout instruction, pending promotional credit confirmation, and `WB-P3-T07` approval gate).
-- Revalidated all workspace scripts (`typecheck`, `lint`, `test` 7/7, `build`), `npm audit --omit=dev` (`0` vulnerabilities), `sam validate --lint`, `sam build` (`lambda.js` `901,747` bytes), and packaged `lambda.js` `/health` invocation (`200`).
+- Inspected `main` at baseline commit `2589709` (`WB-P3-T06A`).
+- Implemented responsive public landing page and shared landing primitives using Next.js App Router, TypeScript, Tailwind CSS v4 `wb-*` tokens, `lucide-react`, and existing UI primitives:
+  - `apps/web/src/components/layout/public-header.tsx` (`64px` mobile / `80px` desktop header, inline SVG logo mark, accessible mobile nav toggle + `Escape` close & focus restore).
+  - `apps/web/src/components/layout/public-footer.tsx` (`bg-deep-berry` responsive footer with quick/role anchors & Test Mode/blankets-only notes).
+  - `apps/web/src/components/landing/hero-logistics-svg.tsx` (custom accessible vector flow illustration).
+  - `apps/web/src/components/landing/landing-data.ts` (`0`-baseline metrics, 6 blanket workflow steps, 4 role cards, 5 trust pillars).
+  - `apps/web/src/components/ui/button.tsx` (added `bright` variant for `#0496FF` / `#0F172A`), `apps/web/src/components/layout/containers.tsx` (optional `id` prop on `PublicSection`), `apps/web/src/app/page.tsx` (complete 8-section responsive landing page).
+- Updated `docs/EXECUTION_PLAN.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, and `docs/AI_HANDOFF.md` to record `WB-P3-T04` accurately and remove misleading implication in `EXECUTION_PLAN.md` that `T04` was already finished in `T06A`.
 
 ## Remaining / unverified
-- **Node.js 22 runtime execution — NOT RUN** locally (tested under Node.js `v24.22.1`; Docker daemon unavailable for `sam local invoke`).
-- **AWS promotional credit eligibility:** Confirmation pending with AWS for a previous AWS customer (`USD 100` displayed).
-- **Live AWS deployment (`WB-P3-T07`) & write permissions — NOT RUN** (no AWS credentials accessed, no changesets or cloud resources created).
-- **Other pending checks:** Vercel hosting eligibility/limits and Razorpay Test Mode account/keys remain unverified.
-- **Git state:** `main` at `7a1e09c`; `WB-P3-T06A` doc updates uncommitted pending human review.
+- **Manual human visual pixel-diff & screen-reader inspection — NOT RUN** (automated headless Chrome computed style, layout, font, anchor, overflow, and mobile drawer interaction checks passed at `1440px` and `390px`).
+- **Node.js 22 runtime execution — NOT RUN**; **Live AWS deployment (`WB-P3-T07`) — NOT RUN** (`WB-P3-T04` made no backend/AWS changes).
+- **Pending preflight items:** AWS promotional credit eligibility confirmation (`USD 100` displayed), live AWS write permissions, Vercel hosting eligibility, and Razorpay Test Mode keys.
+- **Git state:** `main` at baseline `2589709`; `WB-P3-T04` changes uncommitted pending human review.
 
 ## Files
-- Modified (documentation only): `infra/README.md`, `docs/AWS_RUNBOOK.md`, `docs/DEPLOYMENT.md`, `docs/DECISIONS.md`, `docs/EXECUTION_PLAN.md`, `docs/PROGRESS.md`, `docs/AI_HANDOFF.md`
-- Git-ignored build output verified: `.aws-sam/build/template.yaml` (`2,557` bytes), `.aws-sam/build/WarmBridgeApiFunction/lambda.js` (`901,747` bytes)
+- Created: `apps/web/src/components/layout/public-header.tsx`, `apps/web/src/components/layout/public-footer.tsx`, `apps/web/src/components/landing/hero-logistics-svg.tsx`, `apps/web/src/components/landing/landing-data.ts`
+- Modified: `apps/web/src/app/page.tsx`, `apps/web/src/components/ui/button.tsx`, `apps/web/src/components/layout/containers.tsx`, `docs/EXECUTION_PLAN.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, `docs/AI_HANDOFF.md`
 
 ## Commands / verification
 - `npm run typecheck` — PASS (`@warmbridge/web` & `@warmbridge/api`)
 - `npm run lint` — PASS (`@warmbridge/web` & `@warmbridge/api`)
-- `npm run test` — PASS (`2` files, `7/7` tests)
-- `npm run build` — PASS (`@warmbridge/web` & `@warmbridge/api`)
-- `npm audit --omit=dev` — PASS (`found 0 vulnerabilities`)
-- `sam validate --lint --template-file infra/template.yaml --region ap-south-1` — PASS (`SAM_CLI_TELEMETRY=0`)
-- `sam build --template-file infra/template.yaml --build-dir .aws-sam/build` — PASS (`SAM_CLI_TELEMETRY=0`, local workspace `esbuild`)
-- Packaged `lambda.js` Node (`v24.22.1`) invoke — PASS (`200`, `x-request-id: reconcile-t06a-1`, CORS `http://localhost:3000`, `/health` JSON)
+- `npm run test` — PASS (`2` API test files, `7/7` tests passed; `@warmbridge/web` has no test suite configured)
+- `npm run build` — PASS (`@warmbridge/web` Next.js 16.5.3 Turbopack static `/` & `/_not-found` + `@warmbridge/api` `tsc -p tsconfig.build.json`)
+- Headless Chrome verification (`next start -p 3005`, `1440x900` & `390x844`): PASS (`200`, zero Google CDN links, zero forbidden non-MVP/sample strings, `noHorizontalOverflow: true`, `Plus Jakarta Sans` & `Inter` weights loaded, `80px`/`64px` header height, `52px`/`32px` H1, `tabular-nums`, zero missing `#` targets, mobile nav toggle & `Escape` focus restore verified).
 
 ## Resume point
-1. Human team reviews `WB-P3-T06A` documentation updates, verification outputs, and `git diff --stat`, then commits.
+1. Human team reviews `WB-P3-T04` landing page visually in browser, checks `git diff --stat` and `git status --short`, and commits.
 2. **Next task — `WB-P3-T07` (First Live AWS Health Deployment):** Subject to human approval, AWS promotional credit eligibility confirmation, and cost review; follow `docs/AWS_RUNBOOK.md` changeset workflow.

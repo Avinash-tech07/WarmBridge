@@ -21,14 +21,18 @@ export function PublicPageContainer({
 }
 
 export function PublicSection({
+  id,
   children,
   className
 }: {
+  id?: string;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
-    <section className={cn("py-wb-3xl lg:py-wb-4xl", className)}>{children}</section>
+    <section id={id} className={cn("py-wb-3xl lg:py-wb-4xl", className)}>
+      {children}
+    </section>
   );
 }
 

@@ -1,0 +1,237 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  BadgeCheck,
+  Boxes,
+  Building,
+  Building2,
+  Car,
+  ClipboardCheck,
+  Coins,
+  HeartHandshake,
+  History,
+  KeyRound,
+  Layers,
+  LockKeyhole,
+  MapPin,
+  PackagePlus,
+  SearchCheck,
+  ShieldCheck,
+  Truck,
+  UserCheck,
+  Users
+} from "lucide-react";
+
+export interface ImpactMetricItem {
+  label: string;
+  value: number;
+  description: string;
+  icon: LucideIcon;
+  iconBg: string;
+  iconColor: string;
+}
+
+/**
+ * Honest baseline values (0 live records prior to Phase 4-9 backend deployment).
+ * No fabricated impact figures.
+ */
+export const impactMetrics: ImpactMetricItem[] = [
+  {
+    label: "Blankets Donated",
+    value: 0,
+    description: "Accepted blanket intake logged across verified collection hubs.",
+    icon: Layers,
+    iconBg: "bg-primary-tint",
+    iconColor: "text-primary-blue"
+  },
+  {
+    label: "Verified Deliveries",
+    value: 0,
+    description: "Blanket deliveries confirmed at shelters with a 6-digit code.",
+    icon: ShieldCheck,
+    iconBg: "bg-bright-blue-tint",
+    iconColor: "text-primary-blue"
+  },
+  {
+    label: "Partner NGOs",
+    value: 0,
+    description: "Approved NGOs managing collection centres and shelter requests.",
+    icon: Building2,
+    iconBg: "bg-berry-tint",
+    iconColor: "text-deep-berry"
+  },
+  {
+    label: "Active Volunteers",
+    value: 0,
+    description: "NGO-approved couriers eligible to claim blanket pickups.",
+    icon: Users,
+    iconBg: "bg-amber-tint",
+    iconColor: "text-on-amber-tint"
+  }
+];
+
+export interface WorkflowStepItem {
+  step: number;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  badgeClass: string;
+}
+
+export const workflowSteps: WorkflowStepItem[] = [
+  {
+    step: 1,
+    title: "Donate Blankets",
+    description:
+      "Donors pledge winter blankets to an approved NGO collection centre.",
+    icon: HeartHandshake,
+    badgeClass: "bg-primary-blue text-on-primary-blue"
+  },
+  {
+    step: 2,
+    title: "Receive and Inspect",
+    description:
+      "Centre managers receive pledged or walk-in blankets and record accepted vs. rejected counts.",
+    icon: ClipboardCheck,
+    badgeClass: "bg-primary-blue text-on-primary-blue"
+  },
+  {
+    step: 3,
+    title: "Manage Stock Ledger",
+    description:
+      "Only physically accepted blankets enter available centre inventory with auditable movements.",
+    icon: Boxes,
+    badgeClass: "bg-primary-blue text-on-primary-blue"
+  },
+  {
+    step: 4,
+    title: "Allocate to Shelters",
+    description:
+      "NGO admins review shelter blanket requests and reserve available stock atomically.",
+    icon: MapPin,
+    badgeClass: "bg-primary-blue text-on-primary-blue"
+  },
+  {
+    step: 5,
+    title: "Volunteer Pickup",
+    description:
+      "Approved NGO volunteers claim tasks (2h pre-pickup window) and receive physical handover.",
+    icon: Truck,
+    badgeClass: "bg-warm-amber text-on-warm-amber"
+  },
+  {
+    step: 6,
+    title: "Verified Delivery",
+    description:
+      "Assigned volunteers share a one-time 6-digit code; shelter managers verify delivery once only.",
+    icon: KeyRound,
+    badgeClass: "bg-deep-berry text-on-deep-berry"
+  }
+];
+
+export interface RoleActionCard {
+  id: string;
+  title: string;
+  description: string;
+  readinessNote: string;
+  ctaLabel: string;
+  ctaHref: string;
+  icon: LucideIcon;
+  iconBoxClass: string;
+  ctaVariant: "default" | "secondary" | "bright" | "berry";
+}
+
+export const roleActionCards: RoleActionCard[] = [
+  {
+    id: "role-donor",
+    title: "Donate Blankets",
+    description:
+      "Pledge winter blankets to an approved NGO collection centre and follow inspection status.",
+    readinessNote: "Donor pledge portal opens in Phase 4+",
+    ctaLabel: "View Blanket Flow",
+    ctaHref: "#how-it-works",
+    icon: PackagePlus,
+    iconBoxClass: "bg-primary-tint text-primary-blue",
+    ctaVariant: "default"
+  },
+  {
+    id: "role-volunteer",
+    title: "Become a Volunteer",
+    description:
+      "Apply with an approved NGO to claim pickup tasks and transport allocated blankets to shelters.",
+    readinessNote: "NGO approval required before claiming tasks",
+    ctaLabel: "View Pickup Flow",
+    ctaHref: "#how-it-works",
+    icon: Car,
+    iconBoxClass: "bg-amber-tint text-on-amber-tint",
+    ctaVariant: "secondary"
+  },
+  {
+    id: "role-ngo",
+    title: "Register Your NGO",
+    description:
+      "Submit organization details for platform review to operate centres, shelters, and stock.",
+    readinessNote: "Super Admin verification activates NGO Admin access",
+    ctaLabel: "See Verification Rules",
+    ctaHref: "#trust",
+    icon: Building,
+    iconBoxClass: "bg-bright-blue-tint text-on-bright-blue-tint",
+    ctaVariant: "bright"
+  },
+  {
+    id: "role-financial",
+    title: "Donate Money",
+    description:
+      "Contribute simulated INR support via Razorpay Test Mode, tracked in a separate financial ledger.",
+    readinessNote: "Test Mode only — never alters physical blanket stock",
+    ctaLabel: "See Ledger Isolation",
+    ctaHref: "#trust",
+    icon: Coins,
+    iconBoxClass: "bg-berry-tint text-deep-berry",
+    ctaVariant: "berry"
+  }
+];
+
+export interface TrustPillar {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  iconBoxClass: string;
+}
+
+export const trustPillars: TrustPillar[] = [
+  {
+    title: "Verified NGO onboarding",
+    description:
+      "Organizations submit registration evidence for Super Admin review before receiving or allocating blanket stock.",
+    icon: BadgeCheck,
+    iconBoxClass: "bg-primary-tint text-primary-blue"
+  },
+  {
+    title: "Physical inventory inspection",
+    description:
+      "Blankets are inspected at collection centres; pledges never inflate inventory until physically accepted.",
+    icon: SearchCheck,
+    iconBoxClass: "bg-primary-tint text-primary-blue"
+  },
+  {
+    title: "Transparent donation history",
+    description:
+      "Timestamped status checkpoints track intake, atomic reservations, handover, and final delivery.",
+    icon: History,
+    iconBoxClass: "bg-primary-tint text-primary-blue"
+  },
+  {
+    title: "Approved volunteer pickups",
+    description:
+      "Only active NGO-approved volunteers can claim tasks, with conditional atomic locking and 2h pre-pickup release.",
+    icon: UserCheck,
+    iconBoxClass: "bg-amber-tint text-on-amber-tint"
+  },
+  {
+    title: "Secure one-time-code delivery verification",
+    description:
+      "Assigned volunteers generate a short-lived 6-digit OTP after handover; shelter managers confirm arrival once only.",
+    icon: LockKeyhole,
+    iconBoxClass: "bg-berry-tint text-deep-berry"
+  }
+];

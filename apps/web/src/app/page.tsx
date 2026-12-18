@@ -1,139 +1,544 @@
 import {
   ArrowRight,
   CheckCircle2,
+  HeartHandshake,
   Info,
   Layers,
-  ShieldCheck
+  PackagePlus,
+  ShieldCheck,
+  Truck
 } from "lucide-react";
-import { AppShell } from "@/components/layout/app-shell";
+import { HeroLogisticsSvg } from "@/components/landing/hero-logistics-svg";
 import {
-  DashboardPanelGrid,
-  MetricCardGrid
+  impactMetrics,
+  roleActionCards,
+  trustPillars,
+  workflowSteps
+} from "@/components/landing/landing-data";
+import {
+  PublicPageContainer,
+  PublicSection
 } from "@/components/layout/containers";
+import { PublicFooter } from "@/components/layout/public-footer";
+import { PublicHeader } from "@/components/layout/public-header";
 import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
-import { MetricCard } from "@/components/shared/metric-card";
 import { StatusPill } from "@/components/shared/status-pill";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
-export default function HomePage() {
+const CHAIN_STAGES = [
+  {
+    id: "pledged",
+    label: "Blankets Pledged",
+    status: "Step 1 • Donor Batch Created",
+    dotClass: "bg-primary-blue",
+    pillTone: "primary" as const
+  },
+  {
+    id: "inspected",
+    label: "Collection Centre Verified",
+    status: "Step 2 • Physical Count Logged",
+    dotClass: "bg-warm-amber",
+    pillTone: "amber" as const
+  },
+  {
+    id: "transit",
+    label: "Volunteer Assigned",
+    status: "Step 3 • Pickup Confirmed",
+    dotClass: "bg-bright-blue",
+    pillTone: "info" as const
+  },
+  {
+    id: "delivered",
+    label: "OTP Shelter Handover",
+    status: "Step 4 • 6-Digit One-Time Audit",
+    dotClass: "bg-success",
+    pillTone: "success" as const
+  }
+];
+
+export default function LandingPage() {
   return (
-    <AppShell>
-      <div className="mx-auto max-w-4xl space-y-wb-lg lg:space-y-wb-xl">
-        <div className="flex flex-wrap items-center gap-wb-sm">
-          <StatusPill
-            label="Design System Active"
-            tone="success"
-            icon={CheckCircle2}
-          />
-          <StatusPill label="Winter Relief Coordination" tone="amber" />
-        </div>
+    <div
+      id="top"
+      className="flex min-h-screen flex-col bg-light-surface-subtle text-light-on-surface"
+    >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-wb-sm focus:left-wb-sm focus:z-50 focus:rounded-btn focus:bg-primary-blue focus:px-wb-base focus:py-wb-sm focus:text-label-md focus:text-on-primary-blue"
+      >
+        Skip to main content
+      </a>
 
-        <Card padding="feature" spacing="relaxed">
-          <div className="space-y-wb-md">
-            <h1 className="text-headline-lg-mobile text-light-on-surface lg:text-headline-lg">
-              WarmBridge Coordination Platform
-            </h1>
-            <p className="text-body-md text-light-on-surface-muted">
-              Centralized Google Stitch design tokens, Plus Jakarta Sans and
-              Inter typography, light-mode semantic colors, and responsive
-              layout primitives are configured. Full landing, authentication, and
-              role workspaces begin in Phase 4.
-            </p>
-          </div>
+      <PublicHeader />
 
-          <AlertBanner
-            tone="info"
-            icon={Info}
-            title="Phase 3 Foundation Ready"
-          >
-            Illustrative placeholder state only. No live AWS resources,
-            authentication flows, or business endpoints are connected yet.
-          </AlertBanner>
-
-          <MetricCardGrid className="lg:grid-cols-3">
-            <MetricCard
-              label="Typography Tokens"
-              value={15}
-              hint="Plus Jakarta Sans + Inter scale"
-              icon={Layers}
-              tone="primary"
-            />
-            <MetricCard
-              label="Color Tokens"
-              value={30}
-              hint="Light-mode verified pairs"
-              icon={ShieldCheck}
-              tone="berry"
-            />
-            <MetricCard
-              label="Screen Blueprints"
-              value={52}
-              hint="Desktop & mobile Stitch groups"
-              icon={CheckCircle2}
-              tone="success"
-            />
-          </MetricCardGrid>
-
-          <DashboardPanelGrid className="sm:grid-cols-2">
-            <Card elevation="elevated" padding="standard" spacing="tight">
-              <CardHeader className="p-0 lg:p-0">
-                <CardTitle className="text-title-md">
-                  Elevated Surface Pattern
-                </CardTitle>
-                <CardDescription>
-                  Uses the documented two-layer elevation token paired with
-                  crisp light borders.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-0 lg:p-0">
-                <div className="flex flex-wrap items-center gap-wb-md">
-                  <Button variant="default" size="default">
-                    Primary Action
-                    <ArrowRight
-                      size={ICON_SIZES.ui}
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
-                  </Button>
-                  <Button variant="secondary" size="action">
-                    Secondary CTA
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card elevation="default" padding="standard" spacing="tight">
-              <CardHeader className="p-0 lg:p-0">
-                <CardTitle className="text-title-md">
-                  Accessible Controls
-                </CardTitle>
-                <CardDescription>
-                  Padding-derived buttons, tabular numeric metrics, and 2px
-                  Lucide icons are shared across roles.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-0 lg:p-0">
+      <main id="main-content" className="flex-1">
+        {/* 1. Hero Section */}
+        <PublicSection className="border-b border-light-border bg-light-surface-subtle">
+          <PublicPageContainer>
+            <div className="grid grid-cols-1 items-center gap-wb-xl lg:grid-cols-12 lg:gap-wb-2xl">
+              <div className="flex flex-col gap-wb-lg lg:col-span-6">
                 <div className="flex flex-wrap items-center gap-wb-sm">
-                  <Button variant="outline" size="compact">
-                    Filter Ready
-                  </Button>
-                  <Button variant="destructive-outline" size="compact">
-                    Urgent State
-                  </Button>
+                  <StatusPill
+                    tone="primary"
+                    icon={Layers}
+                    label="MVP Scope: Blankets Only"
+                  />
+                  <StatusPill
+                    tone="success"
+                    icon={ShieldCheck}
+                    label="OTP-Verified Delivery"
+                  />
                 </div>
-              </CardContent>
-            </Card>
-          </DashboardPanelGrid>
-        </Card>
-      </div>
-    </AppShell>
+
+                <div className="flex flex-col gap-wb-base">
+                  <h1 className="text-display-xl-mobile lg:text-display-xl text-light-on-surface">
+                    From Pledged Blankets to Verified Shelter Delivery.
+                  </h1>
+                  <p className="max-w-xl text-body-md lg:text-body-lg text-light-on-surface-muted">
+                    WarmBridge connects donors, verified NGOs, collection
+                    centres, volunteer carriers, and shelters through an
+                    audit-ready blanket logistics workflow — with one-time
+                    6-digit OTP handover and zero private shelter exposure.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-wb-md sm:flex-row sm:flex-wrap sm:items-center">
+                  <a
+                    href="#get-involved"
+                    className={cn(
+                      buttonVariants({ variant: "default", size: "hero" }),
+                      "w-full gap-wb-sm sm:w-auto"
+                    )}
+                  >
+                    <PackagePlus size={ICON_SIZES.header} aria-hidden="true" />
+                    <span>Donate Blankets</span>
+                  </a>
+                  <a
+                    href="#role-volunteer"
+                    className={cn(
+                      buttonVariants({ variant: "secondary", size: "hero" }),
+                      "w-full gap-wb-sm sm:w-auto"
+                    )}
+                  >
+                    <Truck size={ICON_SIZES.header} aria-hidden="true" />
+                    <span>Volunteer Delivery</span>
+                  </a>
+                </div>
+
+                <p className="text-body-sm text-light-on-surface-muted">
+                  Account onboarding, NGO applications, and Razorpay Test Mode
+                  contributions open in Phase 4+ workflow releases.
+                </p>
+              </div>
+
+              <div className="lg:col-span-6">
+                <HeroLogisticsSvg />
+              </div>
+            </div>
+          </PublicPageContainer>
+        </PublicSection>
+
+        {/* 2. Platform Impact Overview (Honest Baseline Counters) */}
+        <PublicSection
+          id="impact"
+          className="border-b border-light-border bg-light-surface"
+        >
+          <PublicPageContainer>
+            <div className="flex flex-col gap-wb-xl">
+              <div className="flex flex-col gap-wb-md md:flex-row md:items-end md:justify-between">
+                <div className="flex max-w-2xl flex-col gap-wb-sm">
+                  <p className="text-label-sm uppercase tracking-wider text-primary-blue">
+                    Platform Impact Overview
+                  </p>
+                  <h2 className="text-headline-lg-mobile lg:text-headline-lg text-light-on-surface">
+                    Aggregate Transparency, Zero Fabricated Metrics
+                  </h2>
+                  <p className="text-body-md text-light-on-surface-muted">
+                    Counters start at zero until live backend reporting is
+                    connected. Every blanket pledge and verified shelter receipt
+                    will increment from auditable database records only.
+                  </p>
+                </div>
+
+                <StatusPill
+                  tone="amber"
+                  icon={Info}
+                  label="Live Counters Pending Backend"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-wb-md sm:grid-cols-2 lg:grid-cols-4 lg:gap-wb-lg">
+                {impactMetrics.map((metric) => {
+                  const Icon = metric.icon;
+                  return (
+                    <Card
+                      key={metric.label}
+                      padding="compact"
+                      elevation="default"
+                      spacing="tight"
+                      className="justify-between"
+                    >
+                      <div className="flex items-center justify-between gap-wb-sm">
+                        <div
+                          className={cn(
+                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-md",
+                            metric.iconBg,
+                            metric.iconColor
+                          )}
+                        >
+                          <Icon size={ICON_SIZES.header} aria-hidden="true" />
+                        </div>
+                        <StatusPill tone="neutral" label="Pre-Launch" />
+                      </div>
+
+                      <div className="flex flex-col gap-wb-xs">
+                        <span className="text-headline-lg text-numeric text-light-on-surface">
+                          {metric.value}
+                        </span>
+                        <h3 className="text-title-md text-light-on-surface">
+                          {metric.label}
+                        </h3>
+                        <p className="text-body-sm text-light-on-surface-muted">
+                          {metric.description}
+                        </p>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
+          </PublicPageContainer>
+        </PublicSection>
+
+        {/* 3. How WarmBridge Works (6-Step Blanket Workflow) */}
+        <PublicSection
+          id="how-it-works"
+          className="border-b border-light-border bg-light-surface-subtle"
+        >
+          <PublicPageContainer>
+            <div className="flex flex-col gap-wb-xl">
+              <div className="flex max-w-2xl flex-col gap-wb-sm">
+                <p className="text-label-sm uppercase tracking-wider text-primary-blue">
+                  End-to-End Blanket Logistics
+                </p>
+                <h2 className="text-headline-lg-mobile lg:text-headline-lg text-light-on-surface">
+                  How WarmBridge Works
+                </h2>
+                <p className="text-body-md text-light-on-surface-muted">
+                  Six state-tracked stages take physical blankets from initial
+                  donor pledge to verified shelter sign-off without losing stock
+                  accountability.
+                </p>
+              </div>
+
+              <ol className="grid grid-cols-1 gap-wb-base md:grid-cols-2 lg:grid-cols-3 lg:gap-wb-lg">
+                {workflowSteps.map((step) => {
+                  const Icon = step.icon;
+                  return (
+                    <li key={step.step} className="flex">
+                      <Card
+                        padding="standard"
+                        elevation="default"
+                        spacing="tight"
+                        className="w-full justify-between"
+                      >
+                        <div className="flex items-center justify-between gap-wb-sm">
+                          <span
+                            className={cn(
+                              "inline-flex h-8 w-8 items-center justify-center rounded-full text-label-md text-numeric",
+                              step.badgeClass
+                            )}
+                          >
+                            {step.step}
+                          </span>
+                          <Icon
+                            size={ICON_SIZES.feature}
+                            className="text-light-on-surface-muted"
+                            aria-hidden="true"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-wb-xs">
+                          <h3 className="text-title-lg text-light-on-surface">
+                            {step.title}
+                          </h3>
+                          <p className="text-body-sm text-light-on-surface-muted">
+                            {step.description}
+                          </p>
+                        </div>
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </PublicPageContainer>
+        </PublicSection>
+
+        {/* 4. Get Involved Role Action Cards */}
+        <PublicSection
+          id="get-involved"
+          className="border-b border-light-border bg-light-surface"
+        >
+          <PublicPageContainer>
+            <div className="flex flex-col gap-wb-xl">
+              <div className="flex max-w-2xl flex-col gap-wb-sm">
+                <p className="text-label-sm uppercase tracking-wider text-primary-blue">
+                  Get Involved
+                </p>
+                <h2 className="text-headline-lg-mobile lg:text-headline-lg text-light-on-surface">
+                  Choose How You Participate
+                </h2>
+                <p className="text-body-md text-light-on-surface-muted">
+                  Every role operates under strict RBAC isolation. Public
+                  onboarding portals and Test Mode financial flows arrive in
+                  upcoming Phase 4+ milestones.
+                </p>
+              </div>
+
+              <AlertBanner
+                tone="info"
+                icon={Info}
+                title="Phase 4+ Interactive Flows Upcoming"
+              >
+                Sign-in, blanket pledge forms, NGO applications, and Razorpay
+                Test Mode pledges are intentionally disabled on this public
+                foundation page until backend endpoints are live.
+              </AlertBanner>
+
+              <div className="grid grid-cols-1 gap-wb-base md:grid-cols-2 lg:grid-cols-4 lg:gap-wb-lg">
+                {roleActionCards.map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <Card
+                      key={card.id}
+                      id={card.id}
+                      padding="standard"
+                      elevation="default"
+                      spacing="relaxed"
+                      className="scroll-mt-24 justify-between"
+                    >
+                      <div className="flex flex-col gap-wb-base">
+                        <div className="flex items-center justify-between gap-wb-sm">
+                          <div
+                            className={cn(
+                              "flex h-11 w-11 items-center justify-center rounded-md",
+                              card.iconBoxClass
+                            )}
+                          >
+                            <Icon size={ICON_SIZES.feature} aria-hidden="true" />
+                          </div>
+                          <StatusPill tone="neutral" label="Phase 4+" />
+                        </div>
+
+                        <div className="flex flex-col gap-wb-sm">
+                          <h3 className="text-title-lg text-light-on-surface">
+                            {card.title}
+                          </h3>
+                          <p className="text-body-sm text-light-on-surface-muted">
+                            {card.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-wb-sm border-t border-light-border pt-wb-base">
+                        <span className="text-label-sm text-light-on-surface-muted">
+                          {card.readinessNote}
+                        </span>
+                        <a
+                          href={card.ctaHref}
+                          className={cn(
+                            buttonVariants({
+                              variant: card.ctaVariant,
+                              size: "action"
+                            }),
+                            "w-full justify-between"
+                          )}
+                        >
+                          <span>{card.ctaLabel}</span>
+                          <ArrowRight
+                            size={ICON_SIZES.ui}
+                            aria-hidden="true"
+                          />
+                        </a>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
+          </PublicPageContainer>
+        </PublicSection>
+
+        {/* 5. Trust & Transparency + Chain-of-Custody Blueprint */}
+        <PublicSection
+          id="trust"
+          className="border-b border-light-border bg-light-surface-subtle"
+        >
+          <PublicPageContainer>
+            <div className="grid grid-cols-1 items-start gap-wb-xl lg:grid-cols-12 lg:gap-wb-2xl">
+              <div className="flex flex-col gap-wb-lg lg:col-span-6">
+                <div className="flex flex-col gap-wb-sm">
+                  <p className="text-label-sm uppercase tracking-wider text-primary-blue">
+                    Trust &amp; Transparency
+                  </p>
+                  <h2 className="text-headline-lg-mobile lg:text-headline-lg text-light-on-surface">
+                    Built for Verifiable Custody &amp; Resident Privacy
+                  </h2>
+                  <p className="text-body-md text-light-on-surface-muted">
+                    WarmBridge enforces security and accountability boundaries at
+                    the architecture level before any live inventory moves.
+                  </p>
+                </div>
+
+                <ul className="flex flex-col gap-wb-md">
+                  {trustPillars.map((pillar) => {
+                    const Icon = pillar.icon;
+                    return (
+                      <li
+                        key={pillar.title}
+                        className="flex items-start gap-wb-md rounded-md border border-light-border bg-light-surface p-wb-base shadow-card"
+                      >
+                        <div
+                          className={cn(
+                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-md",
+                            pillar.iconBoxClass
+                          )}
+                        >
+                          <Icon size={ICON_SIZES.header} aria-hidden="true" />
+                        </div>
+                        <div className="flex flex-col gap-wb-xs">
+                          <h3 className="text-title-md text-light-on-surface">
+                            {pillar.title}
+                          </h3>
+                          <p className="text-body-sm text-light-on-surface-muted">
+                            {pillar.description}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              <div className="lg:col-span-6">
+                <Card
+                  padding="feature"
+                  elevation="elevated"
+                  spacing="relaxed"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-wb-sm border-b border-light-border pb-wb-base">
+                    <div className="flex flex-col gap-wb-xs">
+                      <span className="text-label-sm uppercase tracking-wider text-primary-blue">
+                        Illustrative Workflow Blueprint
+                      </span>
+                      <h3 className="text-headline-md text-light-on-surface">
+                        Blanket Chain of Custody
+                      </h3>
+                    </div>
+                    <StatusPill
+                      tone="primary"
+                      icon={ShieldCheck}
+                      label="Audit Model"
+                    />
+                  </div>
+
+                  <p className="text-body-sm text-light-on-surface-muted">
+                    Sample state progression for a single NGO-scoped blanket
+                    delivery task. No real shelter names, personal details, or
+                    active inventory counts are shown publicly.
+                  </p>
+
+                  <ol className="flex flex-col gap-wb-md">
+                    {CHAIN_STAGES.map((stage) => (
+                      <li
+                        key={stage.id}
+                        className="flex flex-wrap items-center justify-between gap-wb-sm rounded-md border border-light-border bg-light-surface-subtle px-wb-base py-wb-md"
+                      >
+                        <div className="flex items-center gap-wb-md">
+                          <span
+                            className={cn(
+                              "h-3 w-3 shrink-0 rounded-full",
+                              stage.dotClass
+                            )}
+                            aria-hidden="true"
+                          />
+                          <div className="flex flex-col">
+                            <span className="text-title-md text-light-on-surface">
+                              {stage.label}
+                            </span>
+                            <span className="text-body-sm text-light-on-surface-muted">
+                              {stage.status}
+                            </span>
+                          </div>
+                        </div>
+                        <StatusPill
+                          tone={stage.pillTone}
+                          icon={CheckCircle2}
+                          label="Enforced"
+                        />
+                      </li>
+                    ))}
+                  </ol>
+
+                  <div className="rounded-md border border-light-border bg-amber-tint/50 p-wb-base text-body-sm text-on-amber-tint">
+                    <strong className="font-semibold">Ledger Rule:</strong>{" "}
+                    Physical blanket stock transitions and Razorpay Test Mode
+                    financial entries are recorded separately with strict
+                    organisation attribution.
+                  </div>
+                </Card>
+              </div>
+            </div>
+          </PublicPageContainer>
+        </PublicSection>
+
+        {/* 6. Final Call to Action Banner */}
+        <PublicSection className="border-b border-primary-blue bg-primary-blue text-on-primary-blue">
+          <PublicPageContainer>
+            <div className="mx-auto flex max-w-3xl flex-col items-center gap-wb-lg text-center">
+              <StatusPill
+                tone="info"
+                icon={HeartHandshake}
+                label="Ready for Winter Relief Coordination"
+              />
+              <h2 className="text-headline-lg-mobile lg:text-display-lg text-on-primary-blue">
+                Help Move Verified Blankets Where They Are Needed Most
+              </h2>
+              <p className="text-body-md lg:text-body-lg text-on-primary-blue/90">
+                Explore how donors, verified NGOs, collection hubs, volunteer
+                drivers, and shelter managers coordinate every blanket handover.
+              </p>
+              <div className="flex w-full flex-col justify-center gap-wb-md sm:w-auto sm:flex-row">
+                <a
+                  href="#get-involved"
+                  className={cn(
+                    buttonVariants({ variant: "secondary", size: "hero" }),
+                    "w-full gap-wb-sm sm:w-auto"
+                  )}
+                >
+                  <span>Explore Participation Roles</span>
+                  <ArrowRight size={ICON_SIZES.header} aria-hidden="true" />
+                </a>
+                <a
+                  href="#how-it-works"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "hero" }),
+                    "w-full border-on-primary-blue/30 bg-light-surface text-light-on-surface hover:bg-light-surface-subtle sm:w-auto"
+                  )}
+                >
+                  <span>Review Workflow Steps</span>
+                </a>
+              </div>
+            </div>
+          </PublicPageContainer>
+        </PublicSection>
+      </main>
+
+      <PublicFooter />
+    </div>
   );
 }
