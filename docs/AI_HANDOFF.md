@@ -1,24 +1,23 @@
 # AI HANDOFF - WarmBridge
-Updated: 18 Dec 2026 ~16:35 IST; Agent: Antigravity; Phase/task: WB-P9-T01; status: COMPLETE LOCALLY (ready for Phase 10 final QA/demo preparation; AWS cloud integration follows after Phase 10 per human-approved order).
+Updated: 18 Dec 2026 ~16:48 IST; Agent: Antigravity; Phase/task: WB-P10-T01; status: PRE-CLOUD PHASE 10 COMPLETE (ready for human-authorized post-Phase-10 AWS deployment, live integration, demo video recording, and hackathon submission).
 
 ## Goal / acceptance
-Complete Phase 9 local integration, cross-feature contract audit, defect fixes, unified multi-role backend + frontend regression tests, browser UI verification across public/auth/protected routes, documentation, commit, and push — preserving strict boundaries (no AWS cloud provisioning, no live payments).
+Finish all remaining pre-cloud Phase 10 work: final product/security audit, bug verification, full regression QA (`61/61` tests + SAM + Chrome `1440px`/`390px` + Vercel HTTP check), polished `README.md` and `DEMO_SCRIPT.md` assets, explicit post-Phase-10 AWS readiness gap audit in `AWS_RUNBOOK.md` and `DEPLOYMENT.md`, updated tracking docs, commit, and push.
 
 ## Completed
-- **Cross-Feature Contract Audit & Fix (`apps/api`, `apps/web`):**
-  - Verified route, payload, header (`Bearer`, `X-Organisation-Id`, `Idempotency-Key`), status enum, envelope, and App Router link parity across all 53 pages (`0` broken links, `0` non-blanket copy terms, `0` secret/OTP console leaks).
-  - Fixed `POST /payments/orders` idempotency replay payload parity in `apps/api/src/modules/payments/payments.routes.ts`, `dynamodb.repositories.ts`, and `inMemory.repositories.ts` so replayed responses preserve `providerOrder.keyId`.
-- **End-to-End Integration Suites:**
-  - `apps/api/tests/e2e-integration.test.ts` (`3` suites): complete Auth -> Onboarding/Upload -> Approval -> Invites -> Pledge 10/Accept 9 -> Request 5/Allocate 5 -> Claim/2h Expiry/Handover/`IN_TRANSIT` Immunity -> 6-digit OTP Delivery -> ₹500 Razorpay Test Mode/Webhook Dedup + Cross-Tenant Denial, Revocation, Last-Admin Protection, Parallel Concurrency Races, OTP Expiry/5-Attempt Lockout, and Fail-Closed Guards.
-  - `apps/web/tests/integration-flows.test.ts` (`1` chained client suite): verifies Cognito `access` token enforcement, ID-token rejection, `Idempotency-Key`/`X-Organisation-Id` headers, INR bounds, and zero URL OTP/token leakage across all API clients.
-- **Verification:** `npm run typecheck`, `npm run lint`, `npm run test` (**`61/61`**: `25` web + `36` api across `9` Vitest suites), `npm run build` (`56` Next.js entries), `npm audit --omit=dev` (`0` vulnerabilities), `sam validate --lint` + `sam build` + packaged `lambda.js` smoke, 53-route link scan, and headless Chrome (`1440px`/`390px`, `20` SSR routes `200`, `26` checks `overflowOk: true`) all passed.
+- **Final Product, Security & Release Audit:**
+  - Verified all 10 P0 domains, fail-closed env/repository/storage/payment adapters, zero tracked secrets/AWS IDs/live keys, zero non-blanket copy terms, zero broken App Router links (`53` pages), and continuous inventory invariant enforcement (`acceptedTotal = available + reserved + inTransit + delivered + writtenOff`).
+- **Demo, README & Post-Phase-10 AWS Readiness Documentation:**
+  - Updated `README.md` from stale Phase 3 baseline to complete Phase 10 MVP status, architecture, security guarantees, setup, verified test counts (`61/61`), and honest pending cloud caveats.
+  - Finalized `docs/DEMO_SCRIPT.md` with timed `0:00–2:55` narrative/shot list, synthetic role fixtures, offline-vs-cloud verification split, and hackathon pre-submission checklist.
+  - Audited `infra/template.yaml` and documented exact cloud readiness gaps in `docs/AWS_RUNBOOK.md` and `docs/DEPLOYMENT.md` (currently `GET /health` + CloudWatch Logs only; needs `$default`/`ANY /{proxy+}` HTTP API routing, Cognito `aws.cognito.signin.user.admin` pool/client, `WarmBridgeTable` + GSIs + TTL, private S3 bucket, Lambda DynamoDB/S3 IAM policies, runtime secrets/env vars, `SUPER_ADMIN` bootstrap, Vercel `NEXT_PUBLIC_*` wiring, and Razorpay Test Mode webhook registration).
+- **Verification:** `npm run typecheck`, `npm run lint`, `npm run test` (`61/61`: `25` web + `36` api), `npm run build` (`56` Next.js entries), `npm audit --omit=dev` (`0` vulnerabilities), `sam validate --lint` + `sam build` + packaged `lambda.js` smoke, headless Chrome `1440px`/`390px` checks, and read-only Vercel HTTPS `200` checks (`/` and `/centres`) all passed.
 
-## Limitations & Unverified Live Environment
-- Human-approved sequence: **Phase 9 local integration → Phase 10 final QA/demo preparation → AWS cloud integration after Phase 10.**
-- Live AWS Cognito (`GetUser`), DynamoDB (`WarmBridgeTable`), private S3 uploads/downloads, CloudWatch Logs, `WB-P3-T07` cloud deployment, and live Razorpay Test Mode Checkout/webhook delivery remain unprovisioned/unverified live.
-- Live Vercel deployment (`https://warmbridge-weld.vercel.app/`), live browser multi-role walkthrough against deployed cloud APIs, manual human visual review, and Node.js 22 exact Lambda runtime execution (`v24.22.1` locally) were not run.
+## Limitations & Pending Post-Phase-10 Items
+- No AWS login, credential access, cloud resource creation, or Razorpay live-mode action was performed.
+- Live AWS Cognito (`GetUser`), DynamoDB (`WarmBridgeTable`), private S3 uploads, full API Gateway routes, Razorpay Test Mode Checkout/webhook delivery, exact Node.js `22.x` Lambda execution (`v24.22.1` locally), manual human visual inspection, `< 3:00` demo video recording, and hackathon submission remain **pending post-Phase-10 execution**.
 
-## Immediate Next Task: Phase 10 — Final QA, Demo Preparation, Submission Assets & Deployment Readiness
-1. Finalize repository-wide `README.md` setup/architecture/run instructions, hackathon write-up inputs, and clean submission checklist (zero secrets/PII, signed-out repository check, external license credits).
-2. Finalize offline + post-deploy demo runbook (`docs/DEMO_SCRIPT.md`, `docs/DEPLOYMENT.md`) and pre-flight verification checklists so post-Phase-10 AWS cloud integration (`WB-P3-T07` -> full `ap-south-1` deploy -> live E2E smoke -> <3m demo recording) executes smoothly with zero surprises.
-3. Run final regression checks and leave the repository release-ready ahead of human AWS deployment authorization.
+## Immediate Next Action: Post-Phase-10 AWS Infrastructure & Live Integration
+1. Human owner confirms promotional credit eligibility, budget alerts, and non-root IAM deployment credentials, then runs `WB-P3-T07` health stack verification (`--no-execute-changeset` -> execute -> `/health` `200` + CloudWatch log check).
+2. Provision Cognito User Pool/Client (`aws.cognito.signin.user.admin`), DynamoDB `WarmBridgeTable`, private S3 bucket, `SUPER_ADMIN` bootstrap, and expand `infra/template.yaml` with full API routing, IAM policies, and runtime env/secrets.
+3. Wire Vercel (`NEXT_PUBLIC_*`) + Lambda `APP_ORIGIN` + Razorpay Test Mode webhook, execute live multi-role E2E walkthrough (`10 pledged -> 9 accepted -> 5 requested -> allocated -> claimed -> handover -> OTP -> delivered + isolated ₹500 test payment`), record `<3m` YouTube video, and submit.

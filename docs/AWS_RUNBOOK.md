@@ -100,7 +100,22 @@ aws logs tail $logGroup --since 15m --region ap-south-1 --profile warmbridge
   ```
 - **SAM Artifact Bucket & Residual Log Cleanup:** `sam deploy --resolve-s3` creates a SAM-managed deployment S3 bucket (`aws-sam-cli-managed-default-samclisourcebucket-*`). Empty and delete that bucket (and verify `WarmBridgeApiLogGroup` deletion) only after human approval when tearing down the environment.
 
-## Later Phase Sequence (Unchanged)
-After `WB-P3-T07` proves the health path: B budget alerts → D Cognito (`aws.cognito.signin.user.admin`) → E DynamoDB (`WarmBridgeTable`) + `SUPER_ADMIN` bootstrap → F private S3 → I full SAM deploy → J approved cleanup.
+## Later Phase Sequence (Updated `WB-P10-T01` Post-Phase-10 Readiness Audit)
+After Phase 10 pre-cloud completion:
+1. **`WB-P3-T07` First Health Path Deploy:** Verify promotional credits + IAM permissions, run reviewed changeset for current `infra/template.yaml` (`GET /health` only), confirm CloudWatch logs & Node.js 22 execution.
+2. **Budget Alerts:** Configure AWS Budgets zero-spend / low-threshold alert in `ap-south-1` / billing console.
+3. **Core Data & Auth Resources (Currently Missing from `infra/template.yaml`):**
+   - **Amazon Cognito (`AWS::Cognito::UserPool` + `AWS::Cognito::UserPoolClient`):** SRP auth enabled, verified email attribute, explicit `aws.cognito.signin.user.admin` scope for server-side `GetUser`.
+   - **DynamoDB (`AWS::DynamoDB::Table` `WarmBridgeTable`):** String `PK`/`SK`, `GSI1` (`GSI1PK`/`GSI1SK`), `GSI2` (`GSI2PK`/`GSI2SK`), `GSI3` (`GSI3PK`/`GSI3SK`) all with `ProjectionType: ALL`, on-demand capacity (or minimal provisioned within Free Plan), TTL attribute `expiresAtEpochSec`.
+   - **Private S3 Uploads (`AWS::S3::Bucket`):** `BlockPublicAcls`, `IgnorePublicAcls`, `BlockPublicPolicy`, `RestrictPublicBuckets` all `true`, SSE enabled, lifecycle/CORS restricted to browser presigned `PUT` from `APP_ORIGIN`.
+4. **Expand `infra/template.yaml` from Health-Only to Full Express Backend (Gap Audit Finding):**
+   - **API Gateway Route Gap:** `infra/template.yaml` currently defines ONLY `GET /health` (`Events.HealthCheck`). Update `Events` to forward all backend API paths (`$default` or `ANY /{proxy+}` + `GET /health`, `PayloadFormatVersion: "2.0"`) to `WarmBridgeApiFunction`, keeping CORS inside Express (`APP_ORIGIN`) with no duplicate API Gateway CORS block.
+   - **Lambda IAM Policy Gap:** Currently grants ONLY `logs:CreateLogStream` and `logs:PutLogEvents`. Add least-privilege IAM statements for `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `Query`, `BatchGetItem`, `TransactWriteItems` scoped to `WarmBridgeTable` and its `/index/*`, plus `s3:PutObject`, `GetObject`, `HeadObject` scoped to `${UploadBucket.Arn}/uploads/*`.
+   - **Lambda Environment Variable Gap:** Currently sets ONLY `NODE_ENV` and `APP_ORIGIN`. Wire `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `DYNAMODB_TABLE_NAME`, `UPLOAD_BUCKET_NAME`, `INVITE_HMAC_SECRET`, `OTP_HMAC_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` (Lambda sets `AWS_REGION` automatically). Never commit real secret values to Git (`resolve`/SSM SecureString or `--no-echo` SAM parameters).
+5. **`SUPER_ADMIN` Bootstrap & Provider Wiring:**
+   - Create & verify initial admin Cognito account (`sub`), write `ORG#PLATFORM` / `MEMBER#<sub...>` + `AuditEvent` via restricted admin CLI/runbook step.
+   - Configure Vercel production env vars (`NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_AWS_REGION`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, `NEXT_PUBLIC_COGNITO_CLIENT_ID`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`) and set Lambda `APP_ORIGIN=https://warmbridge-weld.vercel.app`.
+   - Register Razorpay Test Mode webhook URL (`<ApiBaseUrl>/payments/webhook`) with matching `RAZORPAY_WEBHOOK_SECRET`.
+6. **Live E2E Verification, Recording & Approved Cleanup.**
 
 Official docs: https://docs.aws.amazon.com/lambda/ ; https://docs.aws.amazon.com/apigateway/ ; https://docs.aws.amazon.com/cognito/ ; https://docs.aws.amazon.com/amazondynamodb/ ; https://docs.aws.amazon.com/AmazonS3/latest/userguide/ ; https://docs.aws.amazon.com/serverless-application-model/ ; https://aws.amazon.com/pricing/ .
