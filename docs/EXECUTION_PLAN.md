@@ -19,7 +19,7 @@ Core integration target remains **20 Dec 2026 08:00 IST** (~67h remaining across
 
 Do not claim phases completed based on clock alone. Time-box blockers; cut P1/P2 polish first while protecting P0 core path. Official rules checked 17 Dec (external reference): https://www.wemakedevs.org/aws/winter and /rules (rules last updated Dec 16). Verify student status per member and separately check fast-track eligibility conditions.
 
-## Current Status (18 Dec 2026, `WB-P4-T02` Complete Locally)
-- Phases 1–3 (`WB-P3-T01`–`WB-P3-T08`, `d6f3697`) and Phase 4 authentication core (`WB-P4-T01` backend Cognito/RBAC `c07d7b4`, `WB-P4-T02` frontend Cognito auth screens `/login`, `/register`, `/verify-email`, `/forgot-password`, `/welcome` & session integration) are complete locally and verified with automated tests (`28/28`) and headless Chrome desktop/mobile layout checks.
-- `WB-P3-T07` (first live AWS `/health` deployment) and live Cognito/DynamoDB cloud provisioning remain explicitly **DEFERRED / PENDING** and do not block Phase 4 continuation.
-- **Immediate next task:** `WB-P4-T03` — Organization onboarding, scoped 24h invitations, volunteer applications, and Super Admin approval flows.
+## Current Status (18 Dec 2026, `WB-P4-T03` Complete Locally)
+- Phases 1–3 (`WB-P3-T01`–`WB-P3-T08`, `d6f3697`) and Phase 4 (`WB-P4-T01` backend auth/RBAC `c07d7b4`, `WB-P4-T02` frontend Cognito auth `213c137`, and `WB-P4-T03` NGO onboarding, private S3 evidence uploads, Super Admin atomic review, 24h scoped invitations, volunteer onboarding & membership management) are complete locally and verified with `35/35` automated tests, SAM validate/build + packaged Lambda smoke checks, and headless Chrome desktop/mobile UI verification.
+- `WB-P3-T07` (first live AWS `/health` deployment) and live Cognito/DynamoDB/S3 cloud provisioning remain explicitly **DEFERRED / PENDING** and do not block Phase 5 local continuation.
+- **Immediate next task:** `WB-P5-T01` — Physical Blanket Donations, Walk-ins, Collection Centre Inspection & Inventory Ledger (plus Donor & Collection Centre Stitch workflows).

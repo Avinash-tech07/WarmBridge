@@ -8,6 +8,10 @@ import {
   type AuthDependencies
 } from "./modules/auth/cognito.js";
 import { createApiRouter } from "./modules/index.js";
+import {
+  createStorageAdapter,
+  type ObjectStorageAdapter
+} from "./modules/uploads/s3Storage.js";
 import type { ApiRepositories } from "./repositories/contracts.js";
 import {
   createDynamoRepositories,
@@ -18,6 +22,8 @@ export interface CreateAppOptions {
   env?: ApiEnv;
   auth?: AuthDependencies;
   repositories?: ApiRepositories;
+  storage?: ObjectStorageAdapter;
+  inviteHmacSecret?: string;
 }
 
 function isApiEnv(value: ApiEnv | CreateAppOptions): value is ApiEnv {
@@ -44,6 +50,8 @@ export function createApp(
   const env = options.env ?? loadEnv();
   const auth = options.auth ?? createAuthDependencies(env);
   const repositories = options.repositories ?? resolveDefaultRepositories(env);
+  const storage = options.storage ?? createStorageAdapter(env);
+  const inviteHmacSecret = options.inviteHmacSecret ?? env.inviteHmacSecret;
 
   const app = express();
 
@@ -52,7 +60,14 @@ export function createApp(
   app.use(createCorsMiddleware(env.allowedOrigins));
   app.use(express.json({ limit: "64kb" }));
 
-  app.use(createApiRouter({ auth, repositories }));
+  app.use(
+    createApiRouter({
+      auth,
+      repositories,
+      storage,
+      inviteHmacSecret
+    })
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

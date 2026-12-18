@@ -8,6 +8,8 @@ export interface ApiEnv {
   cognitoUserPoolId?: string;
   cognitoClientId?: string;
   dynamoDbTableName?: string;
+  uploadBucketName?: string;
+  inviteHmacSecret?: string;
 }
 
 function parsePort(raw: string | undefined, fallback: number): number {
@@ -52,6 +54,8 @@ export function loadEnv(): ApiEnv {
     awsRegion: process.env.AWS_REGION?.trim() || "ap-south-1",
     cognitoUserPoolId: parseCognitoUserPoolId(process.env.COGNITO_USER_POOL_ID),
     cognitoClientId: parseConfiguredValue(process.env.COGNITO_CLIENT_ID),
-    dynamoDbTableName: parseConfiguredValue(process.env.DYNAMODB_TABLE_NAME)
+    dynamoDbTableName: parseConfiguredValue(process.env.DYNAMODB_TABLE_NAME),
+    uploadBucketName: parseConfiguredValue(process.env.UPLOAD_BUCKET_NAME),
+    inviteHmacSecret: parseConfiguredValue(process.env.INVITE_HMAC_SECRET)
   };
 }

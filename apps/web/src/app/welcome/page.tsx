@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowRight,
   Building2,
   Loader2,
   LogOut,
+  MailPlus,
   PackagePlus,
   RefreshCw,
   ShieldAlert,
@@ -19,7 +21,8 @@ import { WarmBridgeLogoMark } from "@/components/layout/public-header";
 import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { StatusPill } from "@/components/shared/status-pill";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import {
   clearSession,
@@ -93,7 +96,7 @@ export default function WelcomePage() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-wb-md">
+          <div className="flex items-center gap-wb-sm lg:gap-wb-md">
             {sessionState.status === "authenticated" ? (
               <StatusPill
                 tone="success"
@@ -101,6 +104,12 @@ export default function WelcomePage() {
                 label="Email Verified"
               />
             ) : null}
+            <Link
+              href="/workspaces"
+              className={buttonVariants({ variant: "outline", size: "compact" })}
+            >
+              <span>Workspaces</span>
+            </Link>
             <Button
               type="button"
               variant="outline"
@@ -249,9 +258,21 @@ export default function WelcomePage() {
                     follow inspection status.
                   </p>
                 </div>
-                <p className="border-t border-light-border pt-wb-base text-label-sm text-light-on-surface-muted">
-                  Donor pledge &amp; dashboard screens unlock in Phase 5.
-                </p>
+                <div className="flex flex-col gap-wb-sm border-t border-light-border pt-wb-base">
+                  <Link
+                    href="/workspaces"
+                    className={cn(
+                      buttonVariants({ variant: "default", size: "action" }),
+                      "w-full justify-between"
+                    )}
+                  >
+                    <span>Open Workspaces</span>
+                    <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
+                  </Link>
+                  <span className="text-label-sm text-light-on-surface-muted">
+                    Donor pledge workflows unlock next in Phase 5.
+                  </span>
+                </div>
               </Card>
 
               <Card
@@ -275,10 +296,25 @@ export default function WelcomePage() {
                     blanket pickups.
                   </p>
                 </div>
-                <p className="border-t border-light-border pt-wb-base text-label-sm text-light-on-surface-muted">
-                  Volunteer application &amp; invitation acceptance follow next
-                  in Phase 4.
-                </p>
+                <div className="flex flex-col gap-wb-sm border-t border-light-border pt-wb-base">
+                  <Link
+                    href="/volunteer/apply"
+                    className={cn(
+                      buttonVariants({ variant: "secondary", size: "action" }),
+                      "w-full justify-between"
+                    )}
+                  >
+                    <span>Apply as Volunteer</span>
+                    <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/invitations/accept"
+                    className="inline-flex items-center gap-wb-xs text-label-sm text-primary-blue hover:underline"
+                  >
+                    <MailPlus size={ICON_SIZES.badge} aria-hidden="true" />
+                    <span>Have an invitation token? Accept here</span>
+                  </Link>
+                </div>
               </Card>
 
               <Card
@@ -302,10 +338,24 @@ export default function WelcomePage() {
                     centres and shelters.
                   </p>
                 </div>
-                <p className="border-t border-light-border pt-wb-base text-label-sm text-light-on-surface-muted">
-                  Organisation onboarding &amp; admin approval endpoints arrive
-                  in WB-P4-T03.
-                </p>
+                <div className="flex flex-col gap-wb-sm border-t border-light-border pt-wb-base">
+                  <Link
+                    href="/ngo/apply"
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "action" }),
+                      "w-full justify-between text-primary-blue"
+                    )}
+                  >
+                    <span>Submit NGO Application</span>
+                    <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/ngo/application"
+                    className="text-label-sm text-primary-blue hover:underline"
+                  >
+                    Track existing NGO application
+                  </Link>
+                </div>
               </Card>
             </div>
           </>

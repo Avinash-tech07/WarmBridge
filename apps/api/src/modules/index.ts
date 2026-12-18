@@ -4,6 +4,10 @@ import { createAuthRouter } from "./auth/auth.routes.js";
 import type { AuthDependencies } from "./auth/cognito.js";
 import { healthRouter } from "./health/health.routes.js";
 import { createMembershipsRouter } from "./memberships/memberships.routes.js";
+import { createOrganisationsRouter } from "./organisations/organisations.routes.js";
+import type { ObjectStorageAdapter } from "./uploads/s3Storage.js";
+import { createUploadsRouter } from "./uploads/uploads.routes.js";
+import { createVolunteersRouter } from "./volunteers/volunteers.routes.js";
 
 /**
  * Modular monolith router registry.
@@ -15,6 +19,8 @@ import { createMembershipsRouter } from "./memberships/memberships.routes.js";
 export function createApiRouter(deps: {
   auth: AuthDependencies;
   repositories: ApiRepositories;
+  storage: ObjectStorageAdapter;
+  inviteHmacSecret?: string;
 }): Router {
   const router = Router();
   router.use(healthRouter);
@@ -26,9 +32,43 @@ export function createApiRouter(deps: {
     })
   );
   router.use(
+    createUploadsRouter({
+      verifier: deps.auth.verifier,
+      uploadsRepo: deps.repositories.uploads,
+      membershipRepo: deps.repositories.memberships,
+      storage: deps.storage
+    })
+  );
+  router.use(
+    createOrganisationsRouter({
+      verifier: deps.auth.verifier,
+      organisationsRepo: deps.repositories.organisations,
+      membershipRepo: deps.repositories.memberships,
+      uploadsRepo: deps.repositories.uploads,
+      centresRepo: deps.repositories.centres,
+      sheltersRepo: deps.repositories.shelters,
+      idempotencyRepo: deps.repositories.idempotency,
+      storage: deps.storage
+    })
+  );
+  router.use(
     createMembershipsRouter({
       verifier: deps.auth.verifier,
-      membershipRepo: deps.repositories.memberships
+      profileFetcher: deps.auth.profileFetcher,
+      membershipRepo: deps.repositories.memberships,
+      organisationRepo: deps.repositories.organisations,
+      invitationRepo: deps.repositories.invitations,
+      centreRepo: deps.repositories.centres,
+      shelterRepo: deps.repositories.shelters,
+      inviteHmacSecret: deps.inviteHmacSecret
+    })
+  );
+  router.use(
+    createVolunteersRouter({
+      verifier: deps.auth.verifier,
+      volunteerAppsRepo: deps.repositories.volunteerApplications,
+      membershipRepo: deps.repositories.memberships,
+      organisationRepo: deps.repositories.organisations
     })
   );
   return router;

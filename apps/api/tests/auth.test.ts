@@ -456,6 +456,10 @@ describe("WarmBridge Cognito Authentication & Scoped RBAC", () => {
     repositories.organisations.seed({
       organisationId: "org-approved",
       name: "WarmHands NGO",
+      representative: "Admin One",
+      contact: { email: "admin@warmhands.org", phone: "+91 9800000000" },
+      address: "10 Relief Road, Mumbai",
+      evidenceKeys: ["evidence/admin-1/doc.pdf"],
       status: "APPROVED",
       createdBy: "admin-1",
       approvedBy: "super-1",
@@ -465,6 +469,10 @@ describe("WarmBridge Cognito Authentication & Scoped RBAC", () => {
     repositories.organisations.seed({
       organisationId: "org-pending",
       name: "Pending NGO",
+      representative: "Admin Two",
+      contact: { email: "admin@pending.org", phone: "+91 9800000002" },
+      address: "20 Pending Road, Pune",
+      evidenceKeys: ["evidence/admin-2/doc.pdf"],
       status: "PENDING_REVIEW",
       createdBy: "admin-2",
       createdAt: "2026-12-18T00:00:00.000Z",

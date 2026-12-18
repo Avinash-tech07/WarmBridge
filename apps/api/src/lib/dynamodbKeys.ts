@@ -1,4 +1,9 @@
-import type { MembershipStatus, Role } from "../domain/types.js";
+import type {
+  MembershipStatus,
+  OrganisationStatus,
+  Role,
+  VolunteerApplicationStatus
+} from "../domain/types.js";
 
 export const PLATFORM_ORGANISATION_ID = "PLATFORM";
 export const PLATFORM_SCOPE_ID = "PLATFORM";
@@ -13,6 +18,40 @@ export function userProfileKey(userId: string): { PK: string; SK: string } {
 export function organisationMetaKey(orgId: string): { PK: string; SK: string } {
   return {
     PK: `ORG#${orgId}`,
+    SK: "META"
+  };
+}
+
+export function organisationGsi1Keys(params: {
+  createdBy: string;
+  createdAt: string;
+  orgId: string;
+}): { GSI1PK: string; GSI1SK: string } {
+  return {
+    GSI1PK: `USER#${params.createdBy}`,
+    GSI1SK: `ORGAPP#${params.createdAt}#${params.orgId}`
+  };
+}
+
+export function organisationGsi3Keys(params: {
+  status: OrganisationStatus;
+  createdAt: string;
+  orgId: string;
+}): { GSI3PK: string; GSI3SK: string } {
+  return {
+    GSI3PK: "ADMIN_QUEUE#ORGANISATION",
+    GSI3SK: `${params.status}#${params.createdAt}#${params.orgId}`
+  };
+}
+
+export function orgRegistrationUniqueKey(
+  regType: string,
+  regNumber: string
+): { PK: string; SK: string } {
+  const normType = regType.trim().toUpperCase().replace(/\s+/g, "_");
+  const normNum = regNumber.trim().toUpperCase().replace(/\s+/g, "");
+  return {
+    PK: `UNIQUE#ORG_REG#${normType}#${normNum}`,
     SK: "META"
   };
 }
@@ -62,5 +101,118 @@ export function membershipGsi2Keys(params: {
   return {
     GSI2PK: `SCOPE#${params.orgId}#${params.scopeId}#MEMBER`,
     GSI2SK: `${params.status}#${params.role}#${params.userId}`
+  };
+}
+
+export function uploadRecordKey(uploadId: string): { PK: string; SK: string } {
+  return {
+    PK: `UPLOAD#${uploadId}`,
+    SK: "META"
+  };
+}
+
+export function centreKey(
+  orgId: string,
+  centreId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `CENTRE#${centreId}`
+  };
+}
+
+export function shelterKey(
+  orgId: string,
+  shelterId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `SHELTER#${shelterId}`
+  };
+}
+
+export function invitationKey(
+  orgId: string,
+  inviteId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `INVITE#${inviteId}`
+  };
+}
+
+export function inviteTokenLookupKey(tokenHash: string): {
+  PK: string;
+  SK: string;
+} {
+  return {
+    PK: `INVITE_TOKEN#${tokenHash}`,
+    SK: "META"
+  };
+}
+
+export function volunteerApplicationKey(
+  orgId: string,
+  applicationId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `VOLAPP#${applicationId}`
+  };
+}
+
+export function volunteerAppLockKey(
+  orgId: string,
+  userId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `VOLAPP_USER#${userId}`
+  };
+}
+
+export function volunteerApplicationGsi1Keys(params: {
+  userId: string;
+  createdAt: string;
+  applicationId: string;
+}): { GSI1PK: string; GSI1SK: string } {
+  return {
+    GSI1PK: `USER#${params.userId}`,
+    GSI1SK: `VOLAPP#${params.createdAt}#${params.applicationId}`
+  };
+}
+
+export function volunteerApplicationGsi2Keys(params: {
+  orgId: string;
+  status: VolunteerApplicationStatus;
+  createdAt: string;
+  applicationId: string;
+}): { GSI2PK: string; GSI2SK: string } {
+  return {
+    GSI2PK: `SCOPE#${params.orgId}#ORGANISATION#VOLAPP`,
+    GSI2SK: `${params.status}#${params.createdAt}#${params.applicationId}`
+  };
+}
+
+export function auditEventKey(
+  orgScope: string,
+  timestamp: string,
+  eventId: string
+): { PK: string; SK: string } {
+  return {
+    PK: orgScope === PLATFORM_ORGANISATION_ID ? PLATFORM_ORGANISATION_ID : `ORG#${orgScope}`,
+    SK: `AUDIT#${timestamp}#${eventId}`
+  };
+}
+
+export function idempotencyRecordKey(params: {
+  actorId: string;
+  orgScope: string;
+  operation: string;
+  idempotencyKey: string;
+}): { PK: string; SK: string } {
+  return {
+    PK: `IDEMP#${params.actorId}#${params.orgScope}#${params.operation}`,
+    SK: `KEY#${params.idempotencyKey}`
   };
 }
