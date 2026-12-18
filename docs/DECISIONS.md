@@ -27,17 +27,18 @@ Approved jointly by the human team (Member A & Member B) on **17 Dec 2026** (`WB
 - **Font loading (`next/font/google`):** Self-hosts `Plus Jakarta Sans` (600, 700) and `Inter` (400, 500, 600) into `.next/static/media/` at build time (zero runtime CDN requests), with an explicit build-time network requirement documented in `UI_UX_GUIDE.md`.
 - **Missing `@components/*.html` sticker sheets:** Referenced in `warmbridge_design_system.md` but absent from export; implemented directly as React/shadcn primitives.
 
-## Confirmed AWS Account Baseline & Environment Notes (17 Dec 2026)
-- Phase 1, Phase 2, and foundation scaffolding/design-system commits completed on `main` (`858ee44`, `65258dc`, `2d2447d`).
-- AWS Free Plan active for 6 months; `$100` available credits reported by account owner.
-- Browser-based authentication and read-only core AWS service checks completed by human owner; target deployment region is `ap-south-1` (Mumbai); local tools include AWS CLI `2.44.2` and AWS SAM CLI `1.175.0` (profile `warmbridge`).
-- **Temporary Root Auth Risk:** Human owner chose temporary Root authentication for manual AWS operations. Root holds unrestricted account privileges; transition to least-privilege IAM credentials before regular deployments and never expose credentials to repo or agent sessions.
-- **Runtime & Local Container Note:** Approved Lambda runtime remains **Node.js 22**; local development environment uses Node.js `v24.22.1` and Docker daemon is not running locally (`Node.js 22 runtime execution — NOT RUN`; `sam local invoke` not run).
-- **Constraint:** No paid AWS plan upgrade authorized.
+## Confirmed AWS Account Baseline & Migration Notes (Updated 18 Dec 2026, `WB-P3-T06A`)
+- Baseline commits on `main`: `858ee44` (Phase 1), `65258dc` (Phase 2), `2d2447d` (app skeleton & Stitch design system), `7a1e09c` (`WB-P3-T06` AWS health path preparation).
+- **AWS Account Migration (Human-Reported):** Previous AWS account credits were exhausted. Customer verification completed on a replacement AWS account; no cloud resources were created or deployed during migration.
+- **Replacement Account Baseline (Human-Reported):** Profile `warmbridge`, region `ap-south-1` (Mumbai), AWS Free Plan **`FREE` / `ACTIVE`** (reported expiration `2027-06-18 UTC`), displayed remaining credits **`USD 100`**, local AWS CLI `2.44.2` and SAM CLI `1.175.0`.
+- **Human-Reported Preflight:** STS authentication succeeded and read-only preflight returned empty resource lists (or equivalent empty output) for Lambda, S3, CloudFormation, DynamoDB, Cognito, API Gateway, and CloudWatch.
+- **Temporary Root CLI Workflow Risk:** Human was instructed to log out of the temporary root CLI session before agent work. Root holds unrestricted account privileges; transition to least-privilege IAM credentials before regular deployments and never store account IDs, Root ARNs, login URLs, tokens, or credentials in the repository or agent context.
+- **Runtime & Local Container Note:** Approved Lambda runtime remains **Node.js 22**; local development environment uses Node.js `v24.22.1` (`npm` `11.19.1`) and Docker daemon is unavailable (`Node.js 22 runtime execution — NOT RUN`; `sam local invoke` not run).
+- **Constraint:** No paid AWS plan upgrade authorized. Live deployment (`WB-P3-T07`) requires explicit human approval, AWS promotional credit eligibility confirmation, and cost review.
 
 ## Pending Deployment Verification Items & Unverified Assumptions
-- Actual IAM/deployment permissions (CloudFormation/SAM, Lambda, API Gateway, Cognito, DynamoDB, S3, CloudWatch) and live `warmbridge-dev` deployment (`WB-P3-T07`) are **NOT RUN**.
-- End-to-end AWS SAM / Node.js 22 Lambda execution and CloudFront restriction status in `ap-south-1` are **not yet verified**.
-- Node.js 22 exact runtime execution test is **NOT RUN** locally (tested under Node.js `v24.22.1`).
+- **Promotional credit eligibility** for a previous AWS customer (`USD 100` displayed) still requires explicit AWS confirmation.
+- Actual AWS IAM write/deployment permissions (CloudFormation/SAM, Lambda, API Gateway, Cognito, DynamoDB, S3, CloudWatch) and live `warmbridge-dev` deployment (`WB-P3-T07`) are **NOT RUN**.
+- Node.js 22 exact Lambda runtime execution and CloudFront restriction status in `ap-south-1` are **NOT RUN / not yet verified**.
 - Vercel hosting eligibility, plan limits, and domain/CORS behavior remain **not yet verified**.
 - Razorpay Test Mode merchant keys/webhook setup and external hackathon student/fast-track verification remain **not yet verified**.

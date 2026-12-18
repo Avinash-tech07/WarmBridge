@@ -18,3 +18,7 @@ Core integration target remains **20 Dec 2026 08:00 IST** (~67h remaining across
 | 10 Integration/QA/demo | 19 Dec 22:00–20 Dec 08:00 (core freeze); **20 Dec 08:00–24:00 (16h buffer)** | E2E smoke passed; public repo, <3m YouTube video, write-up submitted |
 
 Do not claim phases completed based on clock alone. Time-box blockers; cut P1/P2 polish first while protecting P0 core path. Official rules checked 17 Dec (external reference): https://www.wemakedevs.org/aws/winter and /rules (rules last updated Dec 16). Verify student status per member and separately check fast-track eligibility conditions.
+
+## Current Status (18 Dec 2026, `WB-P3-T06A`)
+- Phases 1–2 and Phase 3 local scaffolding, Stitch design system, SAM health packaging, and replacement AWS account migration reconciliation (`WB-P3-T01`–`WB-P3-T06A`) are complete locally (`7a1e09c` baseline).
+- Next milestone gate: `WB-P3-T07` (first live AWS `/health` deployment), gated on human approval, promotional credit eligibility confirmation, and cost review before Phase 4+ feature implementation.

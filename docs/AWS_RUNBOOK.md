@@ -1,12 +1,17 @@
 # AWS runbook
-**Not executed (no AWS resources provisioned or deployed yet; `WB-P3-T06` prepared local SAM template and verified build artifacts only).**
+**Not executed (no AWS resources provisioned or deployed yet; `WB-P3-T06A` reconciled replacement AWS account migration and revalidated local SAM artifacts on baseline commit `7a1e09c`).**
 
-## Confirmed Environment & Account Baseline (17 Dec 2026, Owner-Reported)
-- **Local CLI Tools:** AWS CLI `2.44.2`, AWS SAM CLI `1.175.0`, configured profile `warmbridge`, region **`ap-south-1` (Mumbai)**.
-- **Plan & Credits:** AWS Free Plan active for 6 months; `$100` available promotional credits reported by account owner. **No paid plan upgrade authorized.**
-- **Authentication & Read-Only Checks:** Browser-based authentication and read-only service console checks were performed by the human owner.
-- **Security Risk — Temporary Root Authentication:** The human owner explicitly chose **temporary Root authentication** for manually executed AWS operations. Root credentials have unrestricted account-wide permissions (billing, IAM, account closure, and all services). Mitigate by keeping MFA enabled on Root, never creating or storing Root access keys in the repository/local `.env` files/CI, restricting agent sessions from accessing AWS credentials, and migrating manual/SAM deployment operations to a least-privilege IAM user or role before ongoing deployments.
-- **Still Unverified:** Actual IAM/deployment permissions (CloudFormation/SAM, Lambda, API Gateway, Cognito, DynamoDB, S3, CloudWatch), CloudFront restriction status, `ap-south-1` Node.js 22 deployment execution, and live billing/budget alert setup.
+## Human-Reported Account Migration & Baseline (18 Dec 2026)
+- **Migration Summary:** Previous AWS account credits were exhausted. Customer verification completed for a replacement AWS account; no deployment or cloud resource creation was performed during migration.
+- **Local CLI Tools:** AWS CLI `2.44.2`, AWS SAM CLI `1.175.0`, configured profile `warmbridge`, target region **`ap-south-1` (Mumbai)**.
+- **Plan & Credits (Human-Reported):** AWS Free Plan **`FREE` / `ACTIVE`** (reported expiration **`2027-06-18 UTC`**); displayed remaining credits **`USD 100`**. **No paid plan upgrade authorized.**
+- **Pending Credit Eligibility Confirmation:** Promotional credit eligibility for a previous AWS customer still requires explicit AWS confirmation before assuming `$100` credit coverage.
+- **Human-Reported Preflight:** STS authentication succeeded, and read-only preflight passed for **Lambda, S3, CloudFormation, DynamoDB, Cognito, API Gateway, and CloudWatch** (all returned empty resource lists or equivalent empty output).
+- **Security Risk — Temporary Root CLI Workflow:** Human was instructed to log out of the temporary root CLI session before agent work. Root holds unrestricted account-wide permissions; never store Root credentials/ARNs/tokens/login URLs in repo or agent context, keep MFA enabled on Root, and transition to least-privilege IAM deployment credentials before ongoing deployments.
+- **Still Unverified (Do Not Claim Verified):** Actual IAM write/create/deployment permissions, live `warmbridge-dev` deployment (`WB-P3-T07`), `ap-south-1` Node.js 22 Lambda runtime compatibility, CloudFront restriction status, live billing/budget alert setup, and AWS promotional credit eligibility.
+
+## Deployment Approval Gate
+- Live deployment (`WB-P3-T07`) remains gated on **explicit human approval**, **AWS promotional credit eligibility confirmation**, and **cost review**.
 
 ## Cost Drivers & Guardrails
 - **Expected Cost Drivers (Health Path):** Lambda invocations and duration (`256 MB`, `10s` timeout), API Gateway HTTP API requests (`$default` stage), CloudWatch Logs ingestion and 7-day retention (`WarmBridgeApiLogGroup`), SAM deployment artifact S3 storage (separate from future application S3 uploads), and outbound data transfer.

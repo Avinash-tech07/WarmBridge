@@ -1,6 +1,10 @@
 # WarmBridge Infrastructure (`infra/`)
 
-AWS SAM infrastructure for WarmBridge (`WB-P3-T06` health path prepared; **not yet deployed**).
+AWS SAM infrastructure for WarmBridge (`WB-P3-T06` prepared; `WB-P3-T06A` account migration reconciled on baseline commit `7a1e09c`; **not yet deployed**, awaiting `WB-P3-T07` approval and credit eligibility confirmation).
+
+## Local Packaging Status (`WB-P3-T06A`)
+- Verified `sam validate --lint --template-file infra/template.yaml --region ap-south-1` and `sam build` (`lambda.js`, `901,747` bytes).
+- Confirmed zero `samconfig` files and zero hardcoded account IDs/ARNs/URLs in `infra/`.
 
 ## Current Template (`infra/template.yaml`)
 - **Stack Name (Proposed):** `warmbridge-dev`

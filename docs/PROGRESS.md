@@ -1,28 +1,24 @@
 # Progress
-Updated: 17 Dec 2026 ~21:50 IST.
-Current: Phase 3 / `WB-P3-T06` / DONE (pending human review/commit) — AWS SAM Health Path prepared and locally validated; **not deployed**.
+Updated: 18 Dec 2026 ~10:15 IST.
+Current: Phase 3 / `WB-P3-T06A` / DONE (pending human review/commit) — AWS account migration reconciled, repository configuration audited, and local workspace/SAM checks revalidated; **no cloud deployment performed**.
 Completed:
-- Foundation milestones committed on `main`: Phase 1 (`858ee44`), Phase 2 (`65258dc`), `WB-P3-T01`/`T02`/`T02A`/`T03`/`T05` (`2d2447d`).
-- `WB-P3-T06` (AWS SAM Health Path Preparation):
-  - Installed `@codegenie/serverless-express@4.17.1` (`engines.node: ">=18"`, avoiding `5.0.0` which requires Node `>=24`) and `@types/aws-lambda@8.10.165` into `@warmbridge/api`, updating shared `package-lock.json`.
-  - Implemented `apps/api/src/lambda.ts` reusing `createApp()` from `app.ts` with `AWS_API_GATEWAY_V2` payload format 2.0, `respondWithErrors: false`, and zero local HTTP listener.
-  - Authored `infra/template.yaml` (`AWS::Serverless::HttpApi`, `AWS::Serverless::Function` `nodejs22.x` `x86_64` `256 MB` `10s`, explicit unauthenticated `GET /health` route, `AWS::Logs::LogGroup` 7-day retention, least-privilege log policy, `ApiBaseUrl` & `HealthEndpointUrl` outputs, parameterized `AllowedOrigin` & `EnvironmentName`, `BuildMethod: esbuild` targeting `node22`).
-  - Added `apps/api/tests/lambda.test.ts` (3 API Gateway HTTP API v2 tests) alongside existing 4 tests in `tests/health.test.ts`.
-  - Documented human deployment runbook, cost drivers, security risk, and cleanup/rollback in [infra/README.md](../infra/README.md), [AWS_RUNBOOK.md](AWS_RUNBOOK.md), [DEPLOYMENT.md](DEPLOYMENT.md), and [DECISIONS.md](DECISIONS.md).
-Verification results (17 Dec 2026, post-final code edit):
-- `npm install`: PASS (added 2 packages, shared `package-lock.json` updated).
-- `npm run typecheck:api`: PASS.
-- `npm run lint:api`: PASS.
-- `npm run test:api`: PASS (`2` test files, `7/7` tests passed: `4` Express + `3` Lambda adapter).
-- `npm run build:api`: PASS (`tsc -p tsconfig.build.json`).
+- Committed milestones on `main`: Phase 1 (`858ee44`), Phase 2 (`65258dc`), `WB-P3-T01`–`T05` (`2d2447d`), `WB-P3-T06` (`7a1e09c`).
+- `WB-P3-T06A` (AWS Account Migration Reconciliation):
+  - Audited `.env.example`, `README.md`, `apps/api/.env.example`, `apps/api/tests/lambda.test.ts`, `apps/web/.env.example`, `infra/template.yaml`, and repo tree: confirmed zero real account IDs, secrets, `.env` files, `samconfig` files, or stale account references (only placeholders, synthetic `000000000000` / `api.example.execute-api...` test fixtures, and dynamic CloudFormation `!Sub` outputs).
+  - Reconciled [AWS_RUNBOOK.md](AWS_RUNBOOK.md), [DEPLOYMENT.md](DEPLOYMENT.md), [DECISIONS.md](DECISIONS.md), [EXECUTION_PLAN.md](EXECUTION_PLAN.md), [infra/README.md](../infra/README.md), [PROGRESS.md](PROGRESS.md), and [AI_HANDOFF.md](AI_HANDOFF.md) with human-reported replacement AWS account baseline (`FREE`/`ACTIVE` expiring `2027-06-18 UTC`, displayed `USD 100` credits, `ap-south-1`, `warmbridge` profile, STS & 7-service read-only empty preflight, temporary root CLI logout instruction, pending promotional credit confirmation, and `WB-P3-T07` deployment gate).
+Verification results (18 Dec 2026, local Windows 11, Node.js `v24.22.1`, npm `11.19.1`, AWS CLI `2.44.2`, SAM CLI `1.175.0`):
+- `npm run typecheck`: PASS (`@warmbridge/web` and `@warmbridge/api`).
+- `npm run lint`: PASS (`@warmbridge/web` and `@warmbridge/api`).
+- `npm run test`: PASS (`2` test files, `7/7` tests passed: `4` Express + `3` Lambda adapter).
+- `npm run build`: PASS (`@warmbridge/web` static `/` & `/_not-found` + `@warmbridge/api` `tsc -p tsconfig.build.json`).
 - `npm audit --omit=dev`: PASS (`found 0 vulnerabilities`).
-- `sam validate --template-file infra/template.yaml --region ap-south-1`: PASS (`SAM_CLI_TELEMETRY=0`).
-- `sam build --template-file infra/template.yaml --build-dir .aws-sam/build`: PASS (`NodejsNpmEsbuildBuilder:EsbuildBundle`, artifact `.aws-sam/build/WarmBridgeApiFunction/lambda.js`, `901,747` bytes; verified no `node_modules`, `apps/web`, `design-references`, or `.env` included).
-- Direct artifact Node invocation (`.aws-sam/build/WarmBridgeApiFunction/lambda.js`): PASS (`200`, `http://localhost:3000` CORS header, `{"data":{"status":"ok","timestamp":...}}`).
-- **Node.js 22 runtime execution — NOT RUN** (local machine runs Node.js `v24.22.1`; Docker daemon unavailable so `sam local invoke` was not run).
-- **Live AWS deployment — NOT RUN** (no AWS credentials accessed; no cloud resources created).
-Remaining blockers / pending checks:
-- Live deployment (`WB-P3-T07`) and IAM permission/budget verification in `ap-south-1`.
-- Temporary Root auth security risk documented in [AWS_RUNBOOK.md](AWS_RUNBOOK.md).
-- Vercel hosting eligibility and Razorpay Test Mode account verification remain pending.
-Next action: Human review & commit of `WB-P3-T06`, then **WB-P3-T07: First Live AWS Deployment** (changeset review + live `/health` verification; do not start automatically).
+- `sam validate --lint --template-file infra/template.yaml --region ap-south-1`: PASS (`SAM_CLI_TELEMETRY=0`, valid SAM template).
+- `sam build --template-file infra/template.yaml --build-dir .aws-sam/build`: PASS (`SAM_CLI_TELEMETRY=0`, workspace `esbuild`, `.aws-sam/build/template.yaml` `2,557` bytes, `.aws-sam/build/WarmBridgeApiFunction/lambda.js` `901,747` bytes).
+- Packaged `lambda.js` direct Node (`v24.22.1`) invocation: PASS (`200`, `x-request-id: reconcile-t06a-1`, CORS `http://localhost:3000`, `{"data":{"status":"ok","timestamp":...}}`).
+- **Node.js 22 Lambda runtime execution — NOT RUN** (local Node is `v24.22.1`; Docker daemon unavailable for `sam local invoke`).
+- **Live AWS write/deployment (`WB-P3-T07`) — NOT RUN** (no AWS credentials accessed; no cloud resources created).
+Remaining blockers:
+- AWS promotional credit eligibility confirmation for a previous AWS customer (`USD 100` displayed).
+- Live AWS write/deployment permissions, `WB-P3-T07` health deployment, Node.js 22 Lambda runtime verification, Vercel hosting eligibility, and Razorpay Test Mode credentials.
+- Temporary Root CLI workflow security risk recorded in [AWS_RUNBOOK.md](AWS_RUNBOOK.md).
+Next action: Human review & commit of `WB-P3-T06A`, then **WB-P3-T07: First Live AWS Health Deployment**, subject to human approval, AWS credit eligibility confirmation, and cost review.
