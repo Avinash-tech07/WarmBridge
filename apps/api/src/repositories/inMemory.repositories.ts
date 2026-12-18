@@ -3,6 +3,8 @@ import type {
   AllocationStatus,
   AuditEventRecord,
   CentreRecord,
+  DeliveryVerificationRecord,
+  DeliveryVerificationStatus,
   DonationCategory,
   DonationRecord,
   DonationStatus,
@@ -36,6 +38,8 @@ import {
 import { AppError } from "../middleware/errorHandler.js";
 import {
   applyAcceptedInventoryDelta,
+  applyDeliveryInventoryDelta,
+  applyHandoverInventoryDelta,
   applyReleaseReservedInventoryDelta,
   applyReserveInventoryDelta,
   createEmptyInventoryBalance
@@ -46,6 +50,8 @@ import type {
   ApiRepositories,
   AuditRepository,
   CentreRepository,
+  DeliveryVerificationRepository,
+  DeliveryVerifyResult,
   DonationInspectionResult,
   DonationMutationResult,
   DonationRepository,
@@ -54,6 +60,8 @@ import type {
   InvitationRepository,
   MembershipRepository,
   OrganisationRepository,
+  PickupHandoverResult,
+  PickupTaskMutationResult,
   PickupTaskRepository,
   ShelterRepository,
   ShelterRequestMutationResult,
@@ -1545,9 +1553,46 @@ export class InMemoryShelterRequestRepository
 
 export class InMemoryPickupTaskRepository implements PickupTaskRepository {
   readonly tasks = new Map<string, PickupTaskRecord>();
+  private allocationsRef?: InMemoryAllocationRepository;
+
+  constructor(
+    private readonly inventory: InMemoryInventoryRepository,
+    private readonly audits: InMemoryAuditRepository,
+    private readonly idempotency: InMemoryIdempotencyRepository
+  ) {}
+
+  bindAllocations(allocations: InMemoryAllocationRepository): void {
+    this.allocationsRef = allocations;
+  }
 
   static key(orgId: string, taskId: string): string {
     return `${orgId}#${taskId}`;
+  }
+
+  private async checkReplay(idempotency: IdempotencyRecord): Promise<{
+    replayed: true;
+    storedStatusCode: number;
+    storedResponseBody: unknown;
+  } | null> {
+    const existing = await this.idempotency.get({
+      actorId: idempotency.actorId,
+      orgScope: idempotency.orgScope,
+      operation: idempotency.operation,
+      idempotencyKey: idempotency.idempotencyKey
+    });
+    if (!existing) return null;
+    if (existing.requestHash !== idempotency.requestHash) {
+      throw new AppError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "Idempotency-Key was reused with a different request payload."
+      );
+    }
+    return {
+      replayed: true,
+      storedStatusCode: existing.statusCode,
+      storedResponseBody: existing.responseBody
+    };
   }
 
   async getById(
@@ -1583,6 +1628,601 @@ export class InMemoryPickupTaskRepository implements PickupTaskRepository {
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((t) => ({ ...t }));
+  }
+
+  async claimAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    volunteerId: string;
+    nowIso: string;
+    claimExpiresAt: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PickupTaskMutationResult> {
+    const replay = await this.checkReplay(params.idempotency);
+    if (replay) {
+      return { task: {} as PickupTaskRecord, ...replay };
+    }
+
+    const key = InMemoryPickupTaskRepository.key(
+      params.organisationId,
+      params.taskId
+    );
+    const current = this.tasks.get(key);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Pickup task not found.");
+    }
+
+    const claimExpired =
+      current.status === "CLAIMED" &&
+      current.claimExpiresAt !== undefined &&
+      current.claimExpiresAt <= params.nowIso;
+
+    if (current.status !== "AVAILABLE" && !claimExpired) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        current.status === "CLAIMED"
+          ? "Pickup task is already claimed by another volunteer."
+          : `Pickup task cannot be claimed while in status ${current.status}.`
+      );
+    }
+
+    const nextTask: PickupTaskRecord = {
+      ...current,
+      status: "CLAIMED",
+      volunteerId: params.volunteerId,
+      claimedAt: params.nowIso,
+      claimExpiresAt: params.claimExpiresAt,
+      updatedAt: params.nowIso
+    };
+    this.tasks.set(key, nextTask);
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: { data: { task: nextTask } }
+    });
+    return { task: { ...nextTask } };
+  }
+
+  async releaseAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    actorId: string;
+    allowAnyClaimingVolunteer: boolean;
+    reason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PickupTaskMutationResult> {
+    const replay = await this.checkReplay(params.idempotency);
+    if (replay) {
+      return { task: {} as PickupTaskRecord, ...replay };
+    }
+
+    const key = InMemoryPickupTaskRepository.key(
+      params.organisationId,
+      params.taskId
+    );
+    const current = this.tasks.get(key);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Pickup task not found.");
+    }
+    if (current.status !== "CLAIMED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only CLAIMED tasks prior to physical handover can be released."
+      );
+    }
+    if (
+      !params.allowAnyClaimingVolunteer &&
+      current.volunteerId !== params.actorId
+    ) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Only the claiming volunteer or an NGO Admin can release this task."
+      );
+    }
+
+    const nextTask: PickupTaskRecord = {
+      ...current,
+      status: "AVAILABLE",
+      volunteerId: undefined,
+      claimedAt: undefined,
+      claimExpiresAt: undefined,
+      updatedAt: params.nowIso
+    };
+    this.tasks.set(key, nextTask);
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: { data: { task: nextTask } }
+    });
+    return { task: { ...nextTask } };
+  }
+
+  async confirmHandoverAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    expectedCentreId: string;
+    actorId: string;
+    handoverNotes?: string;
+    nowIso: string;
+    movement: InventoryMovementRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PickupHandoverResult> {
+    const replay = await this.checkReplay(params.idempotency);
+    if (replay) {
+      return {
+        task: {} as PickupTaskRecord,
+        allocation: {} as AllocationRecord,
+        balance: {} as InventoryBalanceRecord,
+        ...replay
+      };
+    }
+
+    const key = InMemoryPickupTaskRepository.key(
+      params.organisationId,
+      params.taskId
+    );
+    const currentTask = this.tasks.get(key);
+    if (!currentTask) {
+      throw new AppError(404, "NOT_FOUND", "Pickup task not found.");
+    }
+    if (currentTask.centreId !== params.expectedCentreId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "You can only confirm handover for pickup tasks at your assigned centre."
+      );
+    }
+    if (
+      currentTask.status === "IN_TRANSIT" ||
+      currentTask.status === "DELIVERED"
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Physical handover has already been confirmed for this task."
+      );
+    }
+    if (currentTask.status !== "CLAIMED" || !currentTask.volunteerId) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Pickup task must be actively claimed by a volunteer before handover."
+      );
+    }
+    if (
+      !currentTask.claimExpiresAt ||
+      currentTask.claimExpiresAt <= params.nowIso
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Volunteer claim has expired. A volunteer must hold an active claim before physical handover."
+      );
+    }
+
+    const allocKey = `${params.organisationId}#${currentTask.allocationId}`;
+    const currentAlloc = this.allocationsRef?.allocations.get(allocKey);
+    if (!currentAlloc) {
+      throw new AppError(404, "NOT_FOUND", "Associated allocation not found.");
+    }
+    if (currentAlloc.status !== "RESERVED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Associated allocation is no longer in RESERVED state."
+      );
+    }
+
+    const balance = await this.inventory.getBalance(
+      params.organisationId,
+      currentTask.centreId,
+      currentTask.category
+    );
+    const nextBalance = applyHandoverInventoryDelta(balance, {
+      qty: currentTask.quantity,
+      nowIso: params.nowIso
+    });
+
+    const nextTask: PickupTaskRecord = {
+      ...currentTask,
+      status: "IN_TRANSIT",
+      claimExpiresAt: undefined,
+      pickedUpAt: params.nowIso,
+      handoverConfirmedBy: params.actorId,
+      ...(params.handoverNotes !== undefined
+        ? { handoverNotes: params.handoverNotes }
+        : {}),
+      updatedAt: params.nowIso
+    };
+    const nextAlloc: AllocationRecord = {
+      ...currentAlloc,
+      status: "PICKUP_IN_PROGRESS",
+      updatedAt: params.nowIso
+    };
+
+    this.inventory.setBalance(nextBalance);
+    this.tasks.set(key, nextTask);
+    this.allocationsRef!.allocations.set(allocKey, nextAlloc);
+    this.inventory.movements.push({ ...params.movement });
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          task: nextTask,
+          allocation: nextAlloc,
+          balance: nextBalance
+        }
+      }
+    });
+
+    return {
+      task: { ...nextTask },
+      allocation: { ...nextAlloc },
+      balance: { ...nextBalance }
+    };
+  }
+}
+
+export class InMemoryDeliveryVerificationRepository
+  implements DeliveryVerificationRepository
+{
+  readonly verifications = new Map<string, DeliveryVerificationRecord>();
+
+  constructor(
+    private readonly tasks: InMemoryPickupTaskRepository,
+    private readonly allocations: InMemoryAllocationRepository,
+    private readonly requests: InMemoryShelterRequestRepository,
+    private readonly inventory: InMemoryInventoryRepository,
+    private readonly audits: InMemoryAuditRepository,
+    private readonly idempotency: InMemoryIdempotencyRepository
+  ) {}
+
+  static key(orgId: string, taskId: string): string {
+    return `${orgId}#${taskId}`;
+  }
+
+  async getByTaskId(
+    organisationId: string,
+    taskId: string
+  ): Promise<DeliveryVerificationRecord | null> {
+    const found = this.verifications.get(
+      InMemoryDeliveryVerificationRepository.key(organisationId, taskId)
+    );
+    return found ? { ...found } : null;
+  }
+
+  async issueOtpAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    volunteerId: string;
+    otpHash: string;
+    nowIso: string;
+    expiresAt: string;
+    cooldownMs: number;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<{ verification: DeliveryVerificationRecord }> {
+    const priorIdemp = await this.idempotency.get({
+      actorId: params.idempotency.actorId,
+      orgScope: params.idempotency.orgScope,
+      operation: params.idempotency.operation,
+      idempotencyKey: params.idempotency.idempotencyKey
+    });
+    if (priorIdemp) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "One-time delivery code was already issued for this request key; use a fresh Idempotency-Key if reissuing."
+      );
+    }
+
+    const task = await this.tasks.getById(params.organisationId, params.taskId);
+    if (!task) {
+      throw new AppError(404, "NOT_FOUND", "Delivery task not found.");
+    }
+    if (task.volunteerId !== params.volunteerId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Only the assigned volunteer can request a delivery verification code."
+      );
+    }
+    if (task.status !== "IN_TRANSIT") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Delivery verification code can only be issued after physical centre handover (IN_TRANSIT)."
+      );
+    }
+
+    const key = InMemoryDeliveryVerificationRepository.key(
+      params.organisationId,
+      params.taskId
+    );
+    const existing = this.verifications.get(key);
+    if (existing) {
+      if (existing.status === "VERIFIED") {
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Delivery has already been verified."
+        );
+      }
+      if (existing.status === "LOCKED" || existing.attemptCount >= existing.maxAttempts) {
+        throw new AppError(
+          429,
+          "OTP_LOCKED",
+          "Delivery verification is locked after maximum failed attempts."
+        );
+      }
+      const nowMs = Date.parse(params.nowIso);
+      const expMs = Date.parse(existing.expiresAt);
+      const issuedMs = Date.parse(existing.issuedAt);
+      if (nowMs < expMs && nowMs - issuedMs < params.cooldownMs) {
+        throw new AppError(
+          429,
+          "RATE_LIMITED",
+          "A delivery code was recently issued. Please wait before requesting a replacement."
+        );
+      }
+    }
+
+    const nextVerification: DeliveryVerificationRecord = {
+      taskId: params.taskId,
+      organisationId: params.organisationId,
+      shelterId: task.shelterId,
+      otpHash: params.otpHash,
+      issuedBy: params.volunteerId,
+      issuedAt: params.nowIso,
+      expiresAt: params.expiresAt,
+      attemptCount: 0,
+      maxAttempts: 5,
+      status: "ACTIVE",
+      updatedAt: params.nowIso
+    };
+    this.verifications.set(key, nextVerification);
+    await this.audits.record(params.auditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          taskId: params.taskId,
+          expiresAt: params.expiresAt,
+          redacted: true
+        }
+      }
+    });
+    return { verification: { ...nextVerification } };
+  }
+
+  async verifyOtpAndDeliverAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    expectedShelterId: string;
+    actorId: string;
+    candidateOtpHash: string;
+    timingSafeMatch: (candidateHex: string, storedHex: string) => boolean;
+    nowIso: string;
+    movement: InventoryMovementRecord;
+    verifiedAuditEvent: AuditEventRecord;
+    failedAuditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DeliveryVerifyResult> {
+    const existingIdemp = await this.idempotency.get({
+      actorId: params.idempotency.actorId,
+      orgScope: params.idempotency.orgScope,
+      operation: params.idempotency.operation,
+      idempotencyKey: params.idempotency.idempotencyKey
+    });
+    if (existingIdemp) {
+      if (existingIdemp.requestHash !== params.idempotency.requestHash) {
+        throw new AppError(
+          409,
+          "IDEMPOTENCY_CONFLICT",
+          "Idempotency-Key was reused with a different request payload."
+        );
+      }
+      return {
+        task: {} as PickupTaskRecord,
+        allocation: {} as AllocationRecord,
+        request: {} as ShelterRequestRecord,
+        balance: {} as InventoryBalanceRecord,
+        replayed: true,
+        storedStatusCode: existingIdemp.statusCode,
+        storedResponseBody: existingIdemp.responseBody
+      };
+    }
+
+    const taskKey = InMemoryPickupTaskRepository.key(
+      params.organisationId,
+      params.taskId
+    );
+    const currentTask = this.tasks.tasks.get(taskKey);
+    if (!currentTask) {
+      throw new AppError(404, "NOT_FOUND", "Delivery task not found.");
+    }
+    if (currentTask.shelterId !== params.expectedShelterId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Only a manager of the destination shelter can verify delivery."
+      );
+    }
+    if (currentTask.status === "DELIVERED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "This delivery has already been verified and completed."
+      );
+    }
+    if (currentTask.status !== "IN_TRANSIT" || !currentTask.volunteerId) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Delivery verification is only permitted while the task is IN_TRANSIT."
+      );
+    }
+
+    const vKey = InMemoryDeliveryVerificationRepository.key(
+      params.organisationId,
+      params.taskId
+    );
+    const verification = this.verifications.get(vKey);
+    if (!verification) {
+      throw new AppError(
+        400,
+        "OTP_INVALID",
+        "No delivery verification code has been issued yet. Ask the assigned volunteer to generate a code."
+      );
+    }
+    if (verification.status === "VERIFIED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "This delivery verification code has already been used."
+      );
+    }
+    if (
+      verification.status === "LOCKED" ||
+      verification.attemptCount >= verification.maxAttempts
+    ) {
+      throw new AppError(
+        429,
+        "OTP_LOCKED",
+        "Maximum 5 verification attempts exceeded. Contact your NGO administrator."
+      );
+    }
+    if (params.nowIso > verification.expiresAt) {
+      throw new AppError(
+        400,
+        "OTP_EXPIRED",
+        "This delivery verification code has expired after 10 minutes. Ask the volunteer for a fresh code."
+      );
+    }
+
+    const matched = params.timingSafeMatch(
+      params.candidateOtpHash,
+      verification.otpHash
+    );
+    if (!matched) {
+      const nextAttempts = verification.attemptCount + 1;
+      const locked = nextAttempts >= verification.maxAttempts;
+      const nextStatus: DeliveryVerificationStatus = locked
+        ? "LOCKED"
+        : "ACTIVE";
+      this.verifications.set(vKey, {
+        ...verification,
+        attemptCount: nextAttempts,
+        status: nextStatus,
+        ...(locked ? { lockedAt: params.nowIso } : {}),
+        updatedAt: params.nowIso
+      });
+      await this.audits.record(params.failedAuditEvent);
+
+      if (locked) {
+        throw new AppError(
+          429,
+          "OTP_LOCKED",
+          "Incorrect verification code. Maximum 5 attempts reached; verification is now locked."
+        );
+      }
+      throw new AppError(
+        400,
+        "OTP_INVALID",
+        `Incorrect verification code. ${verification.maxAttempts - nextAttempts} attempt(s) remaining.`
+      );
+    }
+
+    const allocKey = `${params.organisationId}#${currentTask.allocationId}`;
+    const currentAlloc = this.allocations.allocations.get(allocKey);
+    if (!currentAlloc || currentAlloc.status !== "PICKUP_IN_PROGRESS") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Associated allocation is not ready for delivery completion."
+      );
+    }
+    const reqKey = `${params.organisationId}#${currentTask.requestId}`;
+    const request = this.requests.requests.get(reqKey);
+    if (!request) {
+      throw new AppError(404, "NOT_FOUND", "Associated shelter request not found.");
+    }
+
+    const balance = await this.inventory.getBalance(
+      params.organisationId,
+      currentTask.centreId,
+      currentTask.category
+    );
+    const nextBalance = applyDeliveryInventoryDelta(balance, {
+      qty: currentTask.quantity,
+      nowIso: params.nowIso
+    });
+    const nextFulfilled = request.fulfilledQty + currentTask.quantity;
+    const nextReqStatus: ShelterRequestStatus =
+      nextFulfilled >= request.approvedQty &&
+      (request.status === "APPROVED" ||
+        request.status === "PARTIALLY_APPROVED")
+        ? "FULFILLED"
+        : request.status;
+
+    const nextTask: PickupTaskRecord = {
+      ...currentTask,
+      status: "DELIVERED",
+      deliveredAt: params.nowIso,
+      verifiedBy: params.actorId,
+      updatedAt: params.nowIso
+    };
+    const nextAlloc: AllocationRecord = {
+      ...currentAlloc,
+      status: "DELIVERED",
+      updatedAt: params.nowIso
+    };
+    const nextRequest: ShelterRequestRecord = {
+      ...request,
+      fulfilledQty: nextFulfilled,
+      status: nextReqStatus,
+      updatedAt: params.nowIso
+    };
+
+    this.verifications.set(vKey, {
+      ...verification,
+      status: "VERIFIED",
+      verifiedBy: params.actorId,
+      verifiedAt: params.nowIso,
+      updatedAt: params.nowIso
+    });
+    this.tasks.tasks.set(taskKey, nextTask);
+    this.allocations.allocations.set(allocKey, nextAlloc);
+    this.requests.requests.set(reqKey, nextRequest);
+    this.inventory.setBalance(nextBalance);
+    this.inventory.movements.push({ ...params.movement });
+    await this.audits.record(params.verifiedAuditEvent);
+    await this.idempotency.put({
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          task: nextTask,
+          allocation: nextAlloc,
+          request: nextRequest,
+          balance: nextBalance
+        }
+      }
+    });
+
+    return {
+      task: { ...nextTask },
+      allocation: { ...nextAlloc },
+      request: { ...nextRequest },
+      balance: { ...nextBalance }
+    };
   }
 }
 
@@ -1890,6 +2530,7 @@ export interface InMemoryTestStore extends ApiRepositories {
   shelterRequests: InMemoryShelterRequestRepository;
   allocations: InMemoryAllocationRepository;
   pickupTasks: InMemoryPickupTaskRepository;
+  deliveryVerifications: InMemoryDeliveryVerificationRepository;
   audits: InMemoryAuditRepository;
   idempotency: InMemoryIdempotencyRepository;
 }
@@ -1922,11 +2563,24 @@ export function createInMemoryTestRepositories(): InMemoryTestStore {
     audits,
     idempotency
   );
-  const pickupTasks = new InMemoryPickupTaskRepository();
+  const pickupTasks = new InMemoryPickupTaskRepository(
+    inventory,
+    audits,
+    idempotency
+  );
   const allocations = new InMemoryAllocationRepository(
     shelterRequests,
     inventory,
     pickupTasks,
+    audits,
+    idempotency
+  );
+  pickupTasks.bindAllocations(allocations);
+  const deliveryVerifications = new InMemoryDeliveryVerificationRepository(
+    pickupTasks,
+    allocations,
+    shelterRequests,
+    inventory,
     audits,
     idempotency
   );
@@ -1945,6 +2599,7 @@ export function createInMemoryTestRepositories(): InMemoryTestStore {
     shelterRequests,
     allocations,
     pickupTasks,
+    deliveryVerifications,
     audits,
     idempotency
   };

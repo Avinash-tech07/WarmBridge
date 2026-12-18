@@ -14,6 +14,8 @@ import type {
   AllowedUploadContentType,
   AuditEventRecord,
   CentreRecord,
+  DeliveryVerificationRecord,
+  DeliveryVerificationStatus,
   DonationCategory,
   DonationRecord,
   DonationStatus,
@@ -68,8 +70,10 @@ import {
   organisationGsi3Keys,
   organisationMetaKey,
   orgRegistrationUniqueKey,
+  pickupTaskGsi1Keys,
   pickupTaskGsi2Keys,
   pickupTaskKey,
+  deliveryVerificationKey,
   PLATFORM_ORGANISATION_ID,
   shelterKey,
   shelterRequestGsi2Keys,
@@ -85,6 +89,8 @@ import {
 import { AppError } from "../middleware/errorHandler.js";
 import {
   applyAcceptedInventoryDelta,
+  applyDeliveryInventoryDelta,
+  applyHandoverInventoryDelta,
   applyReleaseReservedInventoryDelta,
   applyReserveInventoryDelta,
   assertInventoryInvariant,
@@ -96,6 +102,8 @@ import type {
   ApiRepositories,
   AuditRepository,
   CentreRepository,
+  DeliveryVerificationRepository,
+  DeliveryVerifyResult,
   DonationInspectionResult,
   DonationMutationResult,
   DonationRepository,
@@ -104,6 +112,8 @@ import type {
   InvitationRepository,
   MembershipRepository,
   OrganisationRepository,
+  PickupHandoverResult,
+  PickupTaskMutationResult,
   PickupTaskRepository,
   ShelterRepository,
   ShelterRequestMutationResult,
@@ -2940,11 +2950,42 @@ function mapPickupTaskItem(item: Record<string, unknown>): PickupTaskRecord {
         : undefined,
     pickedUpAt:
       typeof item.pickedUpAt === "string" ? item.pickedUpAt : undefined,
+    handoverConfirmedBy:
+      typeof item.handoverConfirmedBy === "string"
+        ? item.handoverConfirmedBy
+        : undefined,
+    handoverNotes:
+      typeof item.handoverNotes === "string" ? item.handoverNotes : undefined,
     deliveredAt:
       typeof item.deliveredAt === "string" ? item.deliveredAt : undefined,
+    verifiedBy:
+      typeof item.verifiedBy === "string" ? item.verifiedBy : undefined,
     cancelledAt:
       typeof item.cancelledAt === "string" ? item.cancelledAt : undefined,
     createdAt: String(item.createdAt),
+    updatedAt: String(item.updatedAt)
+  };
+}
+
+function mapDeliveryVerificationItem(
+  item: Record<string, unknown>
+): DeliveryVerificationRecord {
+  return {
+    taskId: String(item.taskId),
+    organisationId: String(item.organisationId),
+    shelterId: String(item.shelterId),
+    otpHash: String(item.otpHash),
+    issuedBy: String(item.issuedBy),
+    issuedAt: String(item.issuedAt),
+    expiresAt: String(item.expiresAt),
+    attemptCount: Number(item.attemptCount),
+    maxAttempts: Number(item.maxAttempts),
+    status: String(item.status) as DeliveryVerificationStatus,
+    verifiedBy:
+      typeof item.verifiedBy === "string" ? item.verifiedBy : undefined,
+    verifiedAt:
+      typeof item.verifiedAt === "string" ? item.verifiedAt : undefined,
+    lockedAt: typeof item.lockedAt === "string" ? item.lockedAt : undefined,
     updatedAt: String(item.updatedAt)
   };
 }
@@ -3394,7 +3435,9 @@ export class DynamoShelterRequestRepository
 export class DynamoPickupTaskRepository implements PickupTaskRepository {
   constructor(
     private readonly docClient: DynamoDBDocumentClient,
-    private readonly tableName: string
+    private readonly tableName: string,
+    private readonly inventoryRepo: DynamoInventoryRepository,
+    private readonly idempotencyRepo: IdempotencyRepository
   ) {}
 
   async getById(
@@ -3445,6 +3488,1095 @@ export class DynamoPickupTaskRepository implements PickupTaskRepository {
         filters?.volunteerId ? t.volunteerId === filters.volunteerId : true
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async claimAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    volunteerId: string;
+    nowIso: string;
+    claimExpiresAt: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PickupTaskMutationResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return { task: {} as PickupTaskRecord, ...replay };
+    }
+
+    const current = await this.getById(params.organisationId, params.taskId);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Pickup task not found.");
+    }
+
+    const claimExpired =
+      current.status === "CLAIMED" &&
+      current.claimExpiresAt !== undefined &&
+      current.claimExpiresAt <= params.nowIso;
+
+    if (current.status !== "AVAILABLE" && !claimExpired) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        current.status === "CLAIMED"
+          ? "Pickup task is already claimed by another volunteer."
+          : `Pickup task cannot be claimed while in status ${current.status}.`
+      );
+    }
+
+    const nextTask: PickupTaskRecord = {
+      ...current,
+      status: "CLAIMED",
+      volunteerId: params.volunteerId,
+      claimedAt: params.nowIso,
+      claimExpiresAt: params.claimExpiresAt,
+      updatedAt: params.nowIso
+    };
+    const gsi1 = pickupTaskGsi1Keys({
+      volunteerId: params.volunteerId,
+      status: "CLAIMED",
+      createdAt: current.createdAt,
+      taskId: current.taskId
+    });
+    const gsi2 = pickupTaskGsi2Keys({
+      orgId: current.organisationId,
+      status: "CLAIMED",
+      createdAt: current.createdAt,
+      taskId: current.taskId
+    });
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: { data: { task: nextTask } }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: pickupTaskKey(current.organisationId, current.taskId),
+                UpdateExpression:
+                  "SET #status = :claimed, volunteerId = :volId, claimedAt = :nowIso, claimExpiresAt = :expAt, updatedAt = :nowIso, GSI1PK = :gsi1pk, GSI1SK = :gsi1sk, GSI2SK = :gsi2sk",
+                ConditionExpression:
+                  "attribute_exists(PK) AND (#status = :avail OR (#status = :claimed AND claimExpiresAt <= :nowIso))",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":claimed": "CLAIMED",
+                  ":avail": "AVAILABLE",
+                  ":volId": params.volunteerId,
+                  ":nowIso": params.nowIso,
+                  ":expAt": params.claimExpiresAt,
+                  ":gsi1pk": gsi1.GSI1PK,
+                  ":gsi1sk": gsi1.GSI1SK,
+                  ":gsi2sk": gsi2.GSI2SK
+                }
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+      return { task: nextTask };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) return { task: nextTask, ...concurrent };
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Pickup task was claimed concurrently by another volunteer."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async releaseAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    actorId: string;
+    allowAnyClaimingVolunteer: boolean;
+    reason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PickupTaskMutationResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return { task: {} as PickupTaskRecord, ...replay };
+    }
+
+    const current = await this.getById(params.organisationId, params.taskId);
+    if (!current) {
+      throw new AppError(404, "NOT_FOUND", "Pickup task not found.");
+    }
+    if (current.status !== "CLAIMED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Only CLAIMED tasks prior to physical handover can be released."
+      );
+    }
+    if (
+      !params.allowAnyClaimingVolunteer &&
+      current.volunteerId !== params.actorId
+    ) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Only the claiming volunteer or an NGO Admin can release this task."
+      );
+    }
+
+    const nextTask: PickupTaskRecord = {
+      ...current,
+      status: "AVAILABLE",
+      volunteerId: undefined,
+      claimedAt: undefined,
+      claimExpiresAt: undefined,
+      updatedAt: params.nowIso
+    };
+    const gsi2 = pickupTaskGsi2Keys({
+      orgId: current.organisationId,
+      status: "AVAILABLE",
+      createdAt: current.createdAt,
+      taskId: current.taskId
+    });
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: { data: { task: nextTask } }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: pickupTaskKey(current.organisationId, current.taskId),
+                UpdateExpression:
+                  "SET #status = :avail, updatedAt = :nowIso, GSI2SK = :gsi2sk REMOVE volunteerId, claimedAt, claimExpiresAt, GSI1PK, GSI1SK",
+                ConditionExpression: params.allowAnyClaimingVolunteer
+                  ? "attribute_exists(PK) AND #status = :claimed"
+                  : "attribute_exists(PK) AND #status = :claimed AND volunteerId = :actorId",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":avail": "AVAILABLE",
+                  ":claimed": "CLAIMED",
+                  ":nowIso": params.nowIso,
+                  ":gsi2sk": gsi2.GSI2SK,
+                  ...(!params.allowAnyClaimingVolunteer
+                    ? { ":actorId": params.actorId }
+                    : {})
+                }
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+      return { task: nextTask };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) return { task: nextTask, ...concurrent };
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Pickup release conflicted with a concurrent state change."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async confirmHandoverAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    expectedCentreId: string;
+    actorId: string;
+    handoverNotes?: string;
+    nowIso: string;
+    movement: InventoryMovementRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PickupHandoverResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return {
+        task: {} as PickupTaskRecord,
+        allocation: {} as AllocationRecord,
+        balance: {} as InventoryBalanceRecord,
+        ...replay
+      };
+    }
+
+    const currentTask = await this.getById(params.organisationId, params.taskId);
+    if (!currentTask) {
+      throw new AppError(404, "NOT_FOUND", "Pickup task not found.");
+    }
+    if (currentTask.centreId !== params.expectedCentreId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "You can only confirm handover for pickup tasks at your assigned centre."
+      );
+    }
+    if (
+      currentTask.status === "IN_TRANSIT" ||
+      currentTask.status === "DELIVERED"
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Physical handover has already been confirmed for this task."
+      );
+    }
+    if (currentTask.status !== "CLAIMED" || !currentTask.volunteerId) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Pickup task must be actively claimed by a volunteer before handover."
+      );
+    }
+    if (
+      !currentTask.claimExpiresAt ||
+      currentTask.claimExpiresAt <= params.nowIso
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Volunteer claim has expired. A volunteer must hold an active claim before physical handover."
+      );
+    }
+
+    const allocRes = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: allocationKey(params.organisationId, currentTask.allocationId),
+        ConsistentRead: true
+      })
+    );
+    const currentAlloc = allocRes.Item ? mapAllocationItem(allocRes.Item) : null;
+    if (!currentAlloc) {
+      throw new AppError(404, "NOT_FOUND", "Associated allocation not found.");
+    }
+    if (currentAlloc.status !== "RESERVED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Associated allocation is no longer in RESERVED state."
+      );
+    }
+
+    const balance = await this.inventoryRepo.getBalance(
+      params.organisationId,
+      currentTask.centreId,
+      currentTask.category
+    );
+    const nextBalance = applyHandoverInventoryDelta(balance, {
+      qty: currentTask.quantity,
+      nowIso: params.nowIso
+    });
+
+    const nextTask: PickupTaskRecord = {
+      ...currentTask,
+      status: "IN_TRANSIT",
+      claimExpiresAt: undefined,
+      pickedUpAt: params.nowIso,
+      handoverConfirmedBy: params.actorId,
+      ...(params.handoverNotes !== undefined
+        ? { handoverNotes: params.handoverNotes }
+        : {}),
+      updatedAt: params.nowIso
+    };
+    const nextAlloc: AllocationRecord = {
+      ...currentAlloc,
+      status: "PICKUP_IN_PROGRESS",
+      updatedAt: params.nowIso
+    };
+    const taskGsi1 = pickupTaskGsi1Keys({
+      volunteerId: currentTask.volunteerId,
+      status: "IN_TRANSIT",
+      createdAt: currentTask.createdAt,
+      taskId: currentTask.taskId
+    });
+    const taskGsi2 = pickupTaskGsi2Keys({
+      orgId: currentTask.organisationId,
+      status: "IN_TRANSIT",
+      createdAt: currentTask.createdAt,
+      taskId: currentTask.taskId
+    });
+    const allocGsi2 = allocationGsi2Keys({
+      orgId: currentAlloc.organisationId,
+      requestId: currentAlloc.requestId,
+      status: "PICKUP_IN_PROGRESS",
+      createdAt: currentAlloc.createdAt,
+      allocationId: currentAlloc.allocationId
+    });
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          task: nextTask,
+          allocation: nextAlloc,
+          balance: nextBalance
+        }
+      }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: inventoryBalanceKey(
+                  currentTask.organisationId,
+                  currentTask.centreId,
+                  currentTask.category
+                ),
+                UpdateExpression:
+                  "SET reserved = :nextRes, inTransit = :nextInTransit, #ver = :nextVer, updatedAt = :nowIso",
+                ConditionExpression:
+                  "attribute_exists(PK) AND #ver = :expectedVer AND reserved >= :qty",
+                ExpressionAttributeNames: { "#ver": "version" },
+                ExpressionAttributeValues: {
+                  ":nextRes": nextBalance.reserved,
+                  ":nextInTransit": nextBalance.inTransit,
+                  ":nextVer": nextBalance.version,
+                  ":expectedVer": balance!.version,
+                  ":qty": currentTask.quantity,
+                  ":nowIso": params.nowIso
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: pickupTaskKey(currentTask.organisationId, currentTask.taskId),
+                UpdateExpression:
+                  "SET #status = :inTransit, pickedUpAt = :nowIso, handoverConfirmedBy = :actorId, updatedAt = :nowIso, GSI1SK = :gsi1sk, GSI2SK = :gsi2sk" +
+                  (params.handoverNotes !== undefined
+                    ? ", handoverNotes = :notes"
+                    : "") +
+                  " REMOVE claimExpiresAt",
+                ConditionExpression:
+                  "attribute_exists(PK) AND #status = :claimed AND volunteerId = :volId AND claimExpiresAt > :nowIso",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":inTransit": "IN_TRANSIT",
+                  ":claimed": "CLAIMED",
+                  ":volId": currentTask.volunteerId,
+                  ":actorId": params.actorId,
+                  ":nowIso": params.nowIso,
+                  ":gsi1sk": taskGsi1.GSI1SK,
+                  ":gsi2sk": taskGsi2.GSI2SK,
+                  ...(params.handoverNotes !== undefined
+                    ? { ":notes": params.handoverNotes }
+                    : {})
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: allocationKey(
+                  currentAlloc.organisationId,
+                  currentAlloc.allocationId
+                ),
+                UpdateExpression:
+                  "SET #status = :pip, updatedAt = :nowIso, GSI2SK = :gsi2sk",
+                ConditionExpression:
+                  "attribute_exists(PK) AND #status = :reserved",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":pip": "PICKUP_IN_PROGRESS",
+                  ":reserved": "RESERVED",
+                  ":nowIso": params.nowIso,
+                  ":gsi2sk": allocGsi2.GSI2SK
+                }
+              }
+            },
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...inventoryMovementKey(
+                    params.movement.organisationId,
+                    params.movement.centreId,
+                    params.movement.category,
+                    params.movement.timestamp,
+                    params.movement.movementId
+                  ),
+                  ...inventoryMovementGsi2Keys({
+                    orgId: params.movement.organisationId,
+                    centreId: params.movement.centreId,
+                    category: params.movement.category,
+                    timestamp: params.movement.timestamp,
+                    movementId: params.movement.movementId
+                  }),
+                  ...params.movement
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+
+      return {
+        task: nextTask,
+        allocation: nextAlloc,
+        balance: nextBalance
+      };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) {
+          return {
+            task: nextTask,
+            allocation: nextAlloc,
+            balance: nextBalance,
+            ...concurrent
+          };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Handover conflicted with a concurrent claim, cancellation, or duplicate handover."
+        );
+      }
+      throw error;
+    }
+  }
+}
+
+export class DynamoDeliveryVerificationRepository
+  implements DeliveryVerificationRepository
+{
+  constructor(
+    private readonly docClient: DynamoDBDocumentClient,
+    private readonly tableName: string,
+    private readonly taskRepo: DynamoPickupTaskRepository,
+    private readonly requestRepo: DynamoShelterRequestRepository,
+    private readonly inventoryRepo: DynamoInventoryRepository,
+    private readonly idempotencyRepo: IdempotencyRepository
+  ) {}
+
+  async getByTaskId(
+    organisationId: string,
+    taskId: string
+  ): Promise<DeliveryVerificationRecord | null> {
+    const res = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: deliveryVerificationKey(organisationId, taskId),
+        ConsistentRead: true
+      })
+    );
+    return res.Item ? mapDeliveryVerificationItem(res.Item) : null;
+  }
+
+  async issueOtpAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    volunteerId: string;
+    otpHash: string;
+    nowIso: string;
+    expiresAt: string;
+    cooldownMs: number;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<{ verification: DeliveryVerificationRecord }> {
+    const priorIdemp = await this.idempotencyRepo.get({
+      actorId: params.idempotency.actorId,
+      orgScope: params.idempotency.orgScope,
+      operation: params.idempotency.operation,
+      idempotencyKey: params.idempotency.idempotencyKey
+    });
+    if (priorIdemp) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "One-time delivery code was already issued for this request key; use a fresh Idempotency-Key if reissuing."
+      );
+    }
+
+    const task = await this.taskRepo.getById(params.organisationId, params.taskId);
+    if (!task) {
+      throw new AppError(404, "NOT_FOUND", "Delivery task not found.");
+    }
+    if (task.volunteerId !== params.volunteerId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Only the assigned volunteer can request a delivery verification code."
+      );
+    }
+    if (task.status !== "IN_TRANSIT") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Delivery verification code can only be issued after physical centre handover (IN_TRANSIT)."
+      );
+    }
+
+    const existing = await this.getByTaskId(params.organisationId, params.taskId);
+    if (existing) {
+      if (existing.status === "VERIFIED") {
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Delivery has already been verified."
+        );
+      }
+      if (existing.status === "LOCKED" || existing.attemptCount >= existing.maxAttempts) {
+        throw new AppError(
+          429,
+          "OTP_LOCKED",
+          "Delivery verification is locked after maximum failed attempts."
+        );
+      }
+      const nowMs = Date.parse(params.nowIso);
+      const expMs = Date.parse(existing.expiresAt);
+      const issuedMs = Date.parse(existing.issuedAt);
+      if (nowMs < expMs && nowMs - issuedMs < params.cooldownMs) {
+        throw new AppError(
+          429,
+          "RATE_LIMITED",
+          "A delivery code was recently issued. Please wait before requesting a replacement."
+        );
+      }
+    }
+
+    const nextVerification: DeliveryVerificationRecord = {
+      taskId: params.taskId,
+      organisationId: params.organisationId,
+      shelterId: task.shelterId,
+      otpHash: params.otpHash,
+      issuedBy: params.volunteerId,
+      issuedAt: params.nowIso,
+      expiresAt: params.expiresAt,
+      attemptCount: 0,
+      maxAttempts: 5,
+      status: "ACTIVE",
+      updatedAt: params.nowIso
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              ConditionCheck: {
+                TableName: this.tableName,
+                Key: pickupTaskKey(params.organisationId, params.taskId),
+                ConditionExpression:
+                  "attribute_exists(PK) AND #status = :inTransit AND volunteerId = :volId",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":inTransit": "IN_TRANSIT",
+                  ":volId": params.volunteerId
+                }
+              }
+            },
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...deliveryVerificationKey(
+                    params.organisationId,
+                    params.taskId
+                  ),
+                  ...nextVerification
+                },
+                ConditionExpression: existing
+                  ? "attribute_exists(PK) AND #status = :active"
+                  : "attribute_not_exists(PK)",
+                ...(existing
+                  ? {
+                      ExpressionAttributeNames: { "#status": "status" },
+                      ExpressionAttributeValues: { ":active": "ACTIVE" }
+                    }
+                  : {})
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, {
+              ...params.idempotency,
+              responseBody: {
+                data: {
+                  taskId: params.taskId,
+                  expiresAt: params.expiresAt,
+                  redacted: true
+                }
+              }
+            })
+          ]
+        })
+      );
+      return { verification: nextVerification };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Delivery verification state changed concurrently."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async verifyOtpAndDeliverAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    expectedShelterId: string;
+    actorId: string;
+    candidateOtpHash: string;
+    timingSafeMatch: (candidateHex: string, storedHex: string) => boolean;
+    nowIso: string;
+    movement: InventoryMovementRecord;
+    verifiedAuditEvent: AuditEventRecord;
+    failedAuditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DeliveryVerifyResult> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return {
+        task: {} as PickupTaskRecord,
+        allocation: {} as AllocationRecord,
+        request: {} as ShelterRequestRecord,
+        balance: {} as InventoryBalanceRecord,
+        ...replay
+      };
+    }
+
+    const currentTask = await this.taskRepo.getById(
+      params.organisationId,
+      params.taskId
+    );
+    if (!currentTask) {
+      throw new AppError(404, "NOT_FOUND", "Delivery task not found.");
+    }
+    if (currentTask.shelterId !== params.expectedShelterId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Only a manager of the destination shelter can verify delivery."
+      );
+    }
+    if (currentTask.status === "DELIVERED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "This delivery has already been verified and completed."
+      );
+    }
+    if (currentTask.status !== "IN_TRANSIT" || !currentTask.volunteerId) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Delivery verification is only permitted while the task is IN_TRANSIT."
+      );
+    }
+
+    const verification = await this.getByTaskId(
+      params.organisationId,
+      params.taskId
+    );
+    if (!verification) {
+      throw new AppError(
+        400,
+        "OTP_INVALID",
+        "No delivery verification code has been issued yet. Ask the assigned volunteer to generate a code."
+      );
+    }
+    if (verification.status === "VERIFIED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "This delivery verification code has already been used."
+      );
+    }
+    if (
+      verification.status === "LOCKED" ||
+      verification.attemptCount >= verification.maxAttempts
+    ) {
+      throw new AppError(
+        429,
+        "OTP_LOCKED",
+        "Maximum 5 verification attempts exceeded. Contact your NGO administrator."
+      );
+    }
+    if (params.nowIso > verification.expiresAt) {
+      throw new AppError(
+        400,
+        "OTP_EXPIRED",
+        "This delivery verification code has expired after 10 minutes. Ask the volunteer for a fresh code."
+      );
+    }
+
+    const matched = params.timingSafeMatch(
+      params.candidateOtpHash,
+      verification.otpHash
+    );
+    if (!matched) {
+      const nextAttempts = verification.attemptCount + 1;
+      const locked = nextAttempts >= verification.maxAttempts;
+      const nextStatus: DeliveryVerificationStatus = locked ? "LOCKED" : "ACTIVE";
+      try {
+        await this.docClient.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              {
+                Update: {
+                  TableName: this.tableName,
+                  Key: deliveryVerificationKey(
+                    params.organisationId,
+                    params.taskId
+                  ),
+                  UpdateExpression:
+                    "SET attemptCount = :nextAttempts, #status = :nextStatus, updatedAt = :nowIso" +
+                    (locked ? ", lockedAt = :nowIso" : ""),
+                  ConditionExpression:
+                    "attribute_exists(PK) AND #status = :active AND attemptCount = :expectedAttempts",
+                  ExpressionAttributeNames: { "#status": "status" },
+                  ExpressionAttributeValues: {
+                    ":nextAttempts": nextAttempts,
+                    ":nextStatus": nextStatus,
+                    ":active": "ACTIVE",
+                    ":expectedAttempts": verification.attemptCount,
+                    ":nowIso": params.nowIso
+                  }
+                }
+              },
+              buildAuditPutItem(this.tableName, params.failedAuditEvent)
+            ]
+          })
+        );
+      } catch (error) {
+        if (isTransactionConflict(error)) {
+          throw new AppError(
+            409,
+            "CONFLICT",
+            "Verification attempt conflicted with a concurrent update."
+          );
+        }
+        throw error;
+      }
+
+      if (locked) {
+        throw new AppError(
+          429,
+          "OTP_LOCKED",
+          "Incorrect verification code. Maximum 5 attempts reached; verification is now locked."
+        );
+      }
+      throw new AppError(
+        400,
+        "OTP_INVALID",
+        `Incorrect verification code. ${verification.maxAttempts - nextAttempts} attempt(s) remaining.`
+      );
+    }
+
+    const [allocRes, request, balance] = await Promise.all([
+      this.docClient.send(
+        new GetCommand({
+          TableName: this.tableName,
+          Key: allocationKey(params.organisationId, currentTask.allocationId),
+          ConsistentRead: true
+        })
+      ),
+      this.requestRepo.getById(params.organisationId, currentTask.requestId),
+      this.inventoryRepo.getBalance(
+        params.organisationId,
+        currentTask.centreId,
+        currentTask.category
+      )
+    ]);
+
+    const currentAlloc = allocRes.Item ? mapAllocationItem(allocRes.Item) : null;
+    if (!currentAlloc || currentAlloc.status !== "PICKUP_IN_PROGRESS") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Associated allocation is not ready for delivery completion."
+      );
+    }
+    if (!request) {
+      throw new AppError(404, "NOT_FOUND", "Associated shelter request not found.");
+    }
+
+    const nextBalance = applyDeliveryInventoryDelta(balance, {
+      qty: currentTask.quantity,
+      nowIso: params.nowIso
+    });
+    const nextFulfilled = request.fulfilledQty + currentTask.quantity;
+    const nextReqStatus: ShelterRequestStatus =
+      nextFulfilled >= request.approvedQty &&
+      (request.status === "APPROVED" ||
+        request.status === "PARTIALLY_APPROVED")
+        ? "FULFILLED"
+        : request.status;
+
+    const nextTask: PickupTaskRecord = {
+      ...currentTask,
+      status: "DELIVERED",
+      deliveredAt: params.nowIso,
+      verifiedBy: params.actorId,
+      updatedAt: params.nowIso
+    };
+    const nextAlloc: AllocationRecord = {
+      ...currentAlloc,
+      status: "DELIVERED",
+      updatedAt: params.nowIso
+    };
+    const nextRequest: ShelterRequestRecord = {
+      ...request,
+      fulfilledQty: nextFulfilled,
+      status: nextReqStatus,
+      updatedAt: params.nowIso
+    };
+
+    const taskGsi1 = pickupTaskGsi1Keys({
+      volunteerId: currentTask.volunteerId,
+      status: "DELIVERED",
+      createdAt: currentTask.createdAt,
+      taskId: currentTask.taskId
+    });
+    const taskGsi2 = pickupTaskGsi2Keys({
+      orgId: currentTask.organisationId,
+      status: "DELIVERED",
+      createdAt: currentTask.createdAt,
+      taskId: currentTask.taskId
+    });
+    const allocGsi2 = allocationGsi2Keys({
+      orgId: currentAlloc.organisationId,
+      requestId: currentAlloc.requestId,
+      status: "DELIVERED",
+      createdAt: currentAlloc.createdAt,
+      allocationId: currentAlloc.allocationId
+    });
+    const reqGsi2 = shelterRequestGsi2Keys({
+      orgId: request.organisationId,
+      shelterId: request.shelterId,
+      status: nextReqStatus,
+      createdAt: request.createdAt,
+      requestId: request.requestId
+    });
+    const reqGsi3 = shelterRequestGsi3Keys({
+      orgId: request.organisationId,
+      status: nextReqStatus,
+      createdAt: request.createdAt,
+      requestId: request.requestId
+    });
+
+    const nextIdemp: IdempotencyRecord = {
+      ...params.idempotency,
+      responseBody: {
+        data: {
+          task: nextTask,
+          allocation: nextAlloc,
+          request: nextRequest,
+          balance: nextBalance
+        }
+      }
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: deliveryVerificationKey(
+                  params.organisationId,
+                  params.taskId
+                ),
+                UpdateExpression:
+                  "SET #status = :verified, verifiedBy = :actorId, verifiedAt = :nowIso, updatedAt = :nowIso",
+                ConditionExpression:
+                  "attribute_exists(PK) AND #status = :active AND attemptCount = :expectedAttempts AND expiresAt >= :nowIso",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":verified": "VERIFIED",
+                  ":active": "ACTIVE",
+                  ":expectedAttempts": verification.attemptCount,
+                  ":actorId": params.actorId,
+                  ":nowIso": params.nowIso
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: pickupTaskKey(currentTask.organisationId, currentTask.taskId),
+                UpdateExpression:
+                  "SET #status = :delivered, deliveredAt = :nowIso, verifiedBy = :actorId, updatedAt = :nowIso, GSI1SK = :gsi1sk, GSI2SK = :gsi2sk",
+                ConditionExpression:
+                  "attribute_exists(PK) AND #status = :inTransit",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":delivered": "DELIVERED",
+                  ":inTransit": "IN_TRANSIT",
+                  ":actorId": params.actorId,
+                  ":nowIso": params.nowIso,
+                  ":gsi1sk": taskGsi1.GSI1SK,
+                  ":gsi2sk": taskGsi2.GSI2SK
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: allocationKey(
+                  currentAlloc.organisationId,
+                  currentAlloc.allocationId
+                ),
+                UpdateExpression:
+                  "SET #status = :delivered, updatedAt = :nowIso, GSI2SK = :gsi2sk",
+                ConditionExpression: "attribute_exists(PK) AND #status = :pip",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":delivered": "DELIVERED",
+                  ":pip": "PICKUP_IN_PROGRESS",
+                  ":nowIso": params.nowIso,
+                  ":gsi2sk": allocGsi2.GSI2SK
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: shelterRequestKey(request.organisationId, request.requestId),
+                UpdateExpression:
+                  "SET fulfilledQty = :nextFulfilled, #status = :nextReqStatus, updatedAt = :nowIso, GSI2SK = :gsi2sk, GSI3SK = :gsi3sk",
+                ConditionExpression:
+                  "attribute_exists(PK) AND fulfilledQty = :expectedFulfilled AND approvedQty >= :nextFulfilled",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":nextFulfilled": nextFulfilled,
+                  ":expectedFulfilled": request.fulfilledQty,
+                  ":nextReqStatus": nextReqStatus,
+                  ":nowIso": params.nowIso,
+                  ":gsi2sk": reqGsi2.GSI2SK,
+                  ":gsi3sk": reqGsi3.GSI3SK
+                }
+              }
+            },
+            {
+              Update: {
+                TableName: this.tableName,
+                Key: inventoryBalanceKey(
+                  currentTask.organisationId,
+                  currentTask.centreId,
+                  currentTask.category
+                ),
+                UpdateExpression:
+                  "SET inTransit = :nextInTransit, delivered = :nextDelivered, #ver = :nextVer, updatedAt = :nowIso",
+                ConditionExpression:
+                  "attribute_exists(PK) AND #ver = :expectedVer AND inTransit >= :qty",
+                ExpressionAttributeNames: { "#ver": "version" },
+                ExpressionAttributeValues: {
+                  ":nextInTransit": nextBalance.inTransit,
+                  ":nextDelivered": nextBalance.delivered,
+                  ":nextVer": nextBalance.version,
+                  ":expectedVer": balance!.version,
+                  ":qty": currentTask.quantity,
+                  ":nowIso": params.nowIso
+                }
+              }
+            },
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...inventoryMovementKey(
+                    params.movement.organisationId,
+                    params.movement.centreId,
+                    params.movement.category,
+                    params.movement.timestamp,
+                    params.movement.movementId
+                  ),
+                  ...inventoryMovementGsi2Keys({
+                    orgId: params.movement.organisationId,
+                    centreId: params.movement.centreId,
+                    category: params.movement.category,
+                    timestamp: params.movement.timestamp,
+                    movementId: params.movement.movementId
+                  }),
+                  ...params.movement
+                },
+                ConditionExpression: "attribute_not_exists(PK)"
+              }
+            },
+            buildAuditPutItem(this.tableName, params.verifiedAuditEvent),
+            buildIdempotencyPutItem(this.tableName, nextIdemp)
+          ]
+        })
+      );
+
+      return {
+        task: nextTask,
+        allocation: nextAlloc,
+        request: nextRequest,
+        balance: nextBalance
+      };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) {
+          return {
+            task: nextTask,
+            allocation: nextAlloc,
+            request: nextRequest,
+            balance: nextBalance,
+            ...concurrent
+          };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Delivery verification conflicted with a concurrent completion or update."
+        );
+      }
+      throw error;
+    }
   }
 }
 
@@ -4071,7 +5203,20 @@ export function createDynamoRepositories(params: {
     params.tableName,
     idempotency
   );
-  const pickupTasks = new DynamoPickupTaskRepository(docClient, params.tableName);
+  const pickupTasks = new DynamoPickupTaskRepository(
+    docClient,
+    params.tableName,
+    inventory,
+    idempotency
+  );
+  const deliveryVerifications = new DynamoDeliveryVerificationRepository(
+    docClient,
+    params.tableName,
+    pickupTasks,
+    shelterRequests,
+    inventory,
+    idempotency
+  );
   const allocations = new DynamoAllocationRepository(
     docClient,
     params.tableName,
@@ -4101,6 +5246,7 @@ export function createDynamoRepositories(params: {
     shelterRequests,
     allocations,
     pickupTasks,
+    deliveryVerifications,
     audits: new DynamoAuditRepository(docClient, params.tableName),
     idempotency
   };
@@ -4188,7 +5334,15 @@ export function createUnconfiguredRepositories(): ApiRepositories {
     },
     pickupTasks: {
       getById: fail,
-      listByOrganisation: fail
+      listByOrganisation: fail,
+      claimAtomic: fail,
+      releaseAtomic: fail,
+      confirmHandoverAtomic: fail
+    },
+    deliveryVerifications: {
+      getByTaskId: fail,
+      issueOtpAtomic: fail,
+      verifyOtpAndDeliverAtomic: fail
     },
     audits: { record: fail, listByOrgScope: fail },
     idempotency: { get: fail, put: fail }

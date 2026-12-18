@@ -376,9 +376,37 @@ export interface PickupTaskRecord {
   claimedAt?: string;
   claimExpiresAt?: string;
   pickedUpAt?: string;
+  handoverConfirmedBy?: string;
+  handoverNotes?: string;
   deliveredAt?: string;
+  verifiedBy?: string;
   cancelledAt?: string;
   createdAt: string;
+  updatedAt: string;
+}
+
+export const DELIVERY_VERIFICATION_STATUSES = [
+  "ACTIVE",
+  "VERIFIED",
+  "LOCKED"
+] as const;
+export type DeliveryVerificationStatus =
+  (typeof DELIVERY_VERIFICATION_STATUSES)[number];
+
+export interface DeliveryVerificationRecord {
+  taskId: string;
+  organisationId: string;
+  shelterId: string;
+  otpHash: string;
+  issuedBy: string;
+  issuedAt: string;
+  expiresAt: string;
+  attemptCount: number;
+  maxAttempts: number;
+  status: DeliveryVerificationStatus;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  lockedAt?: string;
   updatedAt: string;
 }
 

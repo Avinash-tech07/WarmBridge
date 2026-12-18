@@ -80,3 +80,28 @@ export function useNgoAdminScope(session: AuthenticatedContextState): {
     };
   }, [session.memberships, queryOrgId]);
 }
+
+export function useVolunteerScope(session: AuthenticatedContextState): {
+  orgId: string;
+  authorized: boolean;
+  organisations: string[];
+} {
+  const searchParams = useSearchParams();
+  const queryOrgId = searchParams.get("orgId")?.trim() || undefined;
+
+  return React.useMemo(() => {
+    const volMemberships = (session.memberships ?? []).filter(
+      (m) => m.status === "ACTIVE" && m.role === "VOLUNTEER"
+    );
+    const chosen =
+      (queryOrgId
+        ? volMemberships.find((m) => m.organisationId === queryOrgId)
+        : undefined) ?? volMemberships[0];
+
+    return {
+      orgId: chosen?.organisationId ?? "",
+      authorized: Boolean(chosen),
+      organisations: volMemberships.map((m) => m.organisationId)
+    };
+  }, [session.memberships, queryOrgId]);
+}

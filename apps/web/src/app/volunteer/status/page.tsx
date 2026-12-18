@@ -211,10 +211,21 @@ export default function VolunteerStatusPage() {
                 ) : null}
 
                 {app.status === "APPROVED" ? (
-                  <p className="text-body-sm text-on-success-tint">
-                    Membership active. Blanket pickup and OTP workflows become
-                    available in upcoming logistics milestones.
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-wb-sm rounded-btn border border-success/30 bg-success-tint px-wb-md py-wb-sm">
+                    <p className="text-body-sm text-on-success-tint">
+                      Volunteer membership active. You can now claim available
+                      blanket pickups and confirm deliveries with OTP.
+                    </p>
+                    <Link
+                      href={`/volunteer?orgId=${encodeURIComponent(app.organisationId)}`}
+                      className={buttonVariants({
+                        variant: "secondary",
+                        size: "compact"
+                      })}
+                    >
+                      Open Volunteer Workspace
+                    </Link>
+                  </div>
                 ) : null}
               </Card>
             ))}

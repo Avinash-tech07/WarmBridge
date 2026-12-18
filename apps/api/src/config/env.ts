@@ -10,6 +10,7 @@ export interface ApiEnv {
   dynamoDbTableName?: string;
   uploadBucketName?: string;
   inviteHmacSecret?: string;
+  otpHmacSecret?: string;
 }
 
 function parsePort(raw: string | undefined, fallback: number): number {
@@ -56,6 +57,7 @@ export function loadEnv(): ApiEnv {
     cognitoClientId: parseConfiguredValue(process.env.COGNITO_CLIENT_ID),
     dynamoDbTableName: parseConfiguredValue(process.env.DYNAMODB_TABLE_NAME),
     uploadBucketName: parseConfiguredValue(process.env.UPLOAD_BUCKET_NAME),
-    inviteHmacSecret: parseConfiguredValue(process.env.INVITE_HMAC_SECRET)
+    inviteHmacSecret: parseConfiguredValue(process.env.INVITE_HMAC_SECRET),
+    otpHmacSecret: parseConfiguredValue(process.env.OTP_HMAC_SECRET)
   };
 }

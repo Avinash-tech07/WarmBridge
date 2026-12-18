@@ -3,9 +3,11 @@ import type { ApiRepositories } from "../repositories/contracts.js";
 import { createAuthRouter } from "./auth/auth.routes.js";
 import type { AuthDependencies } from "./auth/cognito.js";
 import { createAllocationsRouter } from "./allocations/allocations.routes.js";
+import { createDeliveriesRouter } from "./deliveries/deliveries.routes.js";
 import { createDonationsRouter } from "./donations/donations.routes.js";
 import { healthRouter } from "./health/health.routes.js";
 import { createInventoryRouter } from "./inventory/inventory.routes.js";
+import { createPickupsRouter } from "./pickups/pickups.routes.js";
 import { createShelterRequestsRouter } from "./requests/shelterRequests.routes.js";
 import { createMembershipsRouter } from "./memberships/memberships.routes.js";
 import { createOrganisationsRouter } from "./organisations/organisations.routes.js";
@@ -25,6 +27,8 @@ export function createApiRouter(deps: {
   repositories: ApiRepositories;
   storage: ObjectStorageAdapter;
   inviteHmacSecret?: string;
+  otpHmacSecret?: string;
+  now?: () => Date;
 }): Router {
   const router = Router();
   router.use(healthRouter);
@@ -114,6 +118,26 @@ export function createApiRouter(deps: {
       shelterRepo: deps.repositories.shelters,
       organisationRepo: deps.repositories.organisations,
       membershipRepo: deps.repositories.memberships
+    })
+  );
+  router.use(
+    createPickupsRouter({
+      verifier: deps.auth.verifier,
+      pickupTaskRepo: deps.repositories.pickupTasks,
+      organisationRepo: deps.repositories.organisations,
+      membershipRepo: deps.repositories.memberships,
+      now: deps.now
+    })
+  );
+  router.use(
+    createDeliveriesRouter({
+      verifier: deps.auth.verifier,
+      pickupTaskRepo: deps.repositories.pickupTasks,
+      deliveryVerificationRepo: deps.repositories.deliveryVerifications,
+      organisationRepo: deps.repositories.organisations,
+      membershipRepo: deps.repositories.memberships,
+      otpHmacSecret: deps.otpHmacSecret,
+      now: deps.now
     })
   );
   return router;

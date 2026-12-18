@@ -12,6 +12,7 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
+  PackageSearch,
   PlusCircle,
   Truck,
   Users,
@@ -130,7 +131,7 @@ export function ShelterSidebar({
   orgId,
   shelterId
 }: {
-  activeRoute: "overview" | "new" | "requests";
+  activeRoute: "overview" | "new" | "requests" | "deliveries" | "history";
   orgId?: string;
   shelterId?: string;
 }) {
@@ -159,6 +160,18 @@ export function ShelterSidebar({
       id: "requests" as const,
       href: `/shelter/requests${qs}`,
       label: "My Requests",
+      icon: ClipboardCheck
+    },
+    {
+      id: "deliveries" as const,
+      href: `/shelter/deliveries${qs}`,
+      label: "Incoming Deliveries",
+      icon: Truck
+    },
+    {
+      id: "history" as const,
+      href: `/shelter/history${qs}`,
+      label: "Delivery History",
       icon: History
     }
   ];
@@ -257,6 +270,83 @@ export function NgoAdminSidebar({
         </Link>
         <nav
           aria-label="NGO Admin navigation"
+          className="flex flex-col gap-wb-xs"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeRoute === item.id;
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-wb-md rounded-btn px-wb-md py-wb-sm text-label-md transition-colors duration-150 ease-out",
+                  active
+                    ? "bg-primary-blue text-on-primary-blue"
+                    : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-primary-blue"
+                )}
+              >
+                <Icon size={ICON_SIZES.ui} aria-hidden="true" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    ),
+    footer: <SidebarFooterActions />
+  };
+}
+
+export function VolunteerSidebar({
+  activeRoute,
+  orgId
+}: {
+  activeRoute: "overview" | "pickups" | "active" | "history";
+  orgId?: string;
+}) {
+  const qs = orgId
+    ? `?${new URLSearchParams({ orgId }).toString()}`
+    : "";
+
+  const navItems = [
+    {
+      id: "overview" as const,
+      href: `/volunteer${qs}`,
+      label: "Overview",
+      icon: LayoutDashboard
+    },
+    {
+      id: "pickups" as const,
+      href: `/volunteer/pickups${qs}`,
+      label: "Available Pickups",
+      icon: PackageSearch
+    },
+    {
+      id: "active" as const,
+      href: `/volunteer${qs}#active-tasks`,
+      label: "Active Tasks",
+      icon: Truck
+    },
+    {
+      id: "history" as const,
+      href: `/volunteer/history${qs}`,
+      label: "Delivery History",
+      icon: History
+    }
+  ];
+
+  return {
+    sidebar: (
+      <div className="flex flex-col gap-wb-xl">
+        <Link href="/" className="flex items-center gap-wb-md px-wb-sm">
+          <WarmBridgeLogoMark size={34} />
+          <span className="font-heading text-title-lg text-primary-blue">
+            WarmBridge
+          </span>
+        </Link>
+        <nav
+          aria-label="Volunteer navigation"
           className="flex flex-col gap-wb-xs"
         >
           {navItems.map((item) => {

@@ -24,6 +24,8 @@ export interface CreateAppOptions {
   repositories?: ApiRepositories;
   storage?: ObjectStorageAdapter;
   inviteHmacSecret?: string;
+  otpHmacSecret?: string;
+  now?: () => Date;
 }
 
 function isApiEnv(value: ApiEnv | CreateAppOptions): value is ApiEnv {
@@ -51,7 +53,12 @@ export function createApp(
   const auth = options.auth ?? createAuthDependencies(env);
   const repositories = options.repositories ?? resolveDefaultRepositories(env);
   const storage = options.storage ?? createStorageAdapter(env);
-  const inviteHmacSecret = options.inviteHmacSecret ?? env.inviteHmacSecret;
+  const inviteHmacSecret =
+    "inviteHmacSecret" in options
+      ? options.inviteHmacSecret
+      : env.inviteHmacSecret;
+  const otpHmacSecret =
+    "otpHmacSecret" in options ? options.otpHmacSecret : env.otpHmacSecret;
 
   const app = express();
 
@@ -65,7 +72,9 @@ export function createApp(
       auth,
       repositories,
       storage,
-      inviteHmacSecret
+      inviteHmacSecret,
+      otpHmacSecret,
+      now: options.now
     })
   );
 

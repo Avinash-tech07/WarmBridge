@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   PackagePlus,
+  Truck,
   UserPlus,
   XCircle
 } from "lucide-react";
@@ -147,7 +148,13 @@ export function CentreSidebar({
   orgId,
   centreId
 }: {
-  activeRoute: "overview" | "incoming" | "walk-in" | "inspect" | "inventory";
+  activeRoute:
+    | "overview"
+    | "incoming"
+    | "walk-in"
+    | "inspect"
+    | "inventory"
+    | "pickups";
   orgId?: string;
   centreId?: string;
 }) {
@@ -189,6 +196,12 @@ export function CentreSidebar({
       href: `/centre/inventory${qs}`,
       label: "Centre Inventory",
       icon: Boxes
+    },
+    {
+      id: "pickups" as const,
+      href: `/centre/pickups${qs}`,
+      label: "Pickup & Handover",
+      icon: Truck
     }
   ];
 

@@ -53,7 +53,9 @@ function resolveMembershipTarget(
     });
     return `/shelter?${qs.toString()}`;
   }
-  if (role === "VOLUNTEER") return "/volunteer/status";
+  if (role === "VOLUNTEER") {
+    return `/volunteer?orgId=${encodeURIComponent(organisationId)}`;
+  }
   return "/donor";
 }
 

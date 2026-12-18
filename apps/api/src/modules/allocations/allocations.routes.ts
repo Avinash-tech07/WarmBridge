@@ -2,14 +2,12 @@ import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import {
   ALLOCATION_STATUSES,
-  PICKUP_TASK_STATUSES,
   type AllocationRecord,
   type AllocationStatus,
   type AuditEventRecord,
   type IdempotencyRecord,
   type InventoryMovementRecord,
-  type PickupTaskRecord,
-  type PickupTaskStatus
+  type PickupTaskRecord
 } from "../../domain/types.js";
 import {
   computeRequestHash,
@@ -98,19 +96,6 @@ function parseOptionalAllocationStatus(
     throw new AppError(400, "VALIDATION_ERROR", "Invalid allocation status.");
   }
   return value as AllocationStatus;
-}
-
-function parseOptionalPickupStatus(
-  value: unknown
-): PickupTaskStatus | undefined {
-  if (value === undefined || value === "") return undefined;
-  if (
-    typeof value !== "string" ||
-    !PICKUP_TASK_STATUSES.includes(value as PickupTaskStatus)
-  ) {
-    throw new AppError(400, "VALIDATION_ERROR", "Invalid pickup task status.");
-  }
-  return value as PickupTaskStatus;
 }
 
 function buildAuditEvent(params: {
@@ -602,46 +587,6 @@ export function createAllocationsRouter(deps: {
             request: result.request
           }
         });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-
-  // 5. Read-only pickup tasks listing (NGO_ADMIN, CENTRE_MANAGER, SHELTER_MANAGER).
-  //    Claim/release/handover/OTP routes belong to Phase 7.
-  router.get(
-    "/pickups",
-    requireAuth(deps.verifier),
-    requireMembership({
-      membershipRepo: deps.membershipRepo,
-      organisationRepo: deps.organisationRepo,
-      allowedRoles: ["NGO_ADMIN", "CENTRE_MANAGER", "SHELTER_MANAGER"]
-    }),
-    async (req, res, next) => {
-      try {
-        const rbac = req as RbacRequest;
-        if (!rbac.orgContext) {
-          throw new AppError(403, "FORBIDDEN", "Organisation access denied.");
-        }
-        const orgId = rbac.orgContext.organisation.organisationId;
-        const pagination = parsePaginationQuery(req.query);
-        const status = parseOptionalPickupStatus(req.query.status);
-        const role = rbac.orgContext.membership.role;
-
-        const items = await deps.pickupTaskRepo.listByOrganisation(orgId, {
-          status,
-          centreId:
-            role === "CENTRE_MANAGER"
-              ? rbac.orgContext.membership.scopeId
-              : undefined,
-          shelterId:
-            role === "SHELTER_MANAGER"
-              ? rbac.orgContext.membership.scopeId
-              : undefined
-        });
-
-        res.status(200).json({ data: paginateItems(items, pagination) });
       } catch (error) {
         next(error);
       }

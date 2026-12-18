@@ -19,6 +19,7 @@ import type {
   OrganisationStatus,
   PickupTaskRecord,
   PickupTaskStatus,
+  DeliveryVerificationRecord,
   Role,
   ShelterRecord,
   ShelterRequestRecord,
@@ -362,6 +363,32 @@ export interface AllocationRepository {
   }): Promise<AllocationCommitResult>;
 }
 
+export interface PickupTaskMutationResult {
+  task: PickupTaskRecord;
+  replayed?: boolean;
+  storedStatusCode?: number;
+  storedResponseBody?: unknown;
+}
+
+export interface PickupHandoverResult {
+  task: PickupTaskRecord;
+  allocation: AllocationRecord;
+  balance: InventoryBalanceRecord;
+  replayed?: boolean;
+  storedStatusCode?: number;
+  storedResponseBody?: unknown;
+}
+
+export interface DeliveryVerifyResult {
+  task: PickupTaskRecord;
+  allocation: AllocationRecord;
+  request: ShelterRequestRecord;
+  balance: InventoryBalanceRecord;
+  replayed?: boolean;
+  storedStatusCode?: number;
+  storedResponseBody?: unknown;
+}
+
 export interface PickupTaskRepository {
   getById(
     organisationId: string,
@@ -376,6 +403,67 @@ export interface PickupTaskRepository {
       volunteerId?: string;
     }
   ): Promise<PickupTaskRecord[]>;
+  claimAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    volunteerId: string;
+    nowIso: string;
+    claimExpiresAt: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PickupTaskMutationResult>;
+  releaseAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    actorId: string;
+    allowAnyClaimingVolunteer: boolean;
+    reason?: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PickupTaskMutationResult>;
+  confirmHandoverAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    expectedCentreId: string;
+    actorId: string;
+    handoverNotes?: string;
+    nowIso: string;
+    movement: InventoryMovementRecord;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<PickupHandoverResult>;
+}
+
+export interface DeliveryVerificationRepository {
+  getByTaskId(
+    organisationId: string,
+    taskId: string
+  ): Promise<DeliveryVerificationRecord | null>;
+  issueOtpAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    volunteerId: string;
+    otpHash: string;
+    nowIso: string;
+    expiresAt: string;
+    cooldownMs: number;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<{ verification: DeliveryVerificationRecord }>;
+  verifyOtpAndDeliverAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    expectedShelterId: string;
+    actorId: string;
+    candidateOtpHash: string;
+    timingSafeMatch: (candidateHex: string, storedHex: string) => boolean;
+    nowIso: string;
+    movement: InventoryMovementRecord;
+    verifiedAuditEvent: AuditEventRecord;
+    failedAuditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<DeliveryVerifyResult>;
 }
 
 export interface ApiRepositories {
@@ -392,6 +480,7 @@ export interface ApiRepositories {
   shelterRequests: ShelterRequestRepository;
   allocations: AllocationRepository;
   pickupTasks: PickupTaskRepository;
+  deliveryVerifications: DeliveryVerificationRepository;
   audits: AuditRepository;
   idempotency: IdempotencyRepository;
 }

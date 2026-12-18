@@ -272,3 +272,80 @@ export function applyReleaseReservedInventoryDelta(
   assertInventoryInvariant(next);
   return next;
 }
+
+/**
+ * Transitions reserved centre stock into transit on confirmed physical handover
+ * to the assigned volunteer (reserved -> inTransit).
+ */
+export function applyHandoverInventoryDelta(
+  current: InventoryBalanceRecord | null,
+  params: {
+    qty: number;
+    nowIso: string;
+  }
+): InventoryBalanceRecord {
+  if (!current) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      "Inventory balance record was not found for handover."
+    );
+  }
+  assertInventoryInvariant(current);
+
+  if (current.reserved < params.qty) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      `Reserved stock (${current.reserved}) is insufficient for handover of ${params.qty} blankets.`
+    );
+  }
+
+  const next: InventoryBalanceRecord = {
+    ...current,
+    reserved: current.reserved - params.qty,
+    inTransit: current.inTransit + params.qty,
+    version: current.version + 1,
+    updatedAt: params.nowIso
+  };
+  assertInventoryInvariant(next);
+  return next;
+}
+
+/**
+ * Completes OTP-verified physical delivery at the shelter (inTransit -> delivered).
+ */
+export function applyDeliveryInventoryDelta(
+  current: InventoryBalanceRecord | null,
+  params: {
+    qty: number;
+    nowIso: string;
+  }
+): InventoryBalanceRecord {
+  if (!current) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      "Inventory balance record was not found for delivery verification."
+    );
+  }
+  assertInventoryInvariant(current);
+
+  if (current.inTransit < params.qty) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      `In-transit stock (${current.inTransit}) is insufficient to complete delivery of ${params.qty} blankets.`
+    );
+  }
+
+  const next: InventoryBalanceRecord = {
+    ...current,
+    inTransit: current.inTransit - params.qty,
+    delivered: current.delivered + params.qty,
+    version: current.version + 1,
+    updatedAt: params.nowIso
+  };
+  assertInventoryInvariant(next);
+  return next;
+}

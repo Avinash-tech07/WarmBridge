@@ -372,3 +372,25 @@ export function pickupTaskGsi2Keys(params: {
     GSI2SK: `${params.status}#${params.createdAt}#${params.taskId}`
   };
 }
+
+export function pickupTaskGsi1Keys(params: {
+  volunteerId: string;
+  status: PickupTaskStatus;
+  createdAt: string;
+  taskId: string;
+}): { GSI1PK: string; GSI1SK: string } {
+  return {
+    GSI1PK: `USER#${params.volunteerId}`,
+    GSI1SK: `TASK#${params.status}#${params.createdAt}#${params.taskId}`
+  };
+}
+
+export function deliveryVerificationKey(
+  orgId: string,
+  taskId: string
+): { PK: string; SK: string } {
+  return {
+    PK: `ORG#${orgId}`,
+    SK: `VERIFY#${taskId}`
+  };
+}
