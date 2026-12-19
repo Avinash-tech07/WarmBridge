@@ -1,4 +1,4 @@
-import { normalizeApiBaseUrl, publicEnv } from "./env";
+import { publicEnv } from "./env";
 
 export interface ApiEnvelopeSuccess<T> {
   data: T;
@@ -112,9 +112,12 @@ export function buildApiUrl(
   path: string,
   baseUrl: string = publicEnv.apiBaseUrl
 ): string {
-  const normalizedBase = normalizeApiBaseUrl(baseUrl);
+  const trimmed = baseUrl.trim().replace(/\/+$/, "");
+  if (!trimmed) {
+    return "";
+  }
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  return `${normalizedBase}${normalizedPath}`;
+  return `${trimmed}${normalizedPath}`;
 }
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -219,8 +222,18 @@ export async function apiRequest<T>(
         }, timeoutMs)
       : undefined;
 
+  const resolvedUrl = buildApiUrl(path, baseUrl);
+  if (!resolvedUrl) {
+    throw new ApiError({
+      status: 0,
+      code: "BACKEND_NOT_CONFIGURED",
+      message:
+        "Backend not connected yet. Configure NEXT_PUBLIC_API_BASE_URL after AWS API deployment."
+    });
+  }
+
   try {
-    const response = await fetchImpl(buildApiUrl(path, baseUrl), {
+    const response = await fetchImpl(resolvedUrl, {
       method,
       headers: {
         Accept: "application/json",

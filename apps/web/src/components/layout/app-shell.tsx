@@ -19,7 +19,7 @@ export function AppShell({ children, headerRight }: AppShellProps) {
         rightSlot={
           headerRight ?? (
             <span className="text-label-sm uppercase tracking-wider text-light-on-surface-muted">
-              Phase 3 Design System
+              WarmBridge Platform
             </span>
           )
         }
@@ -40,8 +40,8 @@ interface DashboardShellProps {
 
 /**
  * Reusable authenticated dashboard layout foundation (256px desktop sidebar,
- * 288px mobile drawer, 80px desktop / 64px mobile header). Role navigation and
- * auth gating will plug into this shell in Phase 4+.
+ * 288px mobile drawer, 80px desktop / 64px mobile header) with role navigation
+ * and auth session headers.
  */
 export function DashboardShell({
   sidebar,

@@ -19,7 +19,11 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "WarmBridge — Winter Relief Coordination",
   description:
-    "Auditable winter-relief coordination connecting donors, collection centres, NGOs, shelters, and volunteers."
+    "Auditable winter-relief coordination connecting donors, collection centres, NGOs, shelters, and volunteers.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: ["/icon.svg"]
+  }
 };
 
 export default function RootLayout({

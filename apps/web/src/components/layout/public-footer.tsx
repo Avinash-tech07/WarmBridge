@@ -87,12 +87,12 @@ export function PublicFooter() {
                 </Link>
               </li>
               <li>
-                <a
-                  href="#role-financial"
+                <Link
+                  href="/donor/donate-money"
                   className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
                 >
                   Donate Money (Test Mode)
-                </a>
+                </Link>
               </li>
             </ul>
           </div>
@@ -129,8 +129,8 @@ export function PublicFooter() {
 
         <div className="flex flex-col items-start justify-between gap-wb-sm sm:flex-row sm:items-center">
           <p className="text-body-sm text-berry-tint">
-            WarmBridge Winter-Relief Coordination Platform. Operational sign-in,
-            pledges, and test payments open in Phase 4+.
+            WarmBridge — Blankets-only winter-relief platform with a separate
+            Razorpay Test Mode financial donation workflow.
           </p>
           <p className="text-body-sm text-berry-tint">
             Winter Relief, Reimagined.

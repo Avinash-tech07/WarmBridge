@@ -311,17 +311,18 @@ export default function LandingPage() {
                   Choose How You Participate
                 </h2>
                 <p className="text-body-md text-light-on-surface-muted">
-                  Every role operates under strict server-enforced RBAC
-                  isolation. Donor pledges, NGO onboarding, volunteer
-                  applications, and centre intake are ready once your backend
-                  environment is configured.
+                  Application workflows are implemented locally under strict
+                  server-enforced RBAC isolation — covering onboarding, blanket
+                  pledges and inspection, shelter allocations, volunteer pickup
+                  with 6-digit OTP delivery, and Razorpay Test Mode donations.
+                  Real authenticated operations require live AWS configuration.
                 </p>
               </div>
 
               <AlertBanner
                 tone="info"
                 icon={Info}
-                title="Onboarding & Physical Donation Flows Active — Live Operations Require Configured Backend"
+                title="Workflows Implemented Locally — Live Operations Require Configured AWS Backend"
               >
                 <Link
                   href="/register"
@@ -343,9 +344,16 @@ export default function LandingPage() {
                 >
                   NGO applications
                 </Link>
-                , and collection-centre stock workflows require configured AWS
-                Cognito and API endpoints. Shelter allocations, OTP delivery,
-                and Razorpay Test Mode follow next.
+                , and{" "}
+                <Link
+                  href="/donor/donate-money"
+                  className="font-semibold underline underline-offset-2"
+                >
+                  Razorpay Test Mode donations
+                </Link>{" "}
+                are implemented and tested offline. Live authenticated actions
+                and checkout require AWS Cognito, API Gateway, DynamoDB, and
+                test payment configuration.
               </AlertBanner>
 
               <div className="grid grid-cols-1 gap-wb-base md:grid-cols-2 lg:grid-cols-4 lg:gap-wb-lg">
@@ -370,10 +378,7 @@ export default function LandingPage() {
                           >
                             <Icon size={ICON_SIZES.feature} aria-hidden="true" />
                           </div>
-                          <StatusPill
-                            tone={card.id === "role-financial" ? "neutral" : "primary"}
-                            label={card.id === "role-financial" ? "Upcoming" : "Active Flow"}
-                          />
+                          <StatusPill tone="primary" label="Active Flow" />
                         </div>
 
                         <div className="flex flex-col gap-wb-sm">

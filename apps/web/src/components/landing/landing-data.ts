@@ -31,7 +31,7 @@ export interface ImpactMetricItem {
 }
 
 /**
- * Honest baseline values (0 live records prior to Phase 4-9 backend deployment).
+ * Honest baseline values (0 live records while cloud backend is unconfigured).
  * No fabricated impact figures.
  */
 export const impactMetrics: ImpactMetricItem[] = [
@@ -158,7 +158,8 @@ export const roleActionCards: RoleActionCard[] = [
     title: "Become a Volunteer",
     description:
       "Apply with an approved NGO to claim pickup tasks and transport allocated blankets to shelters.",
-    readinessNote: "Volunteer applications active; pickup claiming opens next",
+    readinessNote:
+      "Application, pickup claiming & OTP handover ready (requires backend config)",
     ctaLabel: "Apply as Volunteer",
     ctaHref: "/volunteer/apply",
     icon: Car,
@@ -181,10 +182,10 @@ export const roleActionCards: RoleActionCard[] = [
     id: "role-financial",
     title: "Donate Money",
     description:
-      "Contribute simulated INR support via Razorpay Test Mode, tracked in a separate financial ledger.",
-    readinessNote: "Test Mode only (opens in Phase 8) — never alters stock",
-    ctaLabel: "See Ledger Isolation",
-    ctaHref: "#trust",
+      "Razorpay Test Mode donation flow is implemented (Razorpay Test Mode — No Real Money, separate from blanket stock). Checkout becomes available after secure backend and test credentials are connected.",
+    readinessNote: "Razorpay Test Mode — No Real Money (separate from stock)",
+    ctaLabel: "Donate Money (Test Mode)",
+    ctaHref: "/donor/donate-money",
     icon: Coins,
     iconBoxClass: "bg-berry-tint text-deep-berry",
     ctaVariant: "berry"

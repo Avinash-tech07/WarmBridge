@@ -5,6 +5,7 @@ import {
   buildApiUrl,
   fetchHealthStatus
 } from "../src/lib/api-client";
+import { resolvePublicEnv } from "../src/lib/env";
 
 test("buildApiUrl normalizes trailing slashes and missing leading path slashes", () => {
   assert.equal(
@@ -126,4 +127,50 @@ test("fetchHealthStatus rejects malformed /health payloads instead of returning 
       return true;
     }
   );
+});
+
+test("resolvePublicEnv never falls back to localhost in production when NEXT_PUBLIC_API_BASE_URL is unset", () => {
+  const prodUnconfigured = resolvePublicEnv({}, { nodeEnv: "production" });
+  assert.equal(prodUnconfigured.apiBaseUrl, "");
+  assert.equal(prodUnconfigured.isApiConfigured, false);
+
+  const prodPlaceholder = resolvePublicEnv(
+    { NEXT_PUBLIC_API_BASE_URL: "replace-with-api-url" },
+    { nodeEnv: "production" }
+  );
+  assert.equal(prodPlaceholder.apiBaseUrl, "");
+  assert.equal(prodPlaceholder.isApiConfigured, false);
+
+  const prodConfigured = resolvePublicEnv(
+    { NEXT_PUBLIC_API_BASE_URL: "https://api.warmbridge.test///" },
+    { nodeEnv: "production" }
+  );
+  assert.equal(prodConfigured.apiBaseUrl, "https://api.warmbridge.test");
+  assert.equal(prodConfigured.isApiConfigured, true);
+
+  const devDefault = resolvePublicEnv({}, { nodeEnv: "development" });
+  assert.equal(devDefault.apiBaseUrl, "http://localhost:4000");
+  assert.equal(devDefault.isApiConfigured, true);
+});
+
+test("fetchHealthStatus fails cleanly with BACKEND_NOT_CONFIGURED without calling fetch when baseUrl is empty", async () => {
+  let fetchCalled = false;
+  await assert.rejects(
+    () =>
+      fetchHealthStatus({
+        baseUrl: "",
+        fetchImpl: async () => {
+          fetchCalled = true;
+          throw new Error("Should not call fetch when backend URL is missing");
+        }
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof ApiError);
+      assert.equal(error.status, 0);
+      assert.equal(error.code, "BACKEND_NOT_CONFIGURED");
+      assert.match(error.message, /Backend not connected yet/);
+      return true;
+    }
+  );
+  assert.equal(fetchCalled, false);
 });

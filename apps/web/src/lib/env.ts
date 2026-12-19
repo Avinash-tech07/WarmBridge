@@ -1,17 +1,12 @@
 export interface PublicEnvConfig {
   apiBaseUrl: string;
+  isApiConfigured?: boolean;
   awsRegion: string;
   cognitoUserPoolId?: string;
   cognitoClientId?: string;
   isCognitoConfigured: boolean;
   razorpayKeyId?: string;
   isRazorpayConfigured?: boolean;
-}
-
-export function normalizeApiBaseUrl(rawUrl?: string): string {
-  const trimmed = rawUrl?.trim();
-  const base = trimmed && trimmed.length > 0 ? trimmed : "http://localhost:4000";
-  return base.replace(/\/+$/, "");
 }
 
 function parseConfiguredPublicValue(raw?: string): string | undefined {
@@ -24,6 +19,23 @@ function parseConfiguredPublicValue(raw?: string): string | undefined {
     return undefined;
   }
   return value;
+}
+
+export function normalizeApiBaseUrl(
+  rawUrl?: string,
+  options?: { nodeEnv?: string }
+): string {
+  const configured = parseConfiguredPublicValue(rawUrl);
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+
+  const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV;
+  if (nodeEnv === "production") {
+    return "";
+  }
+
+  return "http://localhost:4000";
 }
 
 function parseRazorpayTestKeyId(raw?: string): string | undefined {
@@ -51,8 +63,13 @@ export function resolvePublicEnv(
       process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID,
     NEXT_PUBLIC_COGNITO_CLIENT_ID: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID,
     NEXT_PUBLIC_RAZORPAY_KEY_ID: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID
-  }
+  },
+  options?: { nodeEnv?: string }
 ): PublicEnvConfig {
+  const apiBaseUrl = normalizeApiBaseUrl(
+    envSource.NEXT_PUBLIC_API_BASE_URL,
+    options
+  );
   const cognitoUserPoolId = parseCognitoUserPoolId(
     envSource.NEXT_PUBLIC_COGNITO_USER_POOL_ID
   );
@@ -64,7 +81,8 @@ export function resolvePublicEnv(
   );
 
   return {
-    apiBaseUrl: normalizeApiBaseUrl(envSource.NEXT_PUBLIC_API_BASE_URL),
+    apiBaseUrl,
+    isApiConfigured: Boolean(apiBaseUrl),
     awsRegion:
       parseConfiguredPublicValue(envSource.NEXT_PUBLIC_AWS_REGION) ??
       "ap-south-1",

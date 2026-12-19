@@ -11,8 +11,10 @@ import { ICON_SIZES } from "@/components/shared/icon";
 import { StatusPill } from "@/components/shared/status-pill";
 import { Button } from "@/components/ui/button";
 import { ApiError, fetchHealthStatus } from "@/lib/api-client";
+import { publicEnv } from "@/lib/env";
 
 type ConnectivityState =
+  | { status: "unconfigured" }
   | { status: "checking" }
   | { status: "connected"; checkedTimestamp: string }
   | { status: "unavailable"; errorMessage: string };
@@ -35,6 +37,10 @@ async function probeBackendHealth(
   } catch (error) {
     if (signal.aborted) return null;
 
+    if (error instanceof ApiError && error.code === "BACKEND_NOT_CONFIGURED") {
+      return { status: "unconfigured" };
+    }
+
     return {
       status: "unavailable",
       errorMessage:
@@ -46,12 +52,18 @@ async function probeBackendHealth(
 }
 
 export function ApiConnectivityStatus() {
-  const [state, setState] = React.useState<ConnectivityState>({
-    status: "checking"
-  });
+  const apiConfigured = Boolean(publicEnv.isApiConfigured);
+  const [state, setState] = React.useState<ConnectivityState>(() =>
+    apiConfigured ? { status: "checking" } : { status: "unconfigured" }
+  );
   const activeControllerRef = React.useRef<AbortController | null>(null);
 
   const handleRecheck = React.useCallback(() => {
+    if (!apiConfigured) {
+      setState({ status: "unconfigured" });
+      return;
+    }
+
     activeControllerRef.current?.abort();
     const controller = new AbortController();
     activeControllerRef.current = controller;
@@ -60,9 +72,11 @@ export function ApiConnectivityStatus() {
     void probeBackendHealth(controller.signal).then((nextState) => {
       if (nextState) setState(nextState);
     });
-  }, []);
+  }, [apiConfigured]);
 
   React.useEffect(() => {
+    if (!apiConfigured) return;
+
     const controller = new AbortController();
     activeControllerRef.current = controller;
 
@@ -73,7 +87,7 @@ export function ApiConnectivityStatus() {
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [apiConfigured]);
 
   return (
     <div
@@ -87,7 +101,13 @@ export function ApiConnectivityStatus() {
           <span className="text-label-md text-light-on-surface">
             API Connectivity (<code className="font-mono">GET /health</code>)
           </span>
-          {state.status === "checking" ? (
+          {state.status === "unconfigured" ? (
+            <StatusPill
+              tone="amber"
+              icon={AlertTriangle}
+              label="Backend not connected yet"
+            />
+          ) : state.status === "checking" ? (
             <StatusPill
               tone="amber"
               icon={Activity}
@@ -108,7 +128,13 @@ export function ApiConnectivityStatus() {
           )}
         </div>
 
-        {state.status === "checking" ? (
+        {state.status === "unconfigured" ? (
+          <p className="text-body-sm text-light-on-surface-muted">
+            Backend not connected yet. Live API responses activate once{" "}
+            <code className="font-mono">NEXT_PUBLIC_API_BASE_URL</code> points to
+            the deployed AWS API.
+          </p>
+        ) : state.status === "checking" ? (
           <p className="text-body-sm text-light-on-surface-muted">
             Contacting backend health endpoint...
           </p>
@@ -132,11 +158,17 @@ export function ApiConnectivityStatus() {
         variant="outline"
         size="compact"
         onClick={handleRecheck}
-        disabled={state.status === "checking"}
+        disabled={state.status === "checking" || state.status === "unconfigured"}
         className="w-full shrink-0 gap-wb-xs sm:w-auto"
       >
         <RefreshCw size={ICON_SIZES.badge} aria-hidden="true" />
-        <span>{state.status === "checking" ? "Checking..." : "Recheck"}</span>
+        <span>
+          {state.status === "unconfigured"
+            ? "Awaiting AWS URL"
+            : state.status === "checking"
+              ? "Checking..."
+              : "Recheck"}
+        </span>
       </Button>
     </div>
   );

@@ -24,17 +24,31 @@ import { StatusPill } from "@/components/shared/status-pill";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { PublicCentreSummary } from "@/lib/donations-api";
+import { publicEnv } from "@/lib/env";
 import { fetchFilteredPublicCentres } from "@/lib/platform-api";
 
 export default function PublicCentresDirectoryPage() {
+  const apiConfigured = Boolean(publicEnv.isApiConfigured);
   const [centres, setCentres] = React.useState<PublicCentreSummary[]>([]);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [cityFilter, setCityFilter] = React.useState("");
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
+  const [loading, setLoading] = React.useState(apiConfigured);
+  const [error, setError] = React.useState<string | null>(() =>
+    apiConfigured
+      ? null
+      : "Backend not connected yet. Public collection centre listings become live once NEXT_PUBLIC_API_BASE_URL points to the deployed WarmBridge AWS API."
+  );
 
   const loadDirectory = React.useCallback(
     async (q?: string, city?: string) => {
+      if (!apiConfigured) {
+        setCentres([]);
+        setError(
+          "Backend not connected yet. Public collection centre listings become live once NEXT_PUBLIC_API_BASE_URL points to the deployed WarmBridge AWS API."
+        );
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
@@ -55,10 +69,11 @@ export default function PublicCentresDirectoryPage() {
         setLoading(false);
       }
     },
-    []
+    [apiConfigured]
   );
 
   React.useEffect(() => {
+    if (!apiConfigured) return;
     let active = true;
     void fetchFilteredPublicCentres({ limit: 60 }).then(
       (res) => {
@@ -81,7 +96,7 @@ export default function PublicCentresDirectoryPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [apiConfigured]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
