@@ -2985,10 +2985,14 @@ function mapDeliveryVerificationItem(
     taskId: String(item.taskId),
     organisationId: String(item.organisationId),
     shelterId: String(item.shelterId),
-    otpHash: String(item.otpHash),
-    issuedBy: String(item.issuedBy),
-    issuedAt: String(item.issuedAt),
-    expiresAt: String(item.expiresAt),
+    otpHash: typeof item.otpHash === "string" ? item.otpHash : undefined,
+    requestedBy:
+      typeof item.requestedBy === "string" ? item.requestedBy : undefined,
+    requestedAt:
+      typeof item.requestedAt === "string" ? item.requestedAt : undefined,
+    issuedBy: typeof item.issuedBy === "string" ? item.issuedBy : undefined,
+    issuedAt: typeof item.issuedAt === "string" ? item.issuedAt : undefined,
+    expiresAt: typeof item.expiresAt === "string" ? item.expiresAt : undefined,
     attemptCount: Number(item.attemptCount),
     maxAttempts: Number(item.maxAttempts),
     status: String(item.status) as DeliveryVerificationStatus,
@@ -4015,29 +4019,28 @@ export class DynamoDeliveryVerificationRepository
     return res.Item ? mapDeliveryVerificationItem(res.Item) : null;
   }
 
-  async issueOtpAtomic(params: {
+  async requestOtpAtomic(params: {
     organisationId: string;
     taskId: string;
     volunteerId: string;
-    otpHash: string;
     nowIso: string;
-    expiresAt: string;
-    cooldownMs: number;
     auditEvent: AuditEventRecord;
     idempotency: IdempotencyRecord;
-  }): Promise<{ verification: DeliveryVerificationRecord }> {
-    const priorIdemp = await this.idempotencyRepo.get({
-      actorId: params.idempotency.actorId,
-      orgScope: params.idempotency.orgScope,
-      operation: params.idempotency.operation,
-      idempotencyKey: params.idempotency.idempotencyKey
-    });
-    if (priorIdemp) {
-      throw new AppError(
-        409,
-        "CONFLICT",
-        "One-time delivery code was already issued for this request key; use a fresh Idempotency-Key if reissuing."
-      );
+  }): Promise<{
+    verification: DeliveryVerificationRecord;
+    replayed?: boolean;
+    storedStatusCode?: number;
+    storedResponseBody?: unknown;
+  }> {
+    const replay = await resolveIdempotentReplayHelper(
+      this.idempotencyRepo,
+      params.idempotency
+    );
+    if (replay) {
+      return {
+        verification: {} as DeliveryVerificationRecord,
+        ...replay
+      };
     }
 
     const task = await this.taskRepo.getById(params.organisationId, params.taskId);
@@ -4048,14 +4051,21 @@ export class DynamoDeliveryVerificationRepository
       throw new AppError(
         403,
         "FORBIDDEN",
-        "Only the assigned volunteer can request a delivery verification code."
+        "Only the assigned volunteer can request a delivery OTP."
+      );
+    }
+    if (task.status === "DELIVERED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Delivery has already been completed."
       );
     }
     if (task.status !== "IN_TRANSIT") {
       throw new AppError(
         409,
         "CONFLICT",
-        "Delivery verification code can only be issued after physical centre handover (IN_TRANSIT)."
+        "Delivery OTP can only be requested after physical centre handover (IN_TRANSIT)."
       );
     }
 
@@ -4068,37 +4078,107 @@ export class DynamoDeliveryVerificationRepository
           "Delivery has already been verified."
         );
       }
-      if (existing.status === "LOCKED" || existing.attemptCount >= existing.maxAttempts) {
+      if (
+        existing.status === "LOCKED" ||
+        existing.attemptCount >= existing.maxAttempts
+      ) {
         throw new AppError(
           429,
           "OTP_LOCKED",
           "Delivery verification is locked after maximum failed attempts."
         );
       }
-      const nowMs = Date.parse(params.nowIso);
-      const expMs = Date.parse(existing.expiresAt);
-      const issuedMs = Date.parse(existing.issuedAt);
-      if (nowMs < expMs && nowMs - issuedMs < params.cooldownMs) {
-        throw new AppError(
-          429,
-          "RATE_LIMITED",
-          "A delivery code was recently issued. Please wait before requesting a replacement."
+    }
+
+    const hasUnexpiredActive =
+      existing?.status === "ACTIVE" &&
+      Boolean(existing.expiresAt) &&
+      params.nowIso <= existing.expiresAt!;
+
+    if (existing && (existing.status === "REQUESTED" || hasUnexpiredActive)) {
+      const responsePayload = {
+        data: {
+          taskId: existing.taskId,
+          status: existing.status,
+          requestedBy: existing.requestedBy ?? params.volunteerId,
+          requestedAt: existing.requestedAt ?? existing.updatedAt,
+          ...(hasUnexpiredActive && existing.expiresAt
+            ? { expiresAt: existing.expiresAt }
+            : {})
+        }
+      };
+      try {
+        await this.docClient.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              {
+                ConditionCheck: {
+                  TableName: this.tableName,
+                  Key: pickupTaskKey(params.organisationId, params.taskId),
+                  ConditionExpression:
+                    "attribute_exists(PK) AND #status = :inTransit AND volunteerId = :volId",
+                  ExpressionAttributeNames: { "#status": "status" },
+                  ExpressionAttributeValues: {
+                    ":inTransit": "IN_TRANSIT",
+                    ":volId": params.volunteerId
+                  }
+                }
+              },
+              {
+                ConditionCheck: {
+                  TableName: this.tableName,
+                  Key: deliveryVerificationKey(
+                    params.organisationId,
+                    params.taskId
+                  ),
+                  ConditionExpression:
+                    "attribute_exists(PK) AND #status = :expectedStatus",
+                  ExpressionAttributeNames: { "#status": "status" },
+                  ExpressionAttributeValues: {
+                    ":expectedStatus": existing.status
+                  }
+                }
+              },
+              buildIdempotencyPutItem(this.tableName, {
+                ...params.idempotency,
+                statusCode: 200,
+                responseBody: responsePayload
+              })
+            ]
+          })
         );
+      } catch (error) {
+        if (isTransactionConflict(error)) {
+          throw new AppError(
+            409,
+            "CONFLICT",
+            "Delivery verification state changed concurrently."
+          );
+        }
+        throw error;
       }
+      return { verification: existing };
     }
 
     const nextVerification: DeliveryVerificationRecord = {
       taskId: params.taskId,
       organisationId: params.organisationId,
       shelterId: task.shelterId,
-      otpHash: params.otpHash,
-      issuedBy: params.volunteerId,
-      issuedAt: params.nowIso,
-      expiresAt: params.expiresAt,
+      requestedBy: params.volunteerId,
+      requestedAt: params.nowIso,
       attemptCount: 0,
       maxAttempts: 5,
-      status: "ACTIVE",
+      status: "REQUESTED",
       updatedAt: params.nowIso
+    };
+
+    const responsePayload = {
+      data: {
+        taskId: nextVerification.taskId,
+        status: nextVerification.status,
+        requestedBy: nextVerification.requestedBy,
+        requestedAt: nextVerification.requestedAt
+      }
     };
 
     try {
@@ -4129,14 +4209,211 @@ export class DynamoDeliveryVerificationRepository
                   ...nextVerification
                 },
                 ConditionExpression: existing
-                  ? "attribute_exists(PK) AND #status = :active"
+                  ? "attribute_exists(PK) AND #status = :active AND updatedAt = :expectedUpdatedAt"
                   : "attribute_not_exists(PK)",
                 ...(existing
                   ? {
                       ExpressionAttributeNames: { "#status": "status" },
-                      ExpressionAttributeValues: { ":active": "ACTIVE" }
+                      ExpressionAttributeValues: {
+                        ":active": "ACTIVE",
+                        ":expectedUpdatedAt": existing.updatedAt
+                      }
                     }
                   : {})
+              }
+            },
+            buildAuditPutItem(this.tableName, params.auditEvent),
+            buildIdempotencyPutItem(this.tableName, {
+              ...params.idempotency,
+              statusCode: 200,
+              responseBody: responsePayload
+            })
+          ]
+        })
+      );
+      return { verification: nextVerification };
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const concurrent = await resolveIdempotentReplayHelper(
+          this.idempotencyRepo,
+          params.idempotency
+        );
+        if (concurrent) {
+          return {
+            verification: nextVerification,
+            ...concurrent
+          };
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Delivery verification state changed concurrently."
+        );
+      }
+      throw error;
+    }
+  }
+
+  async generateOtpAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    shelterId: string;
+    shelterManagerId: string;
+    otpHash: string;
+    nowIso: string;
+    expiresAt: string;
+    cooldownMs: number;
+    regenerate?: boolean;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<{ verification: DeliveryVerificationRecord; regenerated: boolean }> {
+    const priorIdemp = await this.idempotencyRepo.get({
+      actorId: params.idempotency.actorId,
+      orgScope: params.idempotency.orgScope,
+      operation: params.idempotency.operation,
+      idempotencyKey: params.idempotency.idempotencyKey
+    });
+    if (priorIdemp) {
+      if (priorIdemp.requestHash !== params.idempotency.requestHash) {
+        throw new AppError(
+          409,
+          "IDEMPOTENCY_CONFLICT",
+          "Idempotency-Key was reused with a different request payload."
+        );
+      }
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "One-time delivery OTP was already generated for this request key; use a fresh Idempotency-Key to regenerate."
+      );
+    }
+
+    const task = await this.taskRepo.getById(params.organisationId, params.taskId);
+    if (!task) {
+      throw new AppError(404, "NOT_FOUND", "Delivery task not found.");
+    }
+    if (task.shelterId !== params.shelterId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Only an active manager of the destination shelter can generate a delivery OTP."
+      );
+    }
+    if (task.status === "DELIVERED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Delivery has already been completed."
+      );
+    }
+    if (task.status !== "IN_TRANSIT" || !task.volunteerId) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Delivery OTP can only be generated after physical centre handover (IN_TRANSIT)."
+      );
+    }
+
+    const existing = await this.getByTaskId(params.organisationId, params.taskId);
+    if (!existing) {
+      throw new AppError(
+        409,
+        "OTP_NOT_REQUESTED",
+        "The assigned volunteer must arrive and request a delivery OTP before you can generate one."
+      );
+    }
+    if (existing.status === "VERIFIED") {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Delivery has already been verified."
+      );
+    }
+    if (
+      existing.status === "LOCKED" ||
+      existing.attemptCount >= existing.maxAttempts
+    ) {
+      throw new AppError(
+        429,
+        "OTP_LOCKED",
+        "Delivery verification is locked after maximum failed attempts."
+      );
+    }
+
+    const wasActive = existing.status === "ACTIVE";
+    if (wasActive && existing.expiresAt) {
+      const nowMs = Date.parse(params.nowIso);
+      const expMs = Date.parse(existing.expiresAt);
+      if (nowMs <= expMs && !params.regenerate) {
+        throw new AppError(
+          409,
+          "OTP_ALREADY_ACTIVE",
+          "An active delivery OTP was already generated and is awaiting volunteer entry. Use Regenerate OTP to replace it."
+        );
+      }
+      if (params.regenerate && nowMs <= expMs && existing.issuedAt) {
+        const issuedMs = Date.parse(existing.issuedAt);
+        if (nowMs - issuedMs < params.cooldownMs) {
+          throw new AppError(
+            429,
+            "RATE_LIMITED",
+            "A delivery OTP was recently generated. Please wait 30 seconds before regenerating."
+          );
+        }
+      }
+    }
+
+    const nextVerification: DeliveryVerificationRecord = {
+      taskId: params.taskId,
+      organisationId: params.organisationId,
+      shelterId: task.shelterId,
+      otpHash: params.otpHash,
+      requestedBy: existing.requestedBy ?? task.volunteerId,
+      requestedAt: existing.requestedAt ?? existing.updatedAt,
+      issuedBy: params.shelterManagerId,
+      issuedAt: params.nowIso,
+      expiresAt: params.expiresAt,
+      attemptCount: 0,
+      maxAttempts: 5,
+      status: "ACTIVE",
+      updatedAt: params.nowIso
+    };
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              ConditionCheck: {
+                TableName: this.tableName,
+                Key: pickupTaskKey(params.organisationId, params.taskId),
+                ConditionExpression:
+                  "attribute_exists(PK) AND #status = :inTransit AND shelterId = :shelterId",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":inTransit": "IN_TRANSIT",
+                  ":shelterId": params.shelterId
+                }
+              }
+            },
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: {
+                  ...deliveryVerificationKey(
+                    params.organisationId,
+                    params.taskId
+                  ),
+                  ...nextVerification
+                },
+                ConditionExpression:
+                  "attribute_exists(PK) AND (#status = :requested OR #status = :active) AND updatedAt = :expectedUpdatedAt",
+                ExpressionAttributeNames: { "#status": "status" },
+                ExpressionAttributeValues: {
+                  ":requested": "REQUESTED",
+                  ":active": "ACTIVE",
+                  ":expectedUpdatedAt": existing.updatedAt
+                }
               }
             },
             buildAuditPutItem(this.tableName, params.auditEvent),
@@ -4146,6 +4423,7 @@ export class DynamoDeliveryVerificationRepository
                 data: {
                   taskId: params.taskId,
                   expiresAt: params.expiresAt,
+                  regenerated: wasActive,
                   redacted: true
                 }
               }
@@ -4153,7 +4431,7 @@ export class DynamoDeliveryVerificationRepository
           ]
         })
       );
-      return { verification: nextVerification };
+      return { verification: nextVerification, regenerated: wasActive };
     } catch (error) {
       if (isTransactionConflict(error)) {
         throw new AppError(
@@ -4169,7 +4447,7 @@ export class DynamoDeliveryVerificationRepository
   async verifyOtpAndDeliverAtomic(params: {
     organisationId: string;
     taskId: string;
-    expectedShelterId: string;
+    expectedVolunteerId: string;
     actorId: string;
     candidateOtpHash: string;
     timingSafeMatch: (candidateHex: string, storedHex: string) => boolean;
@@ -4200,11 +4478,11 @@ export class DynamoDeliveryVerificationRepository
     if (!currentTask) {
       throw new AppError(404, "NOT_FOUND", "Delivery task not found.");
     }
-    if (currentTask.shelterId !== params.expectedShelterId) {
+    if (currentTask.volunteerId !== params.expectedVolunteerId) {
       throw new AppError(
         403,
         "FORBIDDEN",
-        "Only a manager of the destination shelter can verify delivery."
+        "Only the assigned volunteer can submit the delivery OTP to complete this delivery."
       );
     }
     if (currentTask.status === "DELIVERED") {
@@ -4226,11 +4504,16 @@ export class DynamoDeliveryVerificationRepository
       params.organisationId,
       params.taskId
     );
-    if (!verification) {
+    if (
+      !verification ||
+      verification.status === "REQUESTED" ||
+      !verification.otpHash ||
+      !verification.expiresAt
+    ) {
       throw new AppError(
         400,
         "OTP_INVALID",
-        "No delivery verification code has been issued yet. Ask the assigned volunteer to generate a code."
+        "No active delivery OTP has been generated yet. Ask the destination shelter manager to generate and share the 6-digit code."
       );
     }
     if (verification.status === "VERIFIED") {
@@ -4254,7 +4537,7 @@ export class DynamoDeliveryVerificationRepository
       throw new AppError(
         400,
         "OTP_EXPIRED",
-        "This delivery verification code has expired after 10 minutes. Ask the volunteer for a fresh code."
+        "This delivery verification code has expired after 10 minutes. Ask the shelter manager to regenerate a fresh code."
       );
     }
 
@@ -4457,11 +4740,12 @@ export class DynamoDeliveryVerificationRepository
                 UpdateExpression:
                   "SET #status = :delivered, deliveredAt = :nowIso, verifiedBy = :actorId, updatedAt = :nowIso, GSI1SK = :gsi1sk, GSI2SK = :gsi2sk",
                 ConditionExpression:
-                  "attribute_exists(PK) AND #status = :inTransit",
+                  "attribute_exists(PK) AND #status = :inTransit AND volunteerId = :volId",
                 ExpressionAttributeNames: { "#status": "status" },
                 ExpressionAttributeValues: {
                   ":delivered": "DELIVERED",
                   ":inTransit": "IN_TRANSIT",
+                  ":volId": params.expectedVolunteerId,
                   ":actorId": params.actorId,
                   ":nowIso": params.nowIso,
                   ":gsi1sk": taskGsi1.GSI1SK,
@@ -5848,7 +6132,8 @@ export function createUnconfiguredRepositories(): ApiRepositories {
     },
     deliveryVerifications: {
       getByTaskId: fail,
-      issueOtpAtomic: fail,
+      requestOtpAtomic: fail,
+      generateOtpAtomic: fail,
       verifyOtpAndDeliverAtomic: fail
     },
     payments: {

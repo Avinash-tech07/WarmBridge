@@ -122,7 +122,7 @@ export const workflowSteps: WorkflowStepItem[] = [
     step: 6,
     title: "Verified Delivery",
     description:
-      "One-time 6-digit OTP is issued after centre handover to the assigned volunteer and verified by the shelter manager once only.",
+      "Upon shelter arrival after centre handover, the volunteer requests a delivery OTP; the shelter manager verifies the blankets, generates the one-time 6-digit code, and the volunteer enters it once to complete delivery.",
     icon: KeyRound,
     badgeClass: "bg-deep-berry text-on-deep-berry"
   }
@@ -231,7 +231,7 @@ export const trustPillars: TrustPillar[] = [
   {
     title: "Secure one-time-code delivery verification",
     description:
-      "After centre handover, a short-lived 6-digit OTP is issued exclusively to the assigned volunteer and verified once by the shelter manager.",
+      "Upon arrival after centre handover, the assigned volunteer requests an OTP, and the destination shelter manager generates a short-lived 6-digit code for the volunteer to enter once.",
     icon: LockKeyhole,
     iconBoxClass: "bg-berry-tint text-deep-berry"
   }

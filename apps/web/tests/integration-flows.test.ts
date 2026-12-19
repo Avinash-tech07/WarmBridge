@@ -14,7 +14,9 @@ import {
 import {
   claimPickupTask,
   confirmPickupHandover,
-  issueDeliveryOtp,
+  fetchDeliveryOtpStatus,
+  generateDeliveryOtp,
+  requestDeliveryOtp,
   verifyDeliveryOtp
 } from "../src/lib/deliveries-api";
 import {
@@ -132,10 +134,28 @@ test("multi-role web API clients enforce Cognito access tokens, X-Organisation-I
         balance: { available: 4, reserved: 0, inTransit: 5, acceptedTotal: 9 }
       });
     }
-    if (url.endsWith("/deliveries/task-1/code")) {
+    if (url.endsWith("/deliveries/task-1/request-otp")) {
+      return respond(200, {
+        taskId: "task-1",
+        status: "REQUESTED",
+        requestedBy: "user-1",
+        requestedAt: "2026-12-18T10:20:00Z"
+      });
+    }
+    if (url.endsWith("/deliveries/task-1/generate-otp")) {
       return respond(200, {
         taskId: "task-1",
         code: "482910",
+        expiresAt: "2026-12-18T10:30:00Z",
+        regenerated: false
+      });
+    }
+    if (url.endsWith("/deliveries/task-1/otp-status")) {
+      return respond(200, {
+        taskId: "task-1",
+        otpStatus: "ACTIVE",
+        attemptCount: 0,
+        maxAttempts: 5,
         expiresAt: "2026-12-18T10:30:00Z"
       });
     }
@@ -214,8 +234,12 @@ test("multi-role web API clients enforce Cognito access tokens, X-Organisation-I
     });
     await claimPickupTask(accessToken, "org-1", "task-1");
     await confirmPickupHandover(accessToken, "org-1", "task-1");
-    const otp = await issueDeliveryOtp(accessToken, "org-1", "task-1");
+    const otpReq = await requestDeliveryOtp(accessToken, "org-1", "task-1");
+    assert.equal(otpReq.status, "REQUESTED");
+    const otp = await generateDeliveryOtp(accessToken, "org-1", "task-1");
     assert.equal(otp.code, "482910");
+    const otpStatus = await fetchDeliveryOtpStatus(accessToken, "org-1", "task-1");
+    assert.equal(otpStatus.otpStatus, "ACTIVE");
     await verifyDeliveryOtp(accessToken, "org-1", "task-1", "482910");
     await createPaymentOrder(accessToken, {
       organisationId: "org-1",

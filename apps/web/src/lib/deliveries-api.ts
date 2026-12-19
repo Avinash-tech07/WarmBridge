@@ -11,10 +11,38 @@ import {
   type PaginatedResult
 } from "./donations-api";
 
-export interface IssuedDeliveryCode {
+export type DeliveryOtpStatus =
+  | "NONE"
+  | "REQUESTED"
+  | "ACTIVE"
+  | "VERIFIED"
+  | "LOCKED";
+
+export interface DeliveryOtpStatusSummary {
+  taskId: string;
+  otpStatus: DeliveryOtpStatus;
+  requestedBy?: string;
+  requestedAt?: string;
+  issuedAt?: string;
+  expiresAt?: string;
+  attemptCount: number;
+  maxAttempts: number;
+  verifiedAt?: string;
+}
+
+export interface DeliveryOtpRequestResult {
+  taskId: string;
+  status: Exclude<DeliveryOtpStatus, "NONE">;
+  requestedBy: string;
+  requestedAt: string;
+  expiresAt?: string;
+}
+
+export interface GeneratedDeliveryCode {
   taskId: string;
   code: string;
   expiresAt: string;
+  regenerated: boolean;
 }
 
 export function validateDeliveryOtpInput(raw: string): string {
@@ -200,16 +228,37 @@ export async function confirmPickupHandover(
   return res.data;
 }
 
-export async function issueDeliveryOtp(
+export async function fetchDeliveryOtpStatus(
+  accessToken: string,
+  organisationId: string,
+  taskId: string,
+  options: ApiRequestOptions = {}
+): Promise<DeliveryOtpStatusSummary> {
+  assertAccessTokenJwt(accessToken);
+  const res = await apiRequest<DeliveryOtpStatusSummary>(
+    `/deliveries/${encodeURIComponent(taskId)}/otp-status`,
+    {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "X-Organisation-Id": organisationId,
+        ...(options.headers ?? {})
+      }
+    }
+  );
+  return res.data;
+}
+
+export async function requestDeliveryOtp(
   accessToken: string,
   organisationId: string,
   taskId: string,
   idempotencyKey = createClientIdempotencyKey(),
   options: ApiRequestOptions = {}
-): Promise<IssuedDeliveryCode> {
+): Promise<DeliveryOtpRequestResult> {
   assertAccessTokenJwt(accessToken);
-  const res = await apiRequest<IssuedDeliveryCode>(
-    `/deliveries/${encodeURIComponent(taskId)}/code`,
+  const res = await apiRequest<DeliveryOtpRequestResult>(
+    `/deliveries/${encodeURIComponent(taskId)}/request-otp`,
     {
       ...options,
       method: "POST",
@@ -220,6 +269,32 @@ export async function issueDeliveryOtp(
         ...(options.headers ?? {})
       },
       body: JSON.stringify({})
+    }
+  );
+  return res.data;
+}
+
+export async function generateDeliveryOtp(
+  accessToken: string,
+  organisationId: string,
+  taskId: string,
+  regenerate = false,
+  idempotencyKey = createClientIdempotencyKey(),
+  options: ApiRequestOptions = {}
+): Promise<GeneratedDeliveryCode> {
+  assertAccessTokenJwt(accessToken);
+  const res = await apiRequest<GeneratedDeliveryCode>(
+    `/deliveries/${encodeURIComponent(taskId)}/generate-otp`,
+    {
+      ...options,
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "X-Organisation-Id": organisationId,
+        "Idempotency-Key": idempotencyKey,
+        ...(options.headers ?? {})
+      },
+      body: JSON.stringify(regenerate ? { regenerate: true } : {})
     }
   );
   return res.data;

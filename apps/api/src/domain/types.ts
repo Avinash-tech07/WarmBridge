@@ -386,6 +386,7 @@ export interface PickupTaskRecord {
 }
 
 export const DELIVERY_VERIFICATION_STATUSES = [
+  "REQUESTED",
   "ACTIVE",
   "VERIFIED",
   "LOCKED"
@@ -397,10 +398,12 @@ export interface DeliveryVerificationRecord {
   taskId: string;
   organisationId: string;
   shelterId: string;
-  otpHash: string;
-  issuedBy: string;
-  issuedAt: string;
-  expiresAt: string;
+  otpHash?: string;
+  requestedBy?: string;
+  requestedAt?: string;
+  issuedBy?: string;
+  issuedAt?: string;
+  expiresAt?: string;
   attemptCount: number;
   maxAttempts: number;
   status: DeliveryVerificationStatus;
@@ -408,6 +411,18 @@ export interface DeliveryVerificationRecord {
   verifiedAt?: string;
   lockedAt?: string;
   updatedAt: string;
+}
+
+export interface DeliveryOtpStatusSummary {
+  taskId: string;
+  otpStatus: DeliveryVerificationStatus | "NONE";
+  requestedBy?: string;
+  requestedAt?: string;
+  issuedAt?: string;
+  expiresAt?: string;
+  attemptCount: number;
+  maxAttempts: number;
+  verifiedAt?: string;
 }
 
 export const PAYMENT_STATUSES = [

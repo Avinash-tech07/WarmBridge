@@ -92,23 +92,27 @@ class CdpClient {
     return res.result?.value as T;
   }
 
-  async waitForText(expected: string, timeoutMs = 20_000) {
+  async waitForText(expected: string, timeoutMs = 25_000) {
     const start = Date.now();
+    let lastState = { href: "", h1: "", body: "" };
     while (Date.now() - start < timeoutMs) {
-      const state = await this.evalExpr<{
+      lastState = await this.evalExpr<{
         href: string;
         h1: string;
         body: string;
       }>(
-        `({ href: location.href, h1: document.querySelector("h1")?.textContent || "", body: document.body?.innerText?.slice(0, 800) || "" })`
+        `({ href: location.href, h1: document.querySelector("h1")?.textContent || "", body: document.body?.innerText || "" })`
       );
-      if (state.h1.includes(expected) || state.body.includes(expected)) {
-        return state;
+      if (
+        lastState.h1.includes(expected) ||
+        lastState.body.includes(expected)
+      ) {
+        return lastState;
       }
       await new Promise((r) => setTimeout(r, 300));
     }
-    return this.evalExpr<{ href: string; h1: string; body: string }>(
-      `({ href: location.href, h1: document.querySelector("h1")?.textContent || "", body: document.body?.innerText?.slice(0, 800) || "" })`
+    throw new Error(
+      `Timed out waiting for "${expected}" at ${lastState.href} (h1="${lastState.h1}", body="${lastState.body.slice(0, 400).replace(/\s+/g, " ")}")`
     );
   }
 
@@ -119,7 +123,7 @@ class CdpClient {
 
 test(
   "real browser session persists across deep links, hard reload, manual URL navigation, and back/forward with role isolation",
-  { timeout: 120_000 },
+  { timeout: 240_000 },
   async (t) => {
     if (!fs.existsSync(CHROME_PATH)) {
       t.skip(`Headless Chrome not found at ${CHROME_PATH}`);
@@ -141,6 +145,18 @@ test(
     });
 
     let currentMemberships: Array<Record<string, string>> = [];
+    let currentUser = {
+      userId: "user-ngo-1",
+      email: "ngo@example.org",
+      name: "Pet Foundation Admin"
+    };
+    let otpTaskStatus: "IN_TRANSIT" | "DELIVERED" = "IN_TRANSIT";
+    let otpFlowStatus: "NONE" | "REQUESTED" | "ACTIVE" | "VERIFIED" = "NONE";
+    let otpRequestedAt: string | undefined;
+    let otpIssuedAt: string | undefined;
+    let otpExpiresAt: string | undefined;
+    let otpVerifiedAt: string | undefined;
+    const expectedOtp = "583921";
 
     const apiServer = http.createServer((req, res) => {
       res.setHeader(
@@ -163,8 +179,10 @@ test(
         return;
       }
 
-      req.on("data", () => {});
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
       req.on("end", () => {
+        const rawBody = Buffer.concat(chunks).toString("utf8");
         const url = req.url ?? "/";
         res.setHeader("Content-Type", "application/json");
         if (url.startsWith("/health")) {
@@ -182,10 +200,10 @@ test(
             JSON.stringify({
               data: {
                 user: {
-                  userId: "user-ngo-1",
-                  email: "ngo@example.org",
+                  userId: currentUser.userId,
+                  email: currentUser.email,
                   emailVerified: true,
-                  name: "Pet Foundation Admin",
+                  name: currentUser.name,
                   phone: null,
                   createdAt: "2026-12-19T00:00:00.000Z",
                   updatedAt: "2026-12-19T00:00:00.000Z"
@@ -198,6 +216,144 @@ test(
         if (url.startsWith("/me/memberships")) {
           res.writeHead(200);
           res.end(JSON.stringify({ data: { items: currentMemberships } }));
+          return;
+        }
+        if (url === "/pickups/task-otp-1") {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              data: {
+                task: {
+                  taskId: "task-otp-1",
+                  organisationId: "org_pet_1",
+                  allocationId: "alloc-otp-1",
+                  requestId: "req-otp-1",
+                  centreId: "centre-1",
+                  centreName: "Central Blanket Hub",
+                  shelterId: "shelter-1",
+                  shelterName: "North Shelter",
+                  category: "blankets",
+                  quantity: 5,
+                  volunteerId: "user-vol-1",
+                  status: otpTaskStatus,
+                  deliveredAt: otpVerifiedAt,
+                  createdAt: "2026-12-19T09:00:00.000Z",
+                  updatedAt: "2026-12-19T10:00:00.000Z"
+                }
+              }
+            })
+          );
+          return;
+        }
+        if (url === "/deliveries/task-otp-1/otp-status") {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              data: {
+                taskId: "task-otp-1",
+                otpStatus: otpFlowStatus,
+                requestedBy: otpRequestedAt ? "user-vol-1" : undefined,
+                requestedAt: otpRequestedAt,
+                issuedAt: otpIssuedAt,
+                expiresAt: otpExpiresAt,
+                attemptCount: 0,
+                maxAttempts: 5,
+                verifiedAt: otpVerifiedAt
+              }
+            })
+          );
+          return;
+        }
+        if (url === "/deliveries/task-otp-1/request-otp" && req.method === "POST") {
+          otpFlowStatus = "REQUESTED";
+          otpRequestedAt = new Date().toISOString();
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              data: {
+                taskId: "task-otp-1",
+                status: "REQUESTED",
+                requestedBy: "user-vol-1",
+                requestedAt: otpRequestedAt
+              }
+            })
+          );
+          return;
+        }
+        if (url === "/deliveries/task-otp-1/generate-otp" && req.method === "POST") {
+          otpFlowStatus = "ACTIVE";
+          otpIssuedAt = new Date().toISOString();
+          otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              data: {
+                taskId: "task-otp-1",
+                code: expectedOtp,
+                expiresAt: otpExpiresAt,
+                regenerated: false
+              }
+            })
+          );
+          return;
+        }
+        if (url === "/deliveries/task-otp-1/verify" && req.method === "POST") {
+          const parsed = rawBody ? (JSON.parse(rawBody) as { otp?: string }) : {};
+          if (parsed.otp !== expectedOtp) {
+            res.writeHead(400);
+            res.end(
+              JSON.stringify({
+                error: {
+                  code: "OTP_INVALID",
+                  message: "Incorrect verification code. 4 attempt(s) remaining.",
+                  requestId: "req-otp-bad"
+                }
+              })
+            );
+            return;
+          }
+          otpFlowStatus = "VERIFIED";
+          otpTaskStatus = "DELIVERED";
+          otpVerifiedAt = new Date().toISOString();
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              data: {
+                task: {
+                  taskId: "task-otp-1",
+                  organisationId: "org_pet_1",
+                  allocationId: "alloc-otp-1",
+                  requestId: "req-otp-1",
+                  centreId: "centre-1",
+                  centreName: "Central Blanket Hub",
+                  shelterId: "shelter-1",
+                  shelterName: "North Shelter",
+                  category: "blankets",
+                  quantity: 5,
+                  volunteerId: "user-vol-1",
+                  status: "DELIVERED",
+                  deliveredAt: otpVerifiedAt,
+                  createdAt: "2026-12-19T09:00:00.000Z",
+                  updatedAt: otpVerifiedAt
+                },
+                allocation: { allocationId: "alloc-otp-1", status: "DELIVERED" },
+                request: {
+                  requestId: "req-otp-1",
+                  fulfilledQty: 5,
+                  status: "FULFILLED"
+                },
+                balance: {
+                  available: 4,
+                  reserved: 0,
+                  inTransit: 0,
+                  delivered: 5,
+                  writtenOff: 0,
+                  acceptedTotal: 9,
+                  version: 3
+                }
+              }
+            })
+          );
           return;
         }
         if (url.startsWith("/inventory/balances")) {
@@ -360,6 +516,248 @@ test(
       });
       view = await cdp.waitForText("NGO Admin Membership Required");
       assert.ok(view.body.includes("NGO Admin Membership Required"));
+
+      // Two-user Recipient-Owned Delivery OTP E2E + responsive (1440px / 390px) checks:
+      // 1. Assigned Volunteer arrives & requests OTP (never receives OTP code)
+      const volAccessJwt = makeJwt({
+        sub: "user-vol-1",
+        token_use: "access",
+        client_id: CLIENT_ID,
+        scope: "aws.cognito.signin.user.admin",
+        exp: Math.floor(Date.now() / 1000) + 3600
+      });
+      const volIdJwt = makeJwt({
+        sub: "user-vol-1",
+        token_use: "id",
+        email: "vol@example.org",
+        exp: Math.floor(Date.now() / 1000) + 3600
+      });
+      currentUser = {
+        userId: "user-vol-1",
+        email: "vol@example.org",
+        name: "Asha Volunteer"
+      };
+      currentMemberships = [
+        {
+          membershipId: "m_vol",
+          organisationId: "org_pet_1",
+          userId: "user-vol-1",
+          role: "VOLUNTEER",
+          scopeType: "ORGANISATION",
+          scopeId: "ORGANISATION",
+          status: "ACTIVE",
+          createdAt: "2026-12-19T00:00:00.000Z",
+          updatedAt: "2026-12-19T00:00:00.000Z"
+        }
+      ];
+      await cdp.evalExpr(`(() => {
+        const prefix = "CognitoIdentityServiceProvider.${CLIENT_ID}";
+        localStorage.setItem(prefix + ".LastAuthUser", "user-vol-1");
+        localStorage.setItem(prefix + ".user-vol-1.accessToken", ${JSON.stringify(volAccessJwt)});
+        localStorage.setItem(prefix + ".user-vol-1.idToken", ${JSON.stringify(volIdJwt)});
+        localStorage.setItem(prefix + ".user-vol-1.refreshToken", "dummy-refresh-token");
+      })()`);
+
+      await cdp.send("Page.navigate", {
+        url: `http://localhost:${WEB_PORT}/volunteer/otp/task-otp-1?orgId=org_pet_1`
+      });
+      view = await cdp.waitForText("Request Delivery OTP");
+      const volDesktopOverflow = await cdp.evalExpr<boolean>(
+        `document.documentElement.scrollWidth > window.innerWidth`
+      );
+      assert.equal(volDesktopOverflow, false);
+
+      await cdp.evalExpr(`(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+          (b.textContent || '').includes('Request Delivery OTP')
+        );
+        if (btn) btn.click();
+      })()`);
+      view = await cdp.waitForText(
+        "OTP requested — Ask Shelter Manager to open their dashboard"
+      );
+      assert.equal(view.body.includes(expectedOtp), false);
+
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 2,
+        mobile: true
+      });
+      const volMobileOverflow = await cdp.evalExpr<boolean>(
+        `document.documentElement.scrollWidth > window.innerWidth`
+      );
+      assert.equal(volMobileOverflow, false);
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false
+      });
+
+      // 2. Destination Shelter Manager reviews blankets & generates 6-digit OTP
+      const smAccessJwt = makeJwt({
+        sub: "user-sm-1",
+        token_use: "access",
+        client_id: CLIENT_ID,
+        scope: "aws.cognito.signin.user.admin",
+        exp: Math.floor(Date.now() / 1000) + 3600
+      });
+      const smIdJwt = makeJwt({
+        sub: "user-sm-1",
+        token_use: "id",
+        email: "shelter@example.org",
+        exp: Math.floor(Date.now() / 1000) + 3600
+      });
+      currentUser = {
+        userId: "user-sm-1",
+        email: "shelter@example.org",
+        name: "North Shelter Manager"
+      };
+      currentMemberships = [
+        {
+          membershipId: "m_sm",
+          organisationId: "org_pet_1",
+          userId: "user-sm-1",
+          role: "SHELTER_MANAGER",
+          scopeType: "SHELTER",
+          scopeId: "shelter-1",
+          status: "ACTIVE",
+          createdAt: "2026-12-19T00:00:00.000Z",
+          updatedAt: "2026-12-19T00:00:00.000Z"
+        }
+      ];
+      await cdp.evalExpr(`(() => {
+        const prefix = "CognitoIdentityServiceProvider.${CLIENT_ID}";
+        localStorage.setItem(prefix + ".LastAuthUser", "user-sm-1");
+        localStorage.setItem(prefix + ".user-sm-1.accessToken", ${JSON.stringify(smAccessJwt)});
+        localStorage.setItem(prefix + ".user-sm-1.idToken", ${JSON.stringify(smIdJwt)});
+        localStorage.setItem(prefix + ".user-sm-1.refreshToken", "dummy-refresh-token");
+      })()`);
+
+      await cdp.send("Page.navigate", {
+        url: `http://localhost:${WEB_PORT}/shelter/verify/task-otp-1?orgId=org_pet_1&shelterId=shelter-1`
+      });
+      view = await cdp.waitForText("Volunteer Requested Delivery OTP");
+      const smDesktopOverflow = await cdp.evalExpr<boolean>(
+        `document.documentElement.scrollWidth > window.innerWidth`
+      );
+      assert.equal(smDesktopOverflow, false);
+
+      await cdp.evalExpr(`(() => {
+        const cb = document.getElementById('physical-verify-checkbox');
+        if (cb) cb.click();
+      })()`);
+      await cdp.evalExpr(`(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+          (b.textContent || '').includes('Approve & Generate OTP')
+        );
+        if (btn) btn.click();
+      })()`);
+      view = await cdp.waitForText("583 921");
+      assert.ok(view.body.includes("583 921"));
+
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 2,
+        mobile: true
+      });
+      const smMobileOverflow = await cdp.evalExpr<boolean>(
+        `document.documentElement.scrollWidth > window.innerWidth`
+      );
+      assert.equal(smMobileOverflow, false);
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false
+      });
+
+      // Reloading shelter page must NOT overwrite active OTP & shows controlled Regenerate OTP
+      await cdp.send("Page.reload", { ignoreCache: true });
+      view = await cdp.waitForText("Active Delivery OTP Awaiting Volunteer Entry");
+      assert.ok(view.body.includes("Regenerate OTP"));
+
+      // 3. Volunteer enters shelter-generated OTP & verifies delivery atomically
+      currentUser = {
+        userId: "user-vol-1",
+        email: "vol@example.org",
+        name: "Asha Volunteer"
+      };
+      currentMemberships = [
+        {
+          membershipId: "m_vol",
+          organisationId: "org_pet_1",
+          userId: "user-vol-1",
+          role: "VOLUNTEER",
+          scopeType: "ORGANISATION",
+          scopeId: "ORGANISATION",
+          status: "ACTIVE",
+          createdAt: "2026-12-19T00:00:00.000Z",
+          updatedAt: "2026-12-19T00:00:00.000Z"
+        }
+      ];
+      await cdp.evalExpr(`(() => {
+        const prefix = "CognitoIdentityServiceProvider.${CLIENT_ID}";
+        localStorage.setItem(prefix + ".LastAuthUser", "user-vol-1");
+        localStorage.setItem(prefix + ".user-vol-1.accessToken", ${JSON.stringify(volAccessJwt)});
+        localStorage.setItem(prefix + ".user-vol-1.idToken", ${JSON.stringify(volIdJwt)});
+        localStorage.setItem(prefix + ".user-vol-1.refreshToken", "dummy-refresh-token");
+      })()`);
+
+      await cdp.send("Page.navigate", {
+        url: `http://localhost:${WEB_PORT}/volunteer/otp/task-otp-1?orgId=org_pet_1`
+      });
+      view = await cdp.waitForText("6-Digit OTP Ready at Shelter");
+      await cdp.evalExpr(`(() => {
+        const input = document.getElementById('volunteer-otp-input');
+        if (!input) return;
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, '${expectedOtp}');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await cdp.evalExpr(`(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+          (b.textContent || '').includes('Verify & Complete Delivery')
+        );
+        if (btn) btn.click();
+      })()`);
+      view = await cdp.waitForText("Delivery completed successfully");
+      assert.ok(view.body.includes("5 blankets delivered"));
+
+      // 4. Shelter Manager confirms DELIVERED state cleanly
+      currentUser = {
+        userId: "user-sm-1",
+        email: "shelter@example.org",
+        name: "North Shelter Manager"
+      };
+      currentMemberships = [
+        {
+          membershipId: "m_sm",
+          organisationId: "org_pet_1",
+          userId: "user-sm-1",
+          role: "SHELTER_MANAGER",
+          scopeType: "SHELTER",
+          scopeId: "shelter-1",
+          status: "ACTIVE",
+          createdAt: "2026-12-19T00:00:00.000Z",
+          updatedAt: "2026-12-19T00:00:00.000Z"
+        }
+      ];
+      await cdp.evalExpr(`(() => {
+        const prefix = "CognitoIdentityServiceProvider.${CLIENT_ID}";
+        localStorage.setItem(prefix + ".LastAuthUser", "user-sm-1");
+        localStorage.setItem(prefix + ".user-sm-1.accessToken", ${JSON.stringify(smAccessJwt)});
+        localStorage.setItem(prefix + ".user-sm-1.idToken", ${JSON.stringify(smIdJwt)});
+        localStorage.setItem(prefix + ".user-sm-1.refreshToken", "dummy-refresh-token");
+      })()`);
+
+      await cdp.send("Page.navigate", {
+        url: `http://localhost:${WEB_PORT}/shelter/verify/task-otp-1?orgId=org_pet_1&shelterId=shelter-1`
+      });
+      view = await cdp.waitForText("5 blankets received — DELIVERED");
+      assert.ok(view.body.includes("5 blankets received — DELIVERED"));
 
       cdp.close();
     } finally {

@@ -9,7 +9,7 @@
 - **Pagination:** List endpoints accept `?limit=20&cursor=<opaqueBase64>` (`1 <= limit <= 100`, default `20`) and optional `?status=...` filter; return `{ data: { items: [...], nextCursor: string | null } }`.
 - **Success Envelope:** `200 OK` (reads/actions) or `201 Created` (creates): `{ data: ... }`.
 - **Error Envelope:** `{ error: { code, message, requestId, details? } }`.
-  - Status & Codes: `400 VALIDATION_ERROR` / `OTP_INVALID` / `OTP_EXPIRED`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` / `STOCK_INSUFFICIENT` / `IDEMPOTENCY_CONFLICT`, `429 RATE_LIMITED` / `OTP_LOCKED`, `500 INTERNAL_ERROR`.
+  - Status & Codes: `400 VALIDATION_ERROR` / `OTP_INVALID` / `OTP_EXPIRED`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` / `STOCK_INSUFFICIENT` / `IDEMPOTENCY_CONFLICT` / `OTP_NOT_REQUESTED` / `OTP_ALREADY_ACTIVE`, `429 RATE_LIMITED` / `OTP_LOCKED`, `500 INTERNAL_ERROR`.
 - **Identifiers & Quantities:** All IDs are opaque strings. Quantities are integers `> 0` (`acceptedQty`/`rejectedQty` may be `0` provided `acceptedQty + rejectedQty === receivedQty > 0`). Primary MVP category: `"blankets"`.
 
 ## P0 Endpoints
@@ -79,8 +79,10 @@
 | `POST /pickups/:taskId/claim` | none → `{ task }` | Active `VOLUNTEER` (`X-Organisation-Id`); sets 2h `claimExpiresAt` |
 | `POST /pickups/:taskId/release` | `{ reason? }` → `{ task }` | Claiming `VOLUNTEER` or `NGO_ADMIN` (`X-Organisation-Id`); only while `CLAIMED` (never `IN_TRANSIT`) |
 | `POST /pickups/:taskId/confirm-handover` | none → `{ task, allocation, balance }` | Assigned `CENTRE_MANAGER` (`X-Organisation-Id`; transitions `CLAIMED → IN_TRANSIT`) |
-| `POST /deliveries/:taskId/code` | none → `{ taskId, code, expiresAt }` | Assigned `VOLUNTEER` only (`X-Organisation-Id`); requires task `IN_TRANSIT`; issues 6-digit OTP (10m TTL, max 5 attempts) |
-| `POST /deliveries/:taskId/verify` | `{ otp }` → `{ task, allocation, request, balance }` | Assigned `SHELTER_MANAGER` (`X-Organisation-Id`); verifies OTP & completes delivery atomically |
+| `GET /deliveries/:taskId/otp-status` | none → `{ taskId, otpStatus, requestedBy?, requestedAt?, issuedAt?, expiresAt?, attemptCount, maxAttempts, verifiedAt? }` | Assigned `VOLUNTEER`, destination `SHELTER_MANAGER`, or `NGO_ADMIN` (`X-Organisation-Id`); returns non-secret OTP workflow state only (never returns plaintext OTP or `otpHash`) |
+| `POST /deliveries/:taskId/request-otp` | none → `{ taskId, status, requestedBy, requestedAt, expiresAt? }` | Assigned `VOLUNTEER` only (`X-Organisation-Id`, `Idempotency-Key`); requires task `IN_TRANSIT`; records arrival request (`REQUESTED`) without generating or exposing OTP |
+| `POST /deliveries/:taskId/generate-otp` | `{ regenerate? }` → `{ taskId, code, expiresAt, regenerated }` | Destination `SHELTER_MANAGER` only (`X-Organisation-Id`, `Idempotency-Key`); requires `REQUESTED` (or `ACTIVE` with `regenerate: true`); issues 6-digit OTP (10m TTL, max 5 attempts) exclusively to destination shelter manager |
+| `POST /deliveries/:taskId/verify` | `{ otp }` → `{ task, allocation, request, balance }` | Assigned `VOLUNTEER` only (`X-Organisation-Id`, `Idempotency-Key`); verifies Shelter-generated OTP & completes delivery (`IN_TRANSIT → DELIVERED`) atomically |
 
 ### Payments (Razorpay Test Mode, Separate Ledger), Analytics & Audit
 | Method & Path | Input → Response `data` | Authorization |

@@ -196,8 +196,8 @@ function VolunteerDashboardContent() {
                 </h1>
                 <p className="text-body-md text-light-on-surface-muted">
                   Claim allocated blanket pickups, confirm physical handover at
-                  the collection centre, and issue one-time codes at shelter
-                  delivery.
+                  the collection centre, and complete shelter delivery with a
+                  recipient-issued OTP.
                 </p>
               </div>
               <div className="flex flex-wrap gap-wb-sm shrink-0">
@@ -310,7 +310,7 @@ function VolunteerDashboardContent() {
                               <p className="flex items-center gap-wb-xs text-body-sm text-primary-blue">
                                 <KeyRound size={ICON_SIZES.badge} aria-hidden="true" />
                                 <span>
-                                  Handed over • Ready for shelter OTP confirmation
+                                  Handed over • Request OTP at shelter arrival
                                 </span>
                               </p>
                             )}
@@ -335,7 +335,7 @@ function VolunteerDashboardContent() {
                                   size: "compact"
                                 })}
                               >
-                                Generate OTP
+                                Delivery OTP
                               </Link>
                             ) : null}
                           </div>
@@ -370,8 +370,9 @@ function VolunteerDashboardContent() {
                     moves to <strong>In Transit</strong>).
                   </li>
                   <li>
-                    3. At shelter arrival, request your 6-digit OTP (10-minute
-                    TTL) and share it with the Shelter Manager.
+                    3. At shelter arrival, tap Request Delivery OTP, obtain the
+                    6-digit code from the Shelter Manager after they inspect the
+                    blankets, and enter it to complete delivery.
                   </li>
                 </ol>
                 <div className="pt-wb-xs">

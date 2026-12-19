@@ -228,7 +228,7 @@ function ShelterDeliveriesContent() {
                               size: "compact"
                             })}
                           >
-                            Verify Delivery
+                            Manage Delivery OTP
                           </Link>
                         ) : (
                           <Link

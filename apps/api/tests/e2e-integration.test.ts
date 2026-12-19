@@ -703,23 +703,33 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
       .send({ reason: "Attempt post-handover release" });
     expect(releaseInTransit.status).toBe(409);
 
-    // 8. Assigned volunteer issues 6-digit OTP -> GET never exposes OTP -> Shelter verifies delivery once
-    const otherVolCode = await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
+    // 8. Assigned volunteer requests OTP -> Shelter generates 6-digit OTP -> GET never exposes OTP -> Assigned volunteer verifies once
+    const otherVolReq = await request(h.app)
+      .post(`/deliveries/${taskId}/request-otp`)
       .set("Authorization", `Bearer ${h.tokens["vol-hope-1"]}`)
       .set("X-Organisation-Id", orgId)
-      .set("Idempotency-Key", "e2e-code-wrong-vol")
+      .set("Idempotency-Key", "e2e-req-wrong-vol")
       .send({});
-    expect(otherVolCode.status).toBe(403);
+    expect(otherVolReq.status).toBe(403);
 
-    const issueOtp = await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
+    const reqOtp = await request(h.app)
+      .post(`/deliveries/${taskId}/request-otp`)
       .set("Authorization", `Bearer ${h.tokens["vol-hope-2"]}`)
       .set("X-Organisation-Id", orgId)
-      .set("Idempotency-Key", "e2e-code-v2")
+      .set("Idempotency-Key", "e2e-req-v2")
       .send({});
-    expect(issueOtp.status).toBe(200);
-    const otpCode = issueOtp.body.data.code as string;
+    expect(reqOtp.status).toBe(200);
+    expect(reqOtp.body.data.status).toBe("REQUESTED");
+    expect(reqOtp.body.data.code).toBeUndefined();
+
+    const genOtp = await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokens["sm-hope"]}`)
+      .set("X-Organisation-Id", orgId)
+      .set("Idempotency-Key", "e2e-gen-sm")
+      .send({});
+    expect(genOtp.status).toBe(200);
+    const otpCode = genOtp.body.data.code as string;
     expect(otpCode).toMatch(/^\d{6}$/);
 
     const pickupDetail = await request(h.app)
@@ -731,7 +741,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
 
     const verifyDelivery = await request(h.app)
       .post(`/deliveries/${taskId}/verify`)
-      .set("Authorization", `Bearer ${h.tokens["sm-hope"]}`)
+      .set("Authorization", `Bearer ${h.tokens["vol-hope-2"]}`)
       .set("X-Organisation-Id", orgId)
       .set("Idempotency-Key", "e2e-verify-delivery-1")
       .send({ otp: otpCode });
@@ -753,7 +763,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
     // Replay & new idempotency key never double-count delivered stock
     const duplicateVerify = await request(h.app)
       .post(`/deliveries/${taskId}/verify`)
-      .set("Authorization", `Bearer ${h.tokens["sm-hope"]}`)
+      .set("Authorization", `Bearer ${h.tokens["vol-hope-2"]}`)
       .set("X-Organisation-Id", orgId)
       .set("Idempotency-Key", "e2e-verify-delivery-2")
       .send({ otp: otpCode });
@@ -1145,9 +1155,17 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
       .send({});
     expect(ho.status).toBe(200);
 
-    const otp1Res = await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
+    const otpReqRes = await request(h.app)
+      .post(`/deliveries/${taskId}/request-otp`)
       .set("Authorization", `Bearer ${h.tokens[winningVolId]}`)
+      .set("X-Organisation-Id", "org-a")
+      .set("Idempotency-Key", "race-otp-req-1")
+      .send({});
+    expect(otpReqRes.status).toBe(200);
+
+    const otp1Res = await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokens["sm-hope"]}`)
       .set("X-Organisation-Id", "org-a")
       .set("Idempotency-Key", "race-otp-1")
       .send({});
@@ -1158,7 +1176,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
     h.advanceMinutes(11);
     const expiredVerify = await request(h.app)
       .post(`/deliveries/${taskId}/verify`)
-      .set("Authorization", `Bearer ${h.tokens["sm-hope"]}`)
+      .set("Authorization", `Bearer ${h.tokens[winningVolId]}`)
       .set("X-Organisation-Id", "org-a")
       .set("Idempotency-Key", "race-otp-exp")
       .send({ otp: expiredOtp });
@@ -1167,11 +1185,11 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
 
     // Reissue valid OTP -> fail 5 wrong guesses -> locked on 5th -> even correct OTP fails (429 OTP_LOCKED)
     const otp2Res = await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
-      .set("Authorization", `Bearer ${h.tokens[winningVolId]}`)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokens["sm-hope"]}`)
       .set("X-Organisation-Id", "org-a")
       .set("Idempotency-Key", "race-otp-2")
-      .send({});
+      .send({ regenerate: true });
     expect(otp2Res.status).toBe(200);
     const realOtp2 = otp2Res.body.data.code as string;
     const wrongOtp = realOtp2 === "000000" ? "999999" : "000000";
@@ -1179,7 +1197,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
     for (let i = 1; i <= 5; i += 1) {
       const attempt = await request(h.app)
         .post(`/deliveries/${taskId}/verify`)
-        .set("Authorization", `Bearer ${h.tokens["sm-hope"]}`)
+        .set("Authorization", `Bearer ${h.tokens[winningVolId]}`)
         .set("X-Organisation-Id", "org-a")
         .set("Idempotency-Key", `race-wrong-${i}`)
         .send({ otp: wrongOtp });
@@ -1188,7 +1206,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
 
     const afterLockout = await request(h.app)
       .post(`/deliveries/${taskId}/verify`)
-      .set("Authorization", `Bearer ${h.tokens["sm-hope"]}`)
+      .set("Authorization", `Bearer ${h.tokens[winningVolId]}`)
       .set("X-Organisation-Id", "org-a")
       .set("Idempotency-Key", "race-after-lock")
       .send({ otp: realOtp2 });

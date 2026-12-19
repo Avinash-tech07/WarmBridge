@@ -4,11 +4,13 @@ import { ApiError } from "../src/lib/api-client";
 import {
   claimPickupTask,
   confirmPickupHandover,
+  fetchDeliveryOtpStatus,
   formatCountdownRemaining,
   formatOtpDisplay,
+  generateDeliveryOtp,
   isPickupClaimExpired,
-  issueDeliveryOtp,
   releasePickupTask,
+  requestDeliveryOtp,
   validateDeliveryOtpInput,
   verifyDeliveryOtp
 } from "../src/lib/deliveries-api";
@@ -160,13 +162,46 @@ test("deliveries client enforces access tokens, headers, and surfaces backend OT
       );
     }
 
-    if (url.endsWith("/deliveries/task-1/code")) {
+    if (url.endsWith("/deliveries/task-1/request-otp")) {
+      return new Response(
+        JSON.stringify({
+          data: {
+            taskId: "task-1",
+            status: "REQUESTED",
+            requestedBy: "vol-1",
+            requestedAt: "2026-12-18T10:20:00.000Z"
+          }
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    }
+
+    if (url.endsWith("/deliveries/task-1/generate-otp")) {
       return new Response(
         JSON.stringify({
           data: {
             taskId: "task-1",
             code: "482915",
-            expiresAt: "2026-12-18T10:30:00.000Z"
+            expiresAt: "2026-12-18T10:30:00.000Z",
+            regenerated: false
+          }
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    }
+
+    if (url.endsWith("/deliveries/task-1/otp-status")) {
+      return new Response(
+        JSON.stringify({
+          data: {
+            taskId: "task-1",
+            otpStatus: "ACTIVE",
+            requestedBy: "vol-1",
+            requestedAt: "2026-12-18T10:20:00.000Z",
+            issuedAt: "2026-12-18T10:21:00.000Z",
+            expiresAt: "2026-12-18T10:30:00.000Z",
+            attemptCount: 0,
+            maxAttempts: 5
           }
         }),
         { status: 200, headers: { "content-type": "application/json" } }
@@ -219,19 +254,37 @@ test("deliveries client enforces access tokens, headers, and surfaces backend OT
   assert.equal(ho.task.status, "IN_TRANSIT");
   assert.equal(ho.balance.inTransit, 5);
 
-  const otp = await issueDeliveryOtp(
+  const otpReq = await requestDeliveryOtp(
     fakeAccessJwt("vol-1"),
     "org-hope",
     "task-1",
-    "key-otp",
+    "key-otp-req",
     { baseUrl: "http://localhost:4000", fetchImpl: mockFetch }
   );
-  assert.equal(otp.code, "482915");
+  assert.equal(otpReq.status, "REQUESTED");
+
+  const otpGen = await generateDeliveryOtp(
+    fakeAccessJwt("sm-1"),
+    "org-hope",
+    "task-1",
+    false,
+    "key-otp-gen",
+    { baseUrl: "http://localhost:4000", fetchImpl: mockFetch }
+  );
+  assert.equal(otpGen.code, "482915");
+
+  const otpStat = await fetchDeliveryOtpStatus(
+    fakeAccessJwt("vol-1"),
+    "org-hope",
+    "task-1",
+    { baseUrl: "http://localhost:4000", fetchImpl: mockFetch }
+  );
+  assert.equal(otpStat.otpStatus, "ACTIVE");
 
   await assert.rejects(
     () =>
       verifyDeliveryOtp(
-        fakeAccessJwt("sm-1"),
+        fakeAccessJwt("vol-1"),
         "org-hope",
         "task-1",
         "000000",
@@ -251,7 +304,7 @@ test("deliveries client enforces access tokens, headers, and surfaces backend OT
     { baseUrl: "http://localhost:4000", fetchImpl: mockFetch }
   );
 
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 7);
   assert.equal(calls[2].headers?.["X-Organisation-Id"], "org-hope");
-  assert.equal(calls[2].headers?.["Idempotency-Key"], "key-otp");
+  assert.equal(calls[2].headers?.["Idempotency-Key"], "key-otp-req");
 });

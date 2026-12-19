@@ -170,8 +170,9 @@ function VolunteerInTransitContent() {
                 >
                   Pre-handover claim expiration no longer applies. Deliver the{" "}
                   <strong className="text-numeric">{task.quantity} blankets</strong>{" "}
-                  to the destination shelter and generate the one-time 6-digit
-                  verification code upon arrival.
+                  to the destination shelter. Upon arrival, request the delivery
+                  OTP, obtain the 6-digit code from the shelter manager, and
+                  enter it to complete delivery.
                 </AlertBanner>
               ) : task.status === "DELIVERED" ? (
                 <AlertBanner
@@ -191,7 +192,7 @@ function VolunteerInTransitContent() {
                   icon={AlertCircle}
                   title="Handover Not Yet Confirmed"
                 >
-                  OTP generation unlocks after the collection centre manager
+                  OTP verification unlocks after the collection centre manager
                   confirms physical handover.
                 </AlertBanner>
               )}
@@ -228,7 +229,7 @@ function VolunteerInTransitContent() {
                     })}
                   >
                     <KeyRound size={ICON_SIZES.ui} aria-hidden="true" />
-                    <span>Request 6-Digit Delivery OTP</span>
+                    <span>Request Delivery OTP</span>
                   </Link>
                 ) : task.status === "DELIVERED" ? (
                   <Link
@@ -256,8 +257,9 @@ function VolunteerInTransitContent() {
                 </h2>
               </div>
               <p className="text-body-sm text-light-on-surface-muted">
-                Only you (the assigned volunteer) can request a one-time code,
-                and only the destination shelter manager can verify it.
+                Upon arrival at the destination shelter, tap Request Delivery OTP
+                so the Shelter Manager can review the blankets and generate a
+                one-time 6-digit code for you to enter and complete delivery.
               </p>
             </Card>
           </DashboardPanelGrid>

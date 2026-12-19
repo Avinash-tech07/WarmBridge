@@ -607,9 +607,9 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .send({})
       .expect(403);
 
-    // Pre-handover OTP issuance must fail
+    // Pre-handover OTP request must fail
     await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
+      .post(`/deliveries/${taskId}/request-otp`)
       .set("Authorization", `Bearer ${h.tokenFor("vol-2")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "otp-pre-handover")
@@ -676,7 +676,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .expect(409);
   });
 
-  it("enforces OTP issuance restrictions, 10m expiry, reissue invalidation, wrong-shelter denial, atomic delivery, concurrency & replay safety", async () => {
+  it("enforces recipient-owned OTP workflow (volunteer request -> shelter generate/regenerate -> volunteer verify), 10m expiry, RBAC, concurrency & replay safety", async () => {
     const h = await createHarness();
     const { taskId, requestId } = await h.seedAllocatedTask(4);
 
@@ -695,62 +695,158 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .send({})
       .expect(200);
 
-    // Unassigned volunteer and shelter manager cannot generate delivery OTP
+    // Shelter cannot generate OTP before assigned volunteer requests it (409 OTP_NOT_REQUESTED)
+    const preReqGen = await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "gen-before-req")
+      .send({})
+      .expect(409);
+    expect(preReqGen.body.error.code).toBe("OTP_NOT_REQUESTED");
+
+    // Unassigned volunteer and shelter manager cannot request OTP
     await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
+      .post(`/deliveries/${taskId}/request-otp`)
       .set("Authorization", `Bearer ${h.tokenFor("vol-2")}`)
       .set("X-Organisation-Id", "org-hope")
-      .set("Idempotency-Key", "otp-v2")
+      .set("Idempotency-Key", "req-v2")
       .send({})
       .expect(403);
     await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
+      .post(`/deliveries/${taskId}/request-otp`)
       .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
       .set("X-Organisation-Id", "org-hope")
-      .set("Idempotency-Key", "otp-sm")
+      .set("Idempotency-Key", "req-sm")
       .send({})
       .expect(403);
 
-    // Assigned volunteer generates 6-digit OTP; storage holds hash only (never plaintext)
-    const otp1Res = await request(h.app)
+    // Assigned volunteer requests OTP -> status REQUESTED, NO OTP code or hash returned
+    const reqRes = await request(h.app)
+      .post(`/deliveries/${taskId}/request-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "req-v1")
+      .send({})
+      .expect(200);
+    expect(reqRes.body.data.status).toBe("REQUESTED");
+    expect(reqRes.body.data.code).toBeUndefined();
+    expect(reqRes.body.data.otpHash).toBeUndefined();
+
+    // Removed volunteer /code route no longer exists (404)
+    await request(h.app)
       .post(`/deliveries/${taskId}/code`)
       .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "legacy-code")
+      .send({})
+      .expect(404);
+
+    // Assigned volunteer, unassigned volunteer, NGO admin, and wrong shelter manager cannot generate OTP
+    await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "gen-v1")
+      .send({})
+      .expect(403);
+    await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-2")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "gen-wrong-sm")
+      .send({})
+      .expect(403);
+    await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("ngo-admin-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "gen-admin")
+      .send({})
+      .expect(403);
+
+    // Destination Shelter Manager generates 6-digit OTP; storage holds HMAC hash only
+    const otp1Res = await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "otp-1")
       .send({})
       .expect(200);
     const code1 = otp1Res.body.data.code as string;
     expect(code1).toMatch(/^\d{6}$/);
+    expect(otp1Res.body.data.regenerated).toBe(false);
 
     const storedVerification =
       await h.repos.deliveryVerifications.getByTaskId("org-hope", taskId);
+    expect(storedVerification?.status).toBe("ACTIVE");
     expect(storedVerification?.otpHash).toBeDefined();
     expect(storedVerification?.otpHash).not.toContain(code1);
 
-    // GET /pickups never leaks OTP code or hash
+    // Volunteer GET /pickups/:taskId and /deliveries/:taskId/otp-status NEVER expose code or otpHash
     const listRes = await request(h.app)
       .get(`/pickups/${taskId}`)
-      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .expect(200);
     expect(JSON.stringify(listRes.body)).not.toContain(code1);
     expect(JSON.stringify(listRes.body)).not.toContain("otpHash");
 
-    // Reissuance within 30s cooldown rate-limited (429)
-    await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
+    const volStatusRes = await request(h.app)
+      .get(`/deliveries/${taskId}/otp-status`)
       .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
-      .set("Idempotency-Key", "otp-spam")
+      .expect(200);
+    expect(volStatusRes.body.data.otpStatus).toBe("ACTIVE");
+    expect(volStatusRes.body.data.code).toBeUndefined();
+    expect(volStatusRes.body.data.otpHash).toBeUndefined();
+    expect(JSON.stringify(volStatusRes.body)).not.toContain(code1);
+
+    // Duplicate volunteer request-otp while ACTIVE & unexpired does NOT overwrite or invalidate code1
+    const dupReqRes = await request(h.app)
+      .post(`/deliveries/${taskId}/request-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "req-v1-dup")
       .send({})
+      .expect(200);
+    expect(dupReqRes.body.data.status).toBe("ACTIVE");
+    const afterDupVerify =
+      await h.repos.deliveryVerifications.getByTaskId("org-hope", taskId);
+    expect(afterDupVerify?.otpHash).toBe(storedVerification?.otpHash);
+
+    // Calling generate-otp without regenerate=true while unexpired does NOT overwrite code1 (409 OTP_ALREADY_ACTIVE)
+    const noRegenRes = await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "otp-no-regen")
+      .send({})
+      .expect(409);
+    expect(noRegenRes.body.error.code).toBe("OTP_ALREADY_ACTIVE");
+
+    // Regenerate within 30s cooldown rate-limited (429 RATE_LIMITED)
+    await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "otp-spam")
+      .send({ regenerate: true })
       .expect(429);
 
-    // Wrong shelter manager cannot verify
+    // Unassigned volunteer and shelter manager cannot verify OTP
     await request(h.app)
       .post(`/deliveries/${taskId}/verify`)
-      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-2")}`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-2")}`)
       .set("X-Organisation-Id", "org-hope")
-      .set("Idempotency-Key", "v-wrong-sm")
+      .set("Idempotency-Key", "v-wrong-vol")
+      .send({ otp: code1 })
+      .expect(403);
+    await request(h.app)
+      .post(`/deliveries/${taskId}/verify`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "v-sm-denied")
       .send({ otp: code1 })
       .expect(403);
 
@@ -758,27 +854,28 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
     h.advanceMs(10 * 60 * 1000 + 1000);
     const expRes = await request(h.app)
       .post(`/deliveries/${taskId}/verify`)
-      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "v-expired")
       .send({ otp: code1 })
       .expect(400);
     expect(expRes.body.error.code).toBe("OTP_EXPIRED");
 
-    // Issue fresh OTP; old code invalid, new code completes delivery atomically
+    // Shelter Manager regenerates OTP; old code invalid, new code completes delivery atomically
     const otp2Res = await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
-      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "otp-2")
-      .send({})
+      .send({ regenerate: true })
       .expect(200);
     const code2 = otp2Res.body.data.code as string;
+    expect(otp2Res.body.data.regenerated).toBe(true);
 
     if (code2 !== code1) {
       const oldRes = await request(h.app)
         .post(`/deliveries/${taskId}/verify`)
-        .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+        .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
         .set("X-Organisation-Id", "org-hope")
         .set("Idempotency-Key", "v-old-code")
         .send({ otp: code1 })
@@ -790,13 +887,13 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
     const [v1, v2] = await Promise.all([
       request(h.app)
         .post(`/deliveries/${taskId}/verify`)
-        .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+        .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
         .set("X-Organisation-Id", "org-hope")
         .set("Idempotency-Key", "v-race-1")
         .send({ otp: code2 }),
       request(h.app)
         .post(`/deliveries/${taskId}/verify`)
-        .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+        .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
         .set("X-Organisation-Id", "org-hope")
         .set("Idempotency-Key", "v-race-2")
         .send({ otp: code2 })
@@ -824,14 +921,20 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
     // Same Idempotency-Key replay returns 200 without double counting
     const replayRes = await request(h.app)
       .post(`/deliveries/${taskId}/verify`)
-      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", winningKey)
       .send({ otp: code2 })
       .expect(200);
     expect(replayRes.body.data.balance.delivered).toBe(4);
 
-    // Delivered task cannot be claimed, released, or handed over again
+    // Audit trail must never contain raw OTP codes or hashes
+    const audits = await h.repos.audits.listByOrgScope("org-hope");
+    expect(JSON.stringify(audits)).not.toContain(code1);
+    expect(JSON.stringify(audits)).not.toContain(code2);
+    expect(JSON.stringify(audits)).not.toContain("otpHash");
+
+    // Delivered task cannot be claimed, handed over, or re-generated again
     await request(h.app)
       .post(`/pickups/${taskId}/claim`)
       .set("Authorization", `Bearer ${h.tokenFor("vol-2")}`)
@@ -845,6 +948,13 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "reho-done")
       .send({})
+      .expect(409);
+    await request(h.app)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "regen-done")
+      .send({ regenerate: true })
       .expect(409);
   });
 
@@ -866,10 +976,17 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Idempotency-Key", "lock-h1")
       .send({})
       .expect(200);
+    await request(h.app)
+      .post(`/deliveries/${taskId}/request-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "lock-req")
+      .send({})
+      .expect(200);
 
     const otpRes = await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
-      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "lock-otp")
       .send({})
@@ -880,7 +997,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
     for (let i = 1; i <= 4; i++) {
       const bad = await request(h.app)
         .post(`/deliveries/${taskId}/verify`)
-        .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+        .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
         .set("X-Organisation-Id", "org-hope")
         .set("Idempotency-Key", `bad-${i}`)
         .send({ otp: wrongCode })
@@ -891,27 +1008,27 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
     // 5th failed attempt locks verification (429 OTP_LOCKED)
     const lockAttempt = await request(h.app)
       .post(`/deliveries/${taskId}/verify`)
-      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "bad-5")
       .send({ otp: wrongCode })
       .expect(429);
     expect(lockAttempt.body.error.code).toBe("OTP_LOCKED");
 
-    // Subsequent valid OTP and reissue attempts remain blocked while locked
+    // Subsequent valid OTP and regenerate attempts remain blocked while locked
     await request(h.app)
       .post(`/deliveries/${taskId}/verify`)
-      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
+      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "valid-after-lock")
       .send({ otp: validCode })
       .expect(429);
     await request(h.app)
-      .post(`/deliveries/${taskId}/code`)
-      .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
+      .post(`/deliveries/${taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${h.tokenFor("shelter-mgr-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "reissue-after-lock")
-      .send({})
+      .send({ regenerate: true })
       .expect(429);
 
     const balUnchanged = await h.repos.inventory.getBalance(
@@ -945,15 +1062,22 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .send({})
       .expect(200);
     await request(noSecretHarness.app)
-      .post(`/deliveries/${unconfTask.taskId}/code`)
+      .post(`/deliveries/${unconfTask.taskId}/request-otp`)
       .set("Authorization", `Bearer ${noSecretHarness.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
-      .set("Idempotency-Key", "ns-otp")
+      .set("Idempotency-Key", "ns-req")
+      .send({})
+      .expect(500);
+    await request(noSecretHarness.app)
+      .post(`/deliveries/${unconfTask.taskId}/generate-otp`)
+      .set("Authorization", `Bearer ${noSecretHarness.tokenFor("shelter-mgr-1")}`)
+      .set("X-Organisation-Id", "org-hope")
+      .set("Idempotency-Key", "ns-gen")
       .send({})
       .expect(500);
     await request(noSecretHarness.app)
       .post(`/deliveries/${unconfTask.taskId}/verify`)
-      .set("Authorization", `Bearer ${noSecretHarness.tokenFor("shelter-mgr-1")}`)
+      .set("Authorization", `Bearer ${noSecretHarness.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "ns-ver")
       .send({ otp: "123456" })
@@ -968,7 +1092,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("X-Organisation-Id", "org-hope")
       .expect(500);
     await request(unconfiguredApp)
-      .post("/deliveries/task-x/code")
+      .post("/deliveries/task-x/request-otp")
       .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "unconf-otp")

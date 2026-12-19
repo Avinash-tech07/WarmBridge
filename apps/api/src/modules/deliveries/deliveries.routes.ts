@@ -7,6 +7,7 @@ import {
 import { Router } from "express";
 import type {
   AuditEventRecord,
+  DeliveryOtpStatusSummary,
   IdempotencyRecord,
   InventoryMovementRecord
 } from "../../domain/types.js";
@@ -66,6 +67,31 @@ function parseOtpInput(value: unknown): string {
     );
   }
   return trimmed;
+}
+
+function parseGenerateOtpBody(body: unknown): { regenerate: boolean } {
+  if (body === undefined || body === null) {
+    return { regenerate: false };
+  }
+  if (typeof body !== "object" || Array.isArray(body)) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      "Request body must be a JSON object."
+    );
+  }
+  const record = body as Record<string, unknown>;
+  if (
+    record.regenerate !== undefined &&
+    typeof record.regenerate !== "boolean"
+  ) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      "regenerate must be a boolean when provided."
+    );
+  }
+  return { regenerate: record.regenerate === true };
 }
 
 export function hashDeliveryOtp(params: {
@@ -167,9 +193,90 @@ export function createDeliveriesRouter(deps: {
     return secret;
   }
 
-  // 1. Assigned volunteer requests one-time 6-digit delivery OTP after handover (IN_TRANSIT only).
+  // 0. Non-secret delivery OTP workflow status for assigned volunteer, destination shelter manager, or NGO admin.
+  router.get(
+    "/deliveries/:taskId/otp-status",
+    requireAuth(deps.verifier),
+    requireMembership({
+      membershipRepo: deps.membershipRepo,
+      organisationRepo: deps.organisationRepo,
+      allowedRoles: ["VOLUNTEER", "SHELTER_MANAGER", "NGO_ADMIN"]
+    }),
+    async (req, res, next) => {
+      try {
+        const rbac = req as RbacRequest;
+        if (!rbac.auth || !rbac.orgContext) {
+          throw new AppError(403, "FORBIDDEN", "Membership permission required.");
+        }
+
+        const orgId = rbac.orgContext.organisation.organisationId;
+        const taskId = requireNonEmptyString(req.params.taskId, "taskId");
+        const task = await deps.pickupTaskRepo.getById(orgId, taskId);
+        if (!task) {
+          throw new AppError(404, "NOT_FOUND", "Delivery task not found.");
+        }
+
+        const role = rbac.orgContext.membership.role;
+        const scopeId = rbac.orgContext.membership.scopeId;
+        if (role === "VOLUNTEER" && task.volunteerId !== rbac.auth.userId) {
+          throw new AppError(
+            403,
+            "FORBIDDEN",
+            "Only the assigned volunteer can view this delivery OTP status."
+          );
+        }
+        if (role === "SHELTER_MANAGER" && task.shelterId !== scopeId) {
+          throw new AppError(
+            403,
+            "FORBIDDEN",
+            "Only the destination shelter manager can view this delivery OTP status."
+          );
+        }
+
+        const verification = await deps.deliveryVerificationRepo.getByTaskId(
+          orgId,
+          taskId
+        );
+        const summary: DeliveryOtpStatusSummary = verification
+          ? {
+              taskId,
+              otpStatus: verification.status,
+              ...(verification.requestedBy
+                ? { requestedBy: verification.requestedBy }
+                : {}),
+              ...(verification.requestedAt
+                ? { requestedAt: verification.requestedAt }
+                : {}),
+              ...(verification.issuedAt
+                ? { issuedAt: verification.issuedAt }
+                : {}),
+              ...(verification.expiresAt
+                ? { expiresAt: verification.expiresAt }
+                : {}),
+              attemptCount: verification.attemptCount,
+              maxAttempts: verification.maxAttempts,
+              ...(verification.verifiedAt
+                ? { verifiedAt: verification.verifiedAt }
+                : {})
+            }
+          : {
+              taskId,
+              otpStatus: "NONE",
+              attemptCount: 0,
+              maxAttempts: 5
+            };
+
+        res.status(200).json({ data: summary });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  // 1. Assigned volunteer requests delivery OTP upon arrival at shelter (IN_TRANSIT only).
+  // Never generates or exposes a plaintext OTP to the volunteer.
   router.post(
-    "/deliveries/:taskId/code",
+    "/deliveries/:taskId/request-otp",
     requireAuth(deps.verifier),
     requireMembership({
       membershipRepo: deps.membershipRepo,
@@ -183,7 +290,7 @@ export function createDeliveriesRouter(deps: {
           throw new AppError(403, "FORBIDDEN", "Volunteer membership required.");
         }
 
-        const secret = requireOtpSecret();
+        requireOtpSecret();
         const idempotencyKey = parseIdempotencyKeyHeader(req, {
           required: true
         }) as string;
@@ -192,23 +299,15 @@ export function createDeliveriesRouter(deps: {
 
         const now = getNow();
         const nowIso = now.toISOString();
-        const expiresAt = new Date(now.getTime() + OTP_TTL_MS).toISOString();
-        const code = generateSixDigitOtp();
-        const otpHash = hashDeliveryOtp({
-          organisationId: orgId,
-          taskId,
-          otp: code,
-          secret
-        });
 
         const auditEvent = buildAuditEvent({
           orgScope: orgId,
           actorId: rbac.auth.userId,
-          action: "DELIVERY_OTP_ISSUED",
+          action: "DELIVERY_OTP_REQUESTED",
           entityType: "DeliveryVerification",
           entityId: taskId,
           metadata: {
-            expiresAt
+            volunteerId: rbac.auth.userId
           },
           requestId: (req as RequestWithId).requestId ?? randomUUID(),
           createdAt: nowIso
@@ -217,7 +316,7 @@ export function createDeliveriesRouter(deps: {
         const idempotency = buildIdempotencyRecord({
           actorId: rbac.auth.userId,
           orgScope: orgId,
-          operation: `ISSUE_DELIVERY_OTP#${taskId}`,
+          operation: `REQUEST_DELIVERY_OTP#${taskId}`,
           idempotencyKey,
           requestHash: computeRequestHash({ taskId }),
           statusCode: 200,
@@ -225,23 +324,32 @@ export function createDeliveriesRouter(deps: {
           nowMs: now.getTime()
         });
 
-        await deps.deliveryVerificationRepo.issueOtpAtomic({
+        const result = await deps.deliveryVerificationRepo.requestOtpAtomic({
           organisationId: orgId,
           taskId,
           volunteerId: rbac.auth.userId,
-          otpHash,
           nowIso,
-          expiresAt,
-          cooldownMs: OTP_ISSUE_COOLDOWN_MS,
           auditEvent,
           idempotency
         });
 
+        if (result.replayed) {
+          res
+            .status(result.storedStatusCode ?? 200)
+            .json(result.storedResponseBody);
+          return;
+        }
+
+        const v = result.verification;
         res.status(200).json({
           data: {
-            taskId,
-            code,
-            expiresAt
+            taskId: v.taskId,
+            status: v.status,
+            requestedBy: v.requestedBy ?? rbac.auth.userId,
+            requestedAt: v.requestedAt ?? v.updatedAt,
+            ...(v.status === "ACTIVE" && v.expiresAt
+              ? { expiresAt: v.expiresAt }
+              : {})
           }
         });
       } catch (error) {
@@ -250,9 +358,10 @@ export function createDeliveriesRouter(deps: {
     }
   );
 
-  // 2. Assigned Shelter Manager verifies OTP & completes delivery atomically (inTransit -> delivered).
+  // 2. Destination Shelter Manager generates (or explicitly regenerates) a 6-digit OTP after volunteer request.
+  // Plaintext OTP is returned ONLY to the authorized destination shelter manager.
   router.post(
-    "/deliveries/:taskId/verify",
+    "/deliveries/:taskId/generate-otp",
     requireAuth(deps.verifier),
     requireMembership({
       membershipRepo: deps.membershipRepo,
@@ -268,6 +377,98 @@ export function createDeliveriesRouter(deps: {
             "FORBIDDEN",
             "Shelter manager permission required."
           );
+        }
+
+        const secret = requireOtpSecret();
+        const idempotencyKey = parseIdempotencyKeyHeader(req, {
+          required: true
+        }) as string;
+        const orgId = rbac.orgContext.organisation.organisationId;
+        const taskId = requireNonEmptyString(req.params.taskId, "taskId");
+        const { regenerate } = parseGenerateOtpBody(req.body);
+
+        const now = getNow();
+        const nowIso = now.toISOString();
+        const expiresAt = new Date(now.getTime() + OTP_TTL_MS).toISOString();
+        const code = generateSixDigitOtp();
+        const otpHash = hashDeliveryOtp({
+          organisationId: orgId,
+          taskId,
+          otp: code,
+          secret
+        });
+
+        const auditEvent = buildAuditEvent({
+          orgScope: orgId,
+          actorId: rbac.auth.userId,
+          action: regenerate
+            ? "DELIVERY_OTP_REGENERATED"
+            : "DELIVERY_OTP_GENERATED",
+          entityType: "DeliveryVerification",
+          entityId: taskId,
+          metadata: {
+            shelterId: rbac.orgContext.membership.scopeId,
+            expiresAt,
+            regenerated: regenerate
+          },
+          requestId: (req as RequestWithId).requestId ?? randomUUID(),
+          createdAt: nowIso
+        });
+
+        const idempotency = buildIdempotencyRecord({
+          actorId: rbac.auth.userId,
+          orgScope: orgId,
+          operation: `GENERATE_DELIVERY_OTP#${taskId}`,
+          idempotencyKey,
+          requestHash: computeRequestHash({ taskId, regenerate }),
+          statusCode: 200,
+          responseBody: null,
+          nowMs: now.getTime()
+        });
+
+        const { regenerated } =
+          await deps.deliveryVerificationRepo.generateOtpAtomic({
+            organisationId: orgId,
+            taskId,
+            shelterId: rbac.orgContext.membership.scopeId,
+            shelterManagerId: rbac.auth.userId,
+            otpHash,
+            nowIso,
+            expiresAt,
+            cooldownMs: OTP_ISSUE_COOLDOWN_MS,
+            regenerate,
+            auditEvent,
+            idempotency
+          });
+
+        res.status(200).json({
+          data: {
+            taskId,
+            code,
+            expiresAt,
+            regenerated
+          }
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  // 3. Assigned Volunteer submits the Shelter Manager's OTP & completes delivery atomically (inTransit -> delivered).
+  router.post(
+    "/deliveries/:taskId/verify",
+    requireAuth(deps.verifier),
+    requireMembership({
+      membershipRepo: deps.membershipRepo,
+      organisationRepo: deps.organisationRepo,
+      allowedRoles: ["VOLUNTEER"]
+    }),
+    async (req, res, next) => {
+      try {
+        const rbac = req as RbacRequest;
+        if (!rbac.auth || !rbac.orgContext) {
+          throw new AppError(403, "FORBIDDEN", "Volunteer permission required.");
         }
 
         const secret = requireOtpSecret();
@@ -325,7 +526,9 @@ export function createDeliveriesRouter(deps: {
           metadata: {
             shelterId: existingTask.shelterId,
             centreId: existingTask.centreId,
-            quantity: existingTask.quantity
+            volunteerId: rbac.auth.userId,
+            quantity: existingTask.quantity,
+            deliveredAt: nowIso
           },
           requestId: reqId,
           createdAt: nowIso
@@ -338,7 +541,8 @@ export function createDeliveriesRouter(deps: {
           entityType: "DeliveryVerification",
           entityId: taskId,
           metadata: {
-            shelterId: existingTask.shelterId
+            shelterId: existingTask.shelterId,
+            volunteerId: rbac.auth.userId
           },
           requestId: reqId,
           createdAt: nowIso
@@ -355,19 +559,20 @@ export function createDeliveriesRouter(deps: {
           nowMs: now.getTime()
         });
 
-        const result = await deps.deliveryVerificationRepo.verifyOtpAndDeliverAtomic({
-          organisationId: orgId,
-          taskId,
-          expectedShelterId: rbac.orgContext.membership.scopeId,
-          actorId: rbac.auth.userId,
-          candidateOtpHash,
-          timingSafeMatch: timingSafeMatchHex,
-          nowIso,
-          movement,
-          verifiedAuditEvent,
-          failedAuditEvent,
-          idempotency
-        });
+        const result =
+          await deps.deliveryVerificationRepo.verifyOtpAndDeliverAtomic({
+            organisationId: orgId,
+            taskId,
+            expectedVolunteerId: rbac.auth.userId,
+            actorId: rbac.auth.userId,
+            candidateOtpHash,
+            timingSafeMatch: timingSafeMatchHex,
+            nowIso,
+            movement,
+            verifiedAuditEvent,
+            failedAuditEvent,
+            idempotency
+          });
 
         if (result.replayed) {
           res

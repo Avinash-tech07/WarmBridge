@@ -443,21 +443,36 @@ export interface DeliveryVerificationRepository {
     organisationId: string,
     taskId: string
   ): Promise<DeliveryVerificationRecord | null>;
-  issueOtpAtomic(params: {
+  requestOtpAtomic(params: {
     organisationId: string;
     taskId: string;
     volunteerId: string;
+    nowIso: string;
+    auditEvent: AuditEventRecord;
+    idempotency: IdempotencyRecord;
+  }): Promise<{
+    verification: DeliveryVerificationRecord;
+    replayed?: boolean;
+    storedStatusCode?: number;
+    storedResponseBody?: unknown;
+  }>;
+  generateOtpAtomic(params: {
+    organisationId: string;
+    taskId: string;
+    shelterId: string;
+    shelterManagerId: string;
     otpHash: string;
     nowIso: string;
     expiresAt: string;
     cooldownMs: number;
+    regenerate?: boolean;
     auditEvent: AuditEventRecord;
     idempotency: IdempotencyRecord;
-  }): Promise<{ verification: DeliveryVerificationRecord }>;
+  }): Promise<{ verification: DeliveryVerificationRecord; regenerated: boolean }>;
   verifyOtpAndDeliverAtomic(params: {
     organisationId: string;
     taskId: string;
-    expectedShelterId: string;
+    expectedVolunteerId: string;
     actorId: string;
     candidateOtpHash: string;
     timingSafeMatch: (candidateHex: string, storedHex: string) => boolean;

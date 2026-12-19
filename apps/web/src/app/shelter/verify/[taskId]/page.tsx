@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   AlertCircle,
-  ArrowLeft,
   CheckCircle2,
+  Clock,
+  KeyRound,
   Loader2,
+  RefreshCw,
   ShieldAlert,
-  ShieldCheck
+  ShieldCheck,
+  Truck
 } from "lucide-react";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
 import {
@@ -18,7 +21,10 @@ import {
 } from "@/components/allocations/role-sidebars";
 import { useShelterMembershipScope } from "@/components/allocations/use-org-scope";
 import { DashboardShell } from "@/components/layout/app-shell";
-import { DashboardContent, DashboardPanelGrid } from "@/components/layout/containers";
+import {
+  DashboardContent,
+  DashboardPanelGrid
+} from "@/components/layout/containers";
 import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -26,59 +32,33 @@ import { Card } from "@/components/ui/card";
 import type { PickupTaskRecord } from "@/lib/allocations-api";
 import { ApiError } from "@/lib/api-client";
 import {
+  fetchDeliveryOtpStatus,
   fetchPickupDetail,
-  validateDeliveryOtpInput,
-  verifyDeliveryOtp
+  formatCountdownRemaining,
+  formatOtpDisplay,
+  generateDeliveryOtp,
+  type DeliveryOtpStatusSummary,
+  type GeneratedDeliveryCode
 } from "@/lib/deliveries-api";
+import { cn } from "@/lib/utils";
 
-function ShelterVerifyOtpContent() {
+function ShelterVerifyContent() {
   const params = useParams<{ taskId: string }>();
   const taskId = params?.taskId ?? "";
   const session = useAuthenticatedSession();
   const scope = useShelterMembershipScope(session);
 
   const [task, setTask] = React.useState<PickupTaskRecord | null>(null);
-  const [loaded, setLoaded] = React.useState(false);
-  const [arrivedConfirmed, setArrivedConfirmed] = React.useState(false);
-  const [otpInput, setOtpInput] = React.useState("");
-  const [submitting, setSubmitting] = React.useState(false);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-  const [errorCode, setErrorCode] = React.useState<string | null>(null);
-  const [verifiedMsg, setVerifiedMsg] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (
-      session.status !== "authenticated" ||
-      !session.accessToken ||
-      !scope.authorized ||
-      !taskId
-    ) {
-      return;
-    }
-    let active = true;
-
-    void fetchPickupDetail(session.accessToken, scope.orgId, taskId).then(
-      (fetched) => {
-        if (!active) return;
-        setTask(fetched);
-        setErrorMsg(null);
-        setLoaded(true);
-      },
-      (err: unknown) => {
-        if (!active) return;
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : "Unable to load delivery verification task."
-        );
-        setLoaded(true);
-      }
-    );
-
-    return () => {
-      active = false;
-    };
-  }, [session.status, session.accessToken, scope.authorized, scope.orgId, taskId]);
+  const [otpSummary, setOtpSummary] =
+    React.useState<DeliveryOtpStatusSummary | null>(null);
+  const [generatedCode, setGeneratedCode] =
+    React.useState<GeneratedDeliveryCode | null>(null);
+  const [physicalVerified, setPhysicalVerified] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const [generating, setGenerating] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [nowMs, setNowMs] = React.useState(() => Date.now());
 
   const qs =
     scope.orgId || scope.shelterId
@@ -87,81 +67,222 @@ function ShelterVerifyOtpContent() {
           ...(scope.shelterId ? { shelterId: scope.shelterId } : {})
         }).toString()}`
       : "";
+
+  React.useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const loadDeliveryState = React.useCallback(
+    async (token: string, orgId: string, silent = false) => {
+      if (silent) {
+        setRefreshing(true);
+      }
+      try {
+        const [taskDetail, statusDetail] = await Promise.all([
+          fetchPickupDetail(token, orgId, taskId),
+          fetchDeliveryOtpStatus(token, orgId, taskId).catch(() => null)
+        ]);
+        setTask(taskDetail);
+        if (statusDetail) {
+          setOtpSummary(statusDetail);
+          if (statusDetail.otpStatus !== "ACTIVE") {
+            setGeneratedCode(null);
+          }
+        }
+        setError(null);
+      } catch (e) {
+        if (!silent) {
+          setError(
+            e instanceof Error
+              ? e.message
+              : "Unable to load incoming delivery details."
+          );
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [taskId]
+  );
+
+  React.useEffect(() => {
+    if (
+      session.status !== "authenticated" ||
+      !session.accessToken ||
+      !scope.authorized ||
+      !scope.orgId ||
+      !taskId
+    ) {
+      return;
+    }
+    let cancelled = false;
+    void Promise.all([
+      fetchPickupDetail(session.accessToken, scope.orgId, taskId),
+      fetchDeliveryOtpStatus(session.accessToken, scope.orgId, taskId).catch(
+        () => null
+      )
+    ])
+      .then(([taskDetail, statusDetail]) => {
+        if (cancelled) return;
+        setTask(taskDetail);
+        if (statusDetail) {
+          setOtpSummary(statusDetail);
+          if (statusDetail.otpStatus !== "ACTIVE") {
+            setGeneratedCode(null);
+          }
+        }
+        setError(null);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setError(
+          e instanceof Error
+            ? e.message
+            : "Unable to load incoming delivery details."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    session.status,
+    session.accessToken,
+    scope.authorized,
+    scope.orgId,
+    taskId
+  ]);
+
+  React.useEffect(() => {
+    if (
+      session.status !== "authenticated" ||
+      !session.accessToken ||
+      !scope.authorized ||
+      !scope.orgId ||
+      !taskId ||
+      task?.status !== "IN_TRANSIT"
+    ) {
+      return;
+    }
+    const poll = window.setInterval(() => {
+      void loadDeliveryState(session.accessToken!, scope.orgId, true);
+    }, 5000);
+    return () => window.clearInterval(poll);
+  }, [
+    session.status,
+    session.accessToken,
+    scope.authorized,
+    scope.orgId,
+    taskId,
+    task?.status,
+    loadDeliveryState
+  ]);
+
+  const activeOtpExpired = Boolean(
+    otpSummary?.otpStatus === "ACTIVE" &&
+      otpSummary.expiresAt &&
+      Date.parse(otpSummary.expiresAt) <= nowMs
+  );
+  const generatedExpired = Boolean(
+    generatedCode && Date.parse(generatedCode.expiresAt) <= nowMs
+  );
+  const isLocked =
+    otpSummary?.otpStatus === "LOCKED" ||
+    (otpSummary !== null && otpSummary.attemptCount >= otpSummary.maxAttempts);
+
+  async function handleGenerateOtp(regenerate: boolean) {
+    if (!session.accessToken || !scope.orgId || !taskId) return;
+    setError(null);
+    if (!physicalVerified && !regenerate) {
+      setError(
+        "Confirm that you have physically received and counted the blankets before generating the OTP."
+      );
+      return;
+    }
+    setGenerating(true);
+    try {
+      const issued = await generateDeliveryOtp(
+        session.accessToken,
+        scope.orgId,
+        taskId,
+        regenerate
+      );
+      setGeneratedCode(issued);
+      setOtpSummary((prev) => ({
+        taskId,
+        otpStatus: "ACTIVE",
+        requestedBy: prev?.requestedBy ?? task?.volunteerId,
+        requestedAt: prev?.requestedAt,
+        issuedAt: new Date().toISOString(),
+        expiresAt: issued.expiresAt,
+        attemptCount: 0,
+        maxAttempts: prev?.maxAttempts ?? 5
+      }));
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Unable to generate delivery OTP.");
+      }
+      await loadDeliveryState(session.accessToken, scope.orgId, true);
+    } finally {
+      setGenerating(false);
+    }
+  }
+
   const nav = ShelterSidebar({
     activeRoute: "deliveries",
     orgId: scope.orgId,
     shelterId: scope.shelterId
   });
-  const loading =
-    session.status === "authenticated" && scope.authorized && !loaded;
-
-  async function handleVerify(e: React.FormEvent) {
-    e.preventDefault();
-    if (!session.accessToken || !scope.orgId || !task) return;
-    if (!arrivedConfirmed) {
-      setErrorMsg(
-        "Confirm that all allocated blankets have physically arrived before submitting the OTP."
-      );
-      setErrorCode("VALIDATION_ERROR");
-      return;
-    }
-
-    let cleanOtp: string;
-    try {
-      cleanOtp = validateDeliveryOtpInput(otpInput);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Enter 6 numeric digits.");
-      setErrorCode("VALIDATION_ERROR");
-      return;
-    }
-
-    setSubmitting(true);
-    setErrorMsg(null);
-    setErrorCode(null);
-    setVerifiedMsg(null);
-
-    try {
-      const result = await verifyDeliveryOtp(
-        session.accessToken,
-        scope.orgId,
-        task.taskId,
-        cleanOtp
-      );
-      setTask(result.task);
-      setVerifiedMsg(
-        `Verified! ${result.task.quantity} blankets delivered and recorded against request ${result.request.requestId}.`
-      );
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setErrorCode(err.code);
-        setErrorMsg(err.message);
-      } else {
-        setErrorCode("ERROR");
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : "Delivery verification failed."
-        );
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   return (
-    <DashboardShell sidebar={nav.sidebar} sidebarFooter={nav.footer}>
-      <DashboardContent>
-        <div>
+    <DashboardShell
+      sidebar={nav.sidebar}
+      sidebarFooter={nav.footer}
+      headerRight={
+        <div className="flex flex-wrap items-center gap-wb-sm">
+          {task?.status === "IN_TRANSIT" && session.accessToken && scope.orgId ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() =>
+                void loadDeliveryState(session.accessToken!, scope.orgId, true)
+              }
+              disabled={refreshing}
+              className="gap-wb-xs"
+            >
+              <RefreshCw
+                size={ICON_SIZES.badge}
+                className={cn(refreshing && "animate-spin")}
+                aria-hidden="true"
+              />
+              <span>Refresh Status</span>
+            </Button>
+          ) : null}
           <Link
             href={`/shelter/deliveries${qs}`}
-            className="inline-flex items-center gap-wb-xs text-label-md text-primary-blue hover:underline"
+            className={buttonVariants({ variant: "outline", size: "compact" })}
           >
-            <ArrowLeft size={ICON_SIZES.ui} aria-hidden="true" />
-            <span>Back to Incoming Deliveries</span>
+            Incoming Deliveries
           </Link>
         </div>
-
-        {session.status === "loading" || loading ? (
+      }
+    >
+      <DashboardContent>
+        {session.status === "loading" ||
+        (session.status === "authenticated" &&
+          scope.authorized &&
+          Boolean(scope.orgId) &&
+          Boolean(taskId) &&
+          loading) ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2
               size={ICON_SIZES.header}
@@ -169,20 +290,21 @@ function ShelterVerifyOtpContent() {
               aria-hidden="true"
             />
             <span className="text-body-md text-light-on-surface-muted">
-              Loading OTP verification...
+              Loading incoming shelter delivery...
             </span>
           </Card>
         ) : !scope.authorized ? (
           <AlertBanner
             tone="warning"
             icon={ShieldAlert}
-            title="Assigned Shelter Manager Required"
+            title="Shelter Manager Access Required"
           >
-            Only the assigned shelter manager can verify physical delivery.
+            Only an active SHELTER_MANAGER assigned to the destination shelter
+            can generate the delivery verification OTP.
           </AlertBanner>
         ) : !task ? (
-          <AlertBanner tone="error" icon={AlertCircle} title="Load Error">
-            {errorMsg ?? "Delivery task not found."}
+          <AlertBanner tone="error" icon={AlertCircle} title="Not Found">
+            {error || "Incoming delivery not found."}
           </AlertBanner>
         ) : (
           <DashboardPanelGrid className="grid-cols-1 xl:grid-cols-3 items-start">
@@ -193,39 +315,51 @@ function ShelterVerifyOtpContent() {
               <div className="flex flex-wrap items-start justify-between gap-wb-md border-b border-light-border pb-wb-md">
                 <div>
                   <span className="text-label-sm uppercase tracking-wider text-primary-blue text-numeric">
-                    {task.taskId} • {task.allocationId} • {task.requestId}
+                    Recipient-Owned OTP • {task.taskId}
                   </span>
                   <h1 className="mt-wb-xs text-headline-md text-light-on-surface">
-                    Verify Physical Delivery
+                    Incoming Blanket Delivery
                   </h1>
                   <p className="mt-wb-xs text-body-sm text-light-on-surface-muted">
-                    Ask the assigned volunteer for their 6-digit delivery code to
-                    confirm physical receipt.
+                    Inspect the{" "}
+                    <strong className="text-numeric">
+                      {task.quantity} blankets
+                    </strong>{" "}
+                    upon volunteer arrival, generate your shelter&apos;s 6-digit
+                    OTP, and share it directly with the volunteer.
                   </p>
                 </div>
                 <PickupTaskStatusPill status={task.status} />
               </div>
 
-              <div className="grid grid-cols-1 gap-wb-md rounded-md border border-light-border bg-light-surface-subtle p-wb-base md:grid-cols-3">
-                <div>
+              <div className="grid grid-cols-1 gap-wb-md sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-md border border-light-border bg-light-surface-subtle p-wb-base">
                   <p className="text-label-sm text-light-on-surface-muted">
                     Source Centre
                   </p>
-                  <p className="mt-wb-xs text-label-md">
+                  <p className="mt-wb-xs text-label-md text-light-on-surface">
                     {task.centreName ?? task.centreId}
                   </p>
                 </div>
-                <div>
+                <div className="rounded-md border border-light-border bg-light-surface-subtle p-wb-base">
+                  <p className="text-label-sm text-light-on-surface-muted">
+                    NGO Organisation
+                  </p>
+                  <p className="mt-wb-xs text-label-md text-light-on-surface text-numeric">
+                    {task.organisationId}
+                  </p>
+                </div>
+                <div className="rounded-md border border-light-border bg-light-surface-subtle p-wb-base">
                   <p className="text-label-sm text-light-on-surface-muted">
                     Assigned Volunteer
                   </p>
-                  <p className="mt-wb-xs text-label-md text-numeric">
-                    {task.volunteerId ?? "—"}
+                  <p className="mt-wb-xs text-label-md text-light-on-surface">
+                    {task.volunteerId ?? "Assigned"}
                   </p>
                 </div>
-                <div>
+                <div className="rounded-md border border-light-border bg-light-surface-subtle p-wb-base">
                   <p className="text-label-sm text-light-on-surface-muted">
-                    Expected Quantity
+                    Blanket Quantity
                   </p>
                   <p className="mt-wb-xs text-label-md text-primary-blue text-numeric">
                     {task.quantity} blankets
@@ -233,123 +367,238 @@ function ShelterVerifyOtpContent() {
                 </div>
               </div>
 
-              {verifiedMsg ? (
+              {error ? (
                 <AlertBanner
-                  tone="success"
-                  icon={CheckCircle2}
-                  title="Delivery Verified"
-                >
-                  <p>{verifiedMsg}</p>
-                  <Link
-                    href={`/shelter/history${qs}`}
-                    className={buttonVariants({
-                      variant: "secondary",
-                      size: "compact",
-                      className: "mt-wb-sm"
-                    })}
-                  >
-                    View Delivery History
-                  </Link>
-                </AlertBanner>
-              ) : null}
-
-              {errorMsg ? (
-                <AlertBanner
-                  tone={errorCode === "OTP_EXPIRED" ? "warning" : "error"}
+                  tone="error"
                   icon={AlertCircle}
-                  title={
-                    errorCode === "OTP_LOCKED"
-                      ? "Verification Locked (Max Attempts)"
-                      : errorCode === "OTP_EXPIRED"
-                        ? "Verification Code Expired"
-                        : "Verification Failed"
-                  }
+                  title="Delivery OTP Action Notice"
                 >
-                  {errorMsg}
+                  {error}
                 </AlertBanner>
               ) : null}
 
               {task.status === "DELIVERED" ? (
-                <div className="flex flex-wrap items-center justify-between gap-wb-md border-t border-light-border pt-wb-md">
-                  <p className="text-body-sm text-light-on-surface-muted">
-                    Completed{" "}
-                    {task.deliveredAt
-                      ? new Date(task.deliveredAt).toLocaleString()
-                      : ""}
-                    . Duplicate verifications are blocked.
-                  </p>
-                  <Link
-                    href={`/shelter/history${qs}`}
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "action"
-                    })}
+                <div className="flex flex-col gap-wb-md">
+                  <AlertBanner
+                    tone="success"
+                    icon={CheckCircle2}
+                    title={`${task.quantity} blankets received — DELIVERED`}
                   >
-                    Go to Delivery History
-                  </Link>
+                    <p>
+                      The assigned volunteer submitted your shelter&apos;s
+                      6-digit OTP and completed delivery for request{" "}
+                      <strong className="text-numeric">{task.requestId}</strong>
+                      .
+                    </p>
+                    {task.deliveredAt ? (
+                      <p className="mt-wb-xs text-body-sm text-numeric">
+                        Verified on{" "}
+                        {new Date(task.deliveredAt).toLocaleString()}.
+                      </p>
+                    ) : null}
+                  </AlertBanner>
+                  <div className="flex flex-wrap gap-wb-sm">
+                    <Link
+                      href={`/shelter/deliveries${qs}`}
+                      className={buttonVariants({
+                        variant: "default",
+                        size: "action"
+                      })}
+                    >
+                      Back to Incoming Deliveries
+                    </Link>
+                    <Link
+                      href={`/shelter/history${qs}`}
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "action"
+                      })}
+                    >
+                      View Delivery History
+                    </Link>
+                  </div>
                 </div>
               ) : task.status !== "IN_TRANSIT" ? (
                 <AlertBanner
                   tone="warning"
-                  icon={AlertCircle}
-                  title="Handover Required First"
+                  icon={Truck}
+                  title="Not Yet In Transit"
                 >
-                  This task is currently {task.status}. Verification unlocks once
-                  the collection centre confirms physical handover (IN_TRANSIT).
+                  This task has not been handed over at the collection centre
+                  yet. OTP generation opens after handover (`IN_TRANSIT`).
                 </AlertBanner>
-              ) : (
-                <form
-                  onSubmit={(e) => void handleVerify(e)}
-                  className="flex flex-col gap-wb-md"
+              ) : isLocked ? (
+                <AlertBanner
+                  tone="error"
+                  icon={ShieldAlert}
+                  title="OTP Verification Locked"
                 >
-                  <label className="flex cursor-pointer items-start gap-wb-sm">
-                    <input
-                      type="checkbox"
-                      checked={arrivedConfirmed}
-                      onChange={(e) => setArrivedConfirmed(e.target.checked)}
-                      className="mt-1 rounded border-light-border text-primary-blue"
-                    />
-                    <span className="text-body-sm text-light-on-surface">
-                      I confirm that all{" "}
-                      <strong className="text-numeric">
-                        {task.quantity} allocated blankets
-                      </strong>{" "}
-                      have physically arrived in acceptable condition.
+                  Maximum 5 verification attempts have been exceeded for this
+                  delivery. Please contact your NGO Administrator.
+                </AlertBanner>
+              ) : !otpSummary || otpSummary.otpStatus === "NONE" ? (
+                <AlertBanner
+                  tone="info"
+                  icon={Clock}
+                  title="Awaiting Volunteer Arrival & OTP Request"
+                >
+                  When the assigned volunteer arrives at your shelter and taps{" "}
+                  <strong>Request Delivery OTP</strong>, their request will
+                  appear here so you can verify the blankets and generate the
+                  6-digit OTP.
+                </AlertBanner>
+              ) : generatedCode && !generatedExpired ? (
+                <div className="rounded-xl border border-bright-blue/40 bg-primary-tint p-wb-xl flex flex-col gap-wb-md">
+                  <div className="flex flex-wrap items-center justify-between gap-wb-sm">
+                    <span className="text-label-sm uppercase tracking-wider text-on-primary-tint">
+                      Share With Assigned Volunteer Only
                     </span>
-                  </label>
-
-                  <label className="flex max-w-sm flex-col gap-wb-xs">
-                    <span className="text-label-sm text-light-on-surface">
-                      Six-Digit Delivery Verification Code
+                    <span className="inline-flex items-center gap-wb-xs rounded-full bg-light-surface px-wb-md py-wb-xs text-label-sm text-primary-blue text-numeric border border-light-border">
+                      <Clock size={ICON_SIZES.badge} aria-hidden="true" />
+                      <span>
+                        {formatCountdownRemaining(
+                          generatedCode.expiresAt,
+                          nowMs
+                        )}
+                      </span>
                     </span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={7}
-                      value={otpInput}
-                      onChange={(e) => setOtpInput(e.target.value)}
-                      placeholder="• • • • • •"
-                      disabled={submitting || errorCode === "OTP_LOCKED"}
-                      className="rounded-btn border border-light-border bg-light-surface px-wb-md py-wb-sm text-center font-heading text-headline-md tracking-widest text-light-on-surface text-numeric"
-                    />
-                  </label>
-
-                  <div className="flex flex-wrap items-center justify-between gap-wb-md border-t border-light-border pt-wb-md">
-                    <p className="text-body-sm text-light-on-surface-muted">
-                      If quantity differs from {task.quantity}, do not confirm —
-                      contact your NGO administrator.
-                    </p>
+                  </div>
+                  <p
+                    data-testid="shelter-generated-otp"
+                    className="font-mono text-display-lg tracking-[0.22em] text-primary-blue text-numeric"
+                  >
+                    {formatOtpDisplay(generatedCode.code)}
+                  </p>
+                  <p className="text-body-sm text-on-primary-tint">
+                    Read or show this 6-digit code only to{" "}
+                    <strong>
+                      {task.volunteerId ?? "the volunteer"}
+                    </strong>{" "}
+                    after counting all {task.quantity} blankets. Once they enter
+                    it, this delivery marks as <strong>DELIVERED</strong>.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-wb-sm pt-wb-xs">
                     <Button
-                      type="submit"
+                      type="button"
+                      variant="outline"
+                      size="compact"
+                      disabled={generating}
+                      onClick={() => void handleGenerateOtp(true)}
+                      className="gap-wb-xs bg-light-surface"
+                    >
+                      <RefreshCw size={ICON_SIZES.badge} aria-hidden="true" />
+                      <span>
+                        {generating ? "Regenerating..." : "Regenerate OTP"}
+                      </span>
+                    </Button>
+                    <span className="text-body-sm text-light-on-surface-muted">
+                      Regenerating invalidates the current code (30s cooldown).
+                    </span>
+                  </div>
+                </div>
+              ) : otpSummary.otpStatus === "ACTIVE" && !activeOtpExpired ? (
+                <div className="flex flex-col gap-wb-md">
+                  <AlertBanner
+                    tone="info"
+                    icon={KeyRound}
+                    title="Active Delivery OTP Awaiting Volunteer Entry"
+                  >
+                    <p>
+                      A 6-digit OTP was generated for this delivery (
+                      <span className="text-numeric">
+                        {formatCountdownRemaining(otpSummary.expiresAt, nowMs)}
+                      </span>
+                      , {otpSummary.attemptCount} of {otpSummary.maxAttempts}{" "}
+                      attempts used). Plaintext OTPs are never stored on the
+                      server after page reload.
+                    </p>
+                    <p className="mt-wb-xs text-body-sm">
+                      If you did not finish sharing the code with the volunteer,
+                      generate a replacement below (previous code becomes
+                      invalid immediately).
+                    </p>
+                  </AlertBanner>
+                  <div>
+                    <Button
+                      type="button"
                       variant="default"
                       size="action"
-                      disabled={submitting || errorCode === "OTP_LOCKED"}
+                      disabled={generating}
+                      onClick={() => void handleGenerateOtp(true)}
+                      className="gap-wb-xs"
                     >
-                      {submitting ? "Verifying OTP..." : "Verify Delivery"}
+                      <RefreshCw size={ICON_SIZES.ui} aria-hidden="true" />
+                      <span>
+                        {generating ? "Regenerating OTP..." : "Regenerate OTP"}
+                      </span>
                     </Button>
                   </div>
-                </form>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-light-border bg-light-surface-subtle p-wb-lg flex flex-col gap-wb-md">
+                  <AlertBanner
+                    tone={activeOtpExpired ? "warning" : "info"}
+                    icon={KeyRound}
+                    title={
+                      activeOtpExpired
+                        ? "Previous OTP Expired — Ready to Regenerate"
+                        : "Volunteer Requested Delivery OTP"
+                    }
+                  >
+                    <p>
+                      <strong>
+                        {task.volunteerId ??
+                          "Assigned volunteer"}
+                      </strong>{" "}
+                      arrived and requested the delivery OTP
+                      {otpSummary.requestedAt
+                        ? ` at ${new Date(otpSummary.requestedAt).toLocaleTimeString()}`
+                        : ""}
+                      .
+                    </p>
+                  </AlertBanner>
+
+                  <label className="flex items-start gap-wb-sm rounded-md border border-light-border bg-light-surface p-wb-base cursor-pointer">
+                    <input
+                      id="physical-verify-checkbox"
+                      type="checkbox"
+                      checked={physicalVerified}
+                      onChange={(e) => {
+                        setPhysicalVerified(e.target.checked);
+                        if (error) setError(null);
+                      }}
+                      className="mt-1 h-4 w-4 rounded border-light-border text-primary-blue focus:ring-bright-blue"
+                    />
+                    <span className="text-body-sm text-light-on-surface">
+                      I have physically inspected and received all{" "}
+                      <strong className="text-numeric">
+                        {task.quantity} blankets
+                      </strong>{" "}
+                      at{" "}
+                      <strong>{task.shelterName ?? task.shelterId}</strong>.
+                    </span>
+                  </label>
+
+                  <div>
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="action"
+                      disabled={generating || !physicalVerified}
+                      onClick={() => void handleGenerateOtp(activeOtpExpired)}
+                      className="gap-wb-xs"
+                    >
+                      <KeyRound size={ICON_SIZES.ui} aria-hidden="true" />
+                      <span>
+                        {generating
+                          ? "Generating 6-Digit OTP..."
+                          : activeOtpExpired
+                            ? "Regenerate OTP"
+                            : "Approve & Generate OTP"}
+                      </span>
+                    </Button>
+                  </div>
+                </div>
               )}
             </Card>
 
@@ -361,23 +610,27 @@ function ShelterVerifyOtpContent() {
                   aria-hidden="true"
                 />
                 <h2 className="font-heading text-title-md text-light-on-surface">
-                  Verification Security
+                  Recipient Custody Checklist
                 </h2>
               </div>
-              <ul className="flex flex-col gap-wb-sm text-body-sm text-light-on-surface-muted">
+              <ol className="flex flex-col gap-wb-sm text-body-sm text-light-on-surface-muted">
                 <li>
-                  • Code is valid for <strong>10 minutes</strong>.
+                  1. Verify blanket count matches{" "}
+                  <strong className="text-numeric">{task.quantity}</strong>{" "}
+                  units before generating the code.
                 </li>
                 <li>
-                  • Maximum <strong>5 verification attempts</strong> before lock.
+                  2. Click <strong>Approve & Generate OTP</strong> after the
+                  volunteer submits their arrival request.
                 </li>
                 <li>
-                  • One-time atomic use: delivered stock increments once only.
+                  3. Share the 6-digit OTP verbally with the assigned volunteer.
                 </li>
                 <li>
-                  • Restricted to the assigned Shelter Manager.
+                  4. When the volunteer enters the OTP on their device,
+                  inventory moves atomically to <strong>Delivered</strong>.
                 </li>
-              </ul>
+              </ol>
             </Card>
           </DashboardPanelGrid>
         )}
@@ -386,10 +639,12 @@ function ShelterVerifyOtpContent() {
   );
 }
 
-export default function ShelterVerifyOtpPage() {
+export default function ShelterVerifyPage() {
   return (
-    <React.Suspense fallback={<div className="min-h-screen bg-light-surface-subtle" />}>
-      <ShelterVerifyOtpContent />
+    <React.Suspense
+      fallback={<div className="min-h-screen bg-light-surface-subtle" />}
+    >
+      <ShelterVerifyContent />
     </React.Suspense>
   );
 }

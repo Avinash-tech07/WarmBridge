@@ -1,12 +1,31 @@
 # AI HANDOFF - WarmBridge
-Updated: 19 Dec 2026 ~17:35 IST; Agent: Antigravity; Phase/task: WB-P0-FINAL-AUTH-DASHBOARD-FIX; status: COMPLETE (pushed to origin/main for Vercel auto-deploy; zero AWS backend edits needed).
+Updated: 19 Dec 2026 ~21:17 IST; Agent: Antigravity; Phase/task: WB-DELIVERY-OTP-REDESIGN; status: LOCAL IMPLEMENTATION COMPLETE (awaiting human review before commit/push and manual SAM backend deploy).
 
 ## Goal / acceptance
-Resolve remaining production issues on `https://warmbridge-weld.vercel.app/` without touching AWS deployment or breaking Razorpay Test Mode checkout:
-1. Preserve valid Cognito session across manual URL navigation, hard refresh, deep links, and browser back/forward.
-2. Ensure `ACTIVE` `SUPER_ADMIN` gets full `/admin` governance, NGO approvals, organisation management, and audit navigation.
-3. Ensure approved `NGO_ADMIN` gets dedicated `/ngo/overview` + `/ngo/centres` and operations without mixing Donor actions, with clean multi-role switching via `/workspaces`.
-4. Enforce Donor, `NGO_ADMIN`, and `SUPER_ADMIN` permissions across frontend navigation and backend RBAC.
+Redesign delivery verification from Volunteer-issued/Shelter-verified OTP to **Recipient-Owned OTP** (`Assigned Volunteer requests OTP` → `Destination Shelter Manager verifies blankets & generates 6-digit OTP` → `Shelter shares OTP directly` → `Assigned Volunteer enters OTP & atomically completes delivery`) while preserving DynamoDB single-table invariants, `/warmbridge/production/otp-hmac-secret`, Cognito RBAC, and Razorpay ledger isolation.
+
+## Summary of Fixes
+- **Backend (`apps/api`):**
+  - Updated `DeliveryVerificationStatus` (`REQUESTED | ACTIVE | VERIFIED | LOCKED`) and optional request/generation metadata in `apps/api/src/domain/types.ts`, `contracts.ts`, `dynamodb.repositories.ts`, and `inMemory.repositories.ts`.
+  - Replaced `POST /deliveries/:taskId/code` in `apps/api/src/modules/deliveries/deliveries.routes.ts` with:
+    - `GET /deliveries/:taskId/otp-status` (non-secret status only)
+    - `POST /deliveries/:taskId/request-otp` (assigned `VOLUNTEER` only; preserves unexpired `ACTIVE` OTP without clobbering)
+    - `POST /deliveries/:taskId/generate-otp` (destination `SHELTER_MANAGER` only; `{ regenerate?: boolean }` with 30s cooldown)
+    - `POST /deliveries/:taskId/verify` (assigned `VOLUNTEER` only; atomic `IN_TRANSIT → DELIVERED` & `inTransit → delivered`)
+- **Frontend (`apps/web`):**
+  - Updated `apps/web/src/lib/deliveries-api.ts` and rebuilt `/volunteer/otp/[taskId]`, `/shelter/verify/[taskId]`, `/volunteer/in-transit/[taskId]`, `/volunteer`, `/shelter/deliveries`, and `landing-data.ts` copy for Recipient-Owned OTP (including Shelter reload safe recovery via controlled `Regenerate OTP`).
+- **Verification (19 Dec 2026):** `npm run typecheck` **PASS**, `npm run lint` **PASS**, `npm run test` **PASS** (`79/79`: `36` web including 2-user headless Chrome CDP OTP + `1440px`/`390px` layout check + `43` API across `10` Vitest suites), `npm run build` **PASS** (56 routes + API), `sam validate --lint` **PASS**, `sam build` (with `node_modules/.bin` on `PATH` for hoisted `esbuild`) **PASS**.
+
+## AWS Deployment Requirement (Human Execution Required)
+**YES — AWS Lambda redeployment via SAM is required** before deploying/using the redesigned Vercel frontend, because Express routes and role guards changed (`POST /deliveries/:taskId/request-otp`, `POST /deliveries/:taskId/generate-otp`, `GET /deliveries/:taskId/otp-status`, and `VOLUNTEER` enforcement on `POST /deliveries/:taskId/verify`). No DynamoDB schema changes, Cognito changes, or `/warmbridge/production/otp-hmac-secret` edits are needed.
+1. Deploy backend first (review changeset, do not deploy blindly):
+   ```powershell
+   $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
+   sam build --template-file infra/template.yaml --build-dir .aws-sam/build
+   sam deploy --template-file .aws-sam/build/template.yaml --stack-name warmbridge-dev --region ap-south-1 --resolve-s3 --capabilities CAPABILITY_IAM --no-execute-changeset
+   ```
+2. Inspect the CloudFormation changeset (`WarmBridgeApiFunction` Lambda code update only) and execute it manually.
+3. Push approved commit to `origin/main` so Vercel builds the matching frontend (`https://warmbridge-weld.vercel.app/`), then run live 2-user UAT (`VOLUNTEER` + `SHELTER_MANAGER`).
 
 ## Summary of Fixes
 - **Auth & Refresh Resilience (`apps/web/src/lib/cognito-auth.ts`, `session.ts`, `login/page.tsx`, `public-header.tsx`):**
