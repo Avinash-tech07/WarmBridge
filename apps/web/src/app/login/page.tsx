@@ -150,7 +150,7 @@ function LoginFormContent() {
           result.memberships,
           nextParam
         );
-        router.push(destination);
+        router.replace(destination);
         return;
       }
 

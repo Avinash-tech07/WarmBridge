@@ -31,7 +31,7 @@ import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { MetricCard } from "@/components/shared/metric-card";
 import { StatusPill } from "@/components/shared/status-pill";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   fetchAllocations,
@@ -128,13 +128,21 @@ function NgoOverviewContent() {
       sidebar={nav.sidebar}
       sidebarFooter={nav.footer}
       headerRight={
-        scope.orgId ? (
-          <StatusPill
-            tone="success"
-            icon={Building2}
-            label={`NGO: ${scope.orgId}`}
-          />
-        ) : null
+        <div className="flex items-center gap-wb-sm">
+          {scope.orgId ? (
+            <StatusPill
+              tone="success"
+              icon={Building2}
+              label={`NGO Admin • ${scope.orgId}`}
+            />
+          ) : null}
+          <Link
+            href="/workspaces"
+            className={buttonVariants({ variant: "outline", size: "compact" })}
+          >
+            Workspaces
+          </Link>
+        </div>
       }
     >
       <DashboardContent>
@@ -149,6 +157,23 @@ function NgoOverviewContent() {
               Loading NGO Admin workspace...
             </span>
           </Card>
+        ) : session.status === "error" ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Unable to verify session"
+          >
+            <p>{session.errorMessage}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => void session.reload()}
+              className="mt-wb-sm"
+            >
+              Retry Sync
+            </Button>
+          </AlertBanner>
         ) : !scope.authorized ? (
           <AlertBanner
             tone="warning"
@@ -190,9 +215,19 @@ function NgoOverviewContent() {
               </div>
               <div className="flex flex-wrap gap-wb-sm">
                 <Link
-                  href={`/ngo/requests${qs}`}
+                  href={`/ngo/centres${qs}`}
                   className={cn(
                     buttonVariants({ variant: "default", size: "action" }),
+                    "gap-wb-xs"
+                  )}
+                >
+                  <Warehouse size={ICON_SIZES.ui} aria-hidden="true" />
+                  <span>Collection Centres</span>
+                </Link>
+                <Link
+                  href={`/ngo/requests${qs}`}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "action" }),
                     "gap-wb-xs"
                   )}
                 >
@@ -211,12 +246,13 @@ function NgoOverviewContent() {
                 </Link>
                 <Link
                   href={`/ngo/volunteers${qs}`}
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "action"
-                  })}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "action" }),
+                    "gap-wb-xs"
+                  )}
                 >
-                  Manage Centres &amp; Team
+                  <Users size={ICON_SIZES.ui} aria-hidden="true" />
+                  <span>Volunteers &amp; Team</span>
                 </Link>
               </div>
             </Card>

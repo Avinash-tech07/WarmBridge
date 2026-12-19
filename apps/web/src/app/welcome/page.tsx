@@ -40,6 +40,10 @@ export default function WelcomePage() {
     (m) => m.status === "ACTIVE"
   );
   const isSuperAdmin = activeMemberships.some((m) => m.role === "SUPER_ADMIN");
+  const activeNgoAdmins = activeMemberships.filter((m) => m.role === "NGO_ADMIN");
+  const hasOperationalRole = activeMemberships.some(
+    (m) => m.role !== "DONOR" && m.role !== "APPLICANT"
+  );
 
   async function handleSignOut() {
     await clearSession();
@@ -146,10 +150,68 @@ export default function WelcomePage() {
                 </strong>
                 .{" "}
                 {isSuperAdmin
-                  ? "Your Super Admin platform authority is active alongside default Donor permissions."
-                  : "Your identity is active with default Donor permissions."}
+                  ? "Your Super Admin platform authority is active. Use the governance panel below or Switch Workspace for other roles."
+                  : activeNgoAdmins.length > 0
+                    ? "Your approved NGO Admin workspace is active. Use the NGO panel below to manage centres and operations, or switch to Personal Donor mode anytime."
+                    : "Your identity is active with default Donor permissions."}
               </p>
             </div>
+
+            {activeNgoAdmins.length > 0 ? (
+              <Card
+                padding="feature"
+                elevation="default"
+                spacing="tight"
+                className="border-primary-blue bg-light-surface"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-wb-sm">
+                  <div className="flex items-center gap-wb-sm">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary-tint text-primary-blue">
+                      <Building2 size={ICON_SIZES.header} aria-hidden="true" />
+                    </div>
+                    <div>
+                      <span className="text-label-sm uppercase tracking-wider text-primary-blue">
+                        Approved Organisation Workspace
+                      </span>
+                      <h2 className="text-headline-md text-light-on-surface">
+                        NGO Admin Command Dashboard
+                      </h2>
+                    </div>
+                  </div>
+                  <StatusPill tone="success" label="NGO_ADMIN ACTIVE" />
+                </div>
+                <p className="text-body-md text-light-on-surface-muted">
+                  Manage your NGO&apos;s collection centres, shelters, volunteers,
+                  blanket inventory, shelter allocations, and financial ledger
+                  separately from personal Donor activities.
+                </p>
+                <div className="flex flex-wrap gap-wb-sm pt-wb-xs">
+                  {activeNgoAdmins.map((ngo) => (
+                    <React.Fragment key={ngo.membershipId}>
+                      <Link
+                        href={`/ngo/overview?orgId=${encodeURIComponent(ngo.organisationId)}`}
+                        className={buttonVariants({ variant: "default", size: "action" })}
+                      >
+                        <span>Open NGO Overview ({ngo.organisationId})</span>
+                        <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
+                      </Link>
+                      <Link
+                        href={`/ngo/centres?orgId=${encodeURIComponent(ngo.organisationId)}`}
+                        className={buttonVariants({ variant: "secondary", size: "action" })}
+                      >
+                        <span>Manage Collection Centres</span>
+                      </Link>
+                    </React.Fragment>
+                  ))}
+                  <Link
+                    href="/workspaces"
+                    className={buttonVariants({ variant: "outline", size: "action" })}
+                  >
+                    <span>Switch Workspace</span>
+                  </Link>
+                </div>
+              </Card>
+            ) : null}
 
             {isSuperAdmin ? (
               <Card
@@ -228,7 +290,17 @@ export default function WelcomePage() {
                   {isSuperAdmin ? (
                     <StatusPill tone="berry" label="Platform Role: SUPER_ADMIN" />
                   ) : null}
-                  <StatusPill tone="primary" label="Default Context: DONOR" />
+                  {activeNgoAdmins.length > 0 ? (
+                    <StatusPill tone="success" label="Approved Role: NGO_ADMIN" />
+                  ) : null}
+                  <StatusPill
+                    tone="primary"
+                    label={
+                      hasOperationalRole
+                        ? "Personal Donor Mode Available"
+                        : "Default Context: DONOR"
+                    }
+                  />
                 </div>
               </div>
 
@@ -280,6 +352,18 @@ export default function WelcomePage() {
                 </ul>
               )}
             </Card>
+
+            <div className="flex flex-col gap-wb-sm">
+              <h2 className="text-headline-md text-light-on-surface">
+                {hasOperationalRole
+                  ? "Personal Donor & New Onboarding Actions"
+                  : "Choose Your WarmBridge Path"}
+              </h2>
+              <p className="text-body-sm text-light-on-surface-muted">
+                Personal Donor pledges and payments remain strictly separated
+                from NGO Admin and Super Admin governance workspaces.
+              </p>
+            </div>
 
             <div className="grid grid-cols-1 gap-wb-lg lg:grid-cols-3">
               <Card

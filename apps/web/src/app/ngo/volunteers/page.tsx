@@ -323,6 +323,23 @@ function NgoAdminContent() {
               <span>Loading NGO workspace...</span>
             </div>
           </Card>
+        ) : session.status === "error" ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Unable to verify session"
+          >
+            <p>{session.errorMessage}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => void session.reload()}
+              className="mt-wb-sm"
+            >
+              Retry Sync
+            </Button>
+          </AlertBanner>
         ) : !selectedOrgId ? (
           <AlertBanner
             tone="warning"

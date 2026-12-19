@@ -181,13 +181,36 @@ function NgoCentresContent() {
               Loading collection centres...
             </span>
           </Card>
+        ) : session.status === "error" ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Unable to verify session"
+          >
+            <p>{session.errorMessage}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => void session.reload()}
+              className="mt-wb-sm"
+            >
+              Retry Sync
+            </Button>
+          </AlertBanner>
         ) : !scope.authorized ? (
           <AlertBanner
             tone="warning"
             icon={ShieldAlert}
             title="Active NGO Admin Membership Required"
           >
-            Only approved NGO Administrators can manage collection centres.
+            <p>Only approved NGO Administrators can manage collection centres.</p>
+            <Link
+              href="/workspaces"
+              className="mt-wb-xs inline-block text-label-md text-primary-blue underline"
+            >
+              Return to Workspaces
+            </Link>
           </AlertBanner>
         ) : (
           <>

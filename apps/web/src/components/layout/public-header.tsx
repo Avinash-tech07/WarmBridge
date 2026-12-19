@@ -2,10 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Menu, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeftRight, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
+import { useOptionalAuthSession } from "@/components/auth/auth-session-provider";
 import { PublicPageContainer } from "@/components/layout/containers";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { clearSession, resolveDefaultPostLoginRoute } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -58,8 +61,22 @@ export function WarmBridgeLogoMark({
 }
 
 export function PublicHeader() {
+  const router = useRouter();
+  const sharedAuth = useOptionalAuthSession();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const toggleBtnRef = React.useRef<HTMLButtonElement>(null);
+
+  const isAuthenticated = sharedAuth?.state.status === "authenticated";
+  const dashboardHref =
+    sharedAuth?.state.status === "authenticated"
+      ? resolveDefaultPostLoginRoute(sharedAuth.state.memberships)
+      : "/welcome";
+
+  async function handleHeaderSignOut() {
+    setMenuOpen(false);
+    await clearSession();
+    router.push("/login?signedOut=1");
+  }
 
   React.useEffect(() => {
     if (!menuOpen) return;
@@ -104,30 +121,76 @@ export function PublicHeader() {
         </nav>
 
         <div className="hidden items-center gap-wb-md md:flex">
-          <Link
-            href="/login"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "action" }),
-              "text-label-lg text-primary-blue hover:bg-primary-tint"
-            )}
-          >
-            Sign In
-          </Link>
-          <Link
-            href="/register"
-            className={buttonVariants({ variant: "default", size: "default" })}
-          >
-            Create Account
-          </Link>
+          {isAuthenticated ? (
+            <>
+              <Link
+                href="/workspaces"
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "action" }),
+                  "gap-wb-xs text-label-lg text-primary-blue hover:bg-primary-tint"
+                )}
+              >
+                <ArrowLeftRight size={ICON_SIZES.badge} aria-hidden="true" />
+                <span>Workspaces</span>
+              </Link>
+              <Link
+                href={dashboardHref}
+                className={cn(
+                  buttonVariants({ variant: "default", size: "default" }),
+                  "gap-wb-xs"
+                )}
+              >
+                <LayoutDashboard size={ICON_SIZES.badge} aria-hidden="true" />
+                <span>Dashboard</span>
+              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                size="compact"
+                onClick={() => void handleHeaderSignOut()}
+                className="gap-wb-xs text-raspberry-pink"
+              >
+                <LogOut size={ICON_SIZES.badge} aria-hidden="true" />
+                <span>Sign Out</span>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "action" }),
+                  "text-label-lg text-primary-blue hover:bg-primary-tint"
+                )}
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/register"
+                className={buttonVariants({ variant: "default", size: "default" })}
+              >
+                Create Account
+              </Link>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-wb-sm md:hidden">
-          <Link
-            href="/login"
-            className={buttonVariants({ variant: "default", size: "action-sm" })}
-          >
-            Sign In
-          </Link>
+          {isAuthenticated ? (
+            <Link
+              href={dashboardHref}
+              className={buttonVariants({ variant: "default", size: "action-sm" })}
+            >
+              Dashboard
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className={buttonVariants({ variant: "default", size: "action-sm" })}
+            >
+              Sign In
+            </Link>
+          )}
           <Button
             ref={toggleBtnRef}
             type="button"
@@ -169,26 +232,62 @@ export function PublicHeader() {
               {item.label}
             </Link>
           ))}
-          <Link
-            href="/login"
-            onClick={() => setMenuOpen(false)}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "default" }),
-              "w-full text-primary-blue"
-            )}
-          >
-            Sign In
-          </Link>
-          <Link
-            href="/register"
-            onClick={() => setMenuOpen(false)}
-            className={cn(
-              buttonVariants({ variant: "default", size: "default" }),
-              "w-full"
-            )}
-          >
-            Create Account
-          </Link>
+          {isAuthenticated ? (
+            <>
+              <Link
+                href={dashboardHref}
+                onClick={() => setMenuOpen(false)}
+                className={cn(
+                  buttonVariants({ variant: "default", size: "default" }),
+                  "w-full"
+                )}
+              >
+                Open Dashboard
+              </Link>
+              <Link
+                href="/workspaces"
+                onClick={() => setMenuOpen(false)}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "default" }),
+                  "w-full text-primary-blue"
+                )}
+              >
+                Switch Workspace
+              </Link>
+              <Button
+                type="button"
+                variant="destructive-outline"
+                size="default"
+                onClick={() => void handleHeaderSignOut()}
+                className="w-full"
+              >
+                Sign Out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                onClick={() => setMenuOpen(false)}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "default" }),
+                  "w-full text-primary-blue"
+                )}
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/register"
+                onClick={() => setMenuOpen(false)}
+                className={cn(
+                  buttonVariants({ variant: "default", size: "default" }),
+                  "w-full"
+                )}
+              >
+                Create Account
+              </Link>
+            </>
+          )}
         </nav>
       ) : null}
     </header>

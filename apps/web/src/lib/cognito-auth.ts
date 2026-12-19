@@ -590,7 +590,11 @@ export class AmazonCognitoAuthAdapter implements CognitoAuthAdapter {
         forceRefresh: true
       });
       return toSessionSnapshot(refreshed, "cognito-user");
-    } catch {
+    } catch (error) {
+      const mapped = mapCognitoError(error, "login");
+      if (mapped.code === "NETWORK_ERROR") {
+        throw mapped;
+      }
       return null;
     }
   }
@@ -609,7 +613,11 @@ export class AmazonCognitoAuthAdapter implements CognitoAuthAdapter {
       // Attempt explicit refresh if cached token is missing or near expiry.
       const refreshed = await this.refreshSession();
       return refreshed ?? snapshot;
-    } catch {
+    } catch (error) {
+      const mapped = mapCognitoError(error, "login");
+      if (mapped.code === "NETWORK_ERROR") {
+        throw mapped;
+      }
       return this.refreshSession();
     }
   }

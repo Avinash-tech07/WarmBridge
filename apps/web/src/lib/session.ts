@@ -88,12 +88,33 @@ export function resolveDefaultPostLoginRoute(
   if (safeNext) {
     return safeNext;
   }
-  const hasSuperAdmin = memberships.some(
-    (m) => m.role === "SUPER_ADMIN" && m.status === "ACTIVE"
+
+  const active = memberships.filter((m) => m.status === "ACTIVE");
+  const hasSuperAdmin = active.some((m) => m.role === "SUPER_ADMIN");
+  const operational = active.filter(
+    (m) =>
+      m.role !== "SUPER_ADMIN" &&
+      m.role !== "DONOR" &&
+      m.role !== "APPLICANT"
   );
-  if (hasSuperAdmin) {
+
+  if (hasSuperAdmin && operational.length === 0) {
     return "/admin";
   }
+
+  if (!hasSuperAdmin && operational.length === 1) {
+    const only = operational[0]!;
+    return resolveMembershipTarget(
+      only.role,
+      only.organisationId,
+      only.scopeId
+    );
+  }
+
+  if ((hasSuperAdmin && operational.length > 0) || operational.length > 1) {
+    return "/workspaces";
+  }
+
   return "/welcome";
 }
 
@@ -166,7 +187,23 @@ async function syncWithBackend(
     if (error instanceof ApiError) {
       if (error.status === 401) {
         if (options.allowRefreshOn401 && authAdapter.refreshSession) {
-          const refreshed = await authAdapter.refreshSession();
+          let refreshed: CognitoAuthSession | null = null;
+          try {
+            refreshed = await authAdapter.refreshSession();
+          } catch (refreshError) {
+            return {
+              status: "error",
+              code:
+                refreshError instanceof AuthServiceError
+                  ? refreshError.code
+                  : "NETWORK_ERROR",
+              message:
+                refreshError instanceof Error
+                  ? refreshError.message
+                  : "Unable to refresh your Cognito session right now."
+            };
+          }
+
           if (refreshed?.accessToken) {
             try {
               return await performBackendSync(
@@ -181,6 +218,14 @@ async function syncWithBackend(
                   code: retryError.code,
                   message: retryError.message,
                   requestId: retryError.requestId
+                };
+              }
+              if (!(retryError instanceof ApiError)) {
+                return {
+                  status: "error",
+                  code: "NETWORK_ERROR",
+                  message:
+                    "Unable to synchronize your WarmBridge session with the backend."
                 };
               }
             }
@@ -219,7 +264,21 @@ export async function restoreAndSyncSession(
     return { status: "unauthenticated" };
   }
 
-  const cognitoSession = await authAdapter.getValidSession();
+  let cognitoSession: CognitoAuthSession | null = null;
+  try {
+    cognitoSession = await authAdapter.getValidSession();
+  } catch (error) {
+    return {
+      status: "error",
+      code:
+        error instanceof AuthServiceError ? error.code : "NETWORK_ERROR",
+      message:
+        error instanceof Error
+          ? error.message
+          : "Unable to verify your local Cognito session."
+    };
+  }
+
   if (!cognitoSession) {
     return { status: "unauthenticated" };
   }

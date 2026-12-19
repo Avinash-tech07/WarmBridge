@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   Boxes,
@@ -24,6 +25,7 @@ import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { MetricCard } from "@/components/shared/metric-card";
 import { StatusPill } from "@/components/shared/status-pill";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   fetchInventoryBalances,
@@ -185,13 +187,36 @@ function NgoInventoryContent() {
               Loading organisation inventory...
             </span>
           </Card>
+        ) : session.status === "error" ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Unable to verify session"
+          >
+            <p>{session.errorMessage}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => void session.reload()}
+              className="mt-wb-sm"
+            >
+              Retry Sync
+            </Button>
+          </AlertBanner>
         ) : !scope.authorized ? (
           <AlertBanner
             tone="warning"
             icon={ShieldAlert}
             title="NGO Admin Required"
           >
-            Active <strong>NGO_ADMIN</strong> permission is required.
+            <p>Active <strong>NGO_ADMIN</strong> permission is required.</p>
+            <Link
+              href="/workspaces"
+              className="mt-wb-xs inline-block text-label-md text-primary-blue underline"
+            >
+              Return to Workspaces
+            </Link>
           </AlertBanner>
         ) : error ? (
           <AlertBanner tone="error" icon={AlertCircle} title="Load Error">

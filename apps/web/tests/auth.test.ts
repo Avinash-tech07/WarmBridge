@@ -583,4 +583,103 @@ test("role-aware post-login routing directs SUPER_ADMIN to /admin and validates 
     resolveMembershipTarget("NGO_ADMIN", "org_42"),
     "/ngo/overview?orgId=org_42"
   );
+
+  // Single approved NGO_ADMIN routes directly to their dedicated NGO Overview workspace.
+  assert.equal(
+    resolveDefaultPostLoginRoute([
+      {
+        membershipId: "mem_ngo_1",
+        organisationId: "org_pet_1",
+        userId: "u-ngo",
+        role: "NGO_ADMIN",
+        scopeType: "ORGANISATION",
+        scopeId: "ORGANISATION",
+        status: "ACTIVE",
+        createdAt: "2026-12-19T00:00:00.000Z",
+        updatedAt: "2026-12-19T00:00:00.000Z"
+      }
+    ]),
+    "/ngo/overview?orgId=org_pet_1"
+  );
+
+  // Multi-role users (e.g. SUPER_ADMIN + NGO_ADMIN) route cleanly to /workspaces to choose their workspace.
+  assert.equal(
+    resolveDefaultPostLoginRoute([
+      {
+        membershipId: "mem_super_1",
+        organisationId: "PLATFORM",
+        userId: "u-multi",
+        role: "SUPER_ADMIN",
+        scopeType: "PLATFORM",
+        scopeId: "PLATFORM",
+        status: "ACTIVE",
+        createdAt: "2026-12-19T00:00:00.000Z",
+        updatedAt: "2026-12-19T00:00:00.000Z"
+      },
+      {
+        membershipId: "mem_ngo_1",
+        organisationId: "org_pet_1",
+        userId: "u-multi",
+        role: "NGO_ADMIN",
+        scopeType: "ORGANISATION",
+        scopeId: "ORGANISATION",
+        status: "ACTIVE",
+        createdAt: "2026-12-19T00:00:00.000Z",
+        updatedAt: "2026-12-19T00:00:00.000Z"
+      }
+    ]),
+    "/workspaces"
+  );
+});
+
+test("restoreAndSyncSession preserves Cognito session if refreshSession fails with NETWORK_ERROR during 401 recovery", async () => {
+  const token = makeJwt({
+    sub: "user-net-1",
+    token_use: "access",
+    scope: "aws.cognito.signin.user.admin"
+  });
+  let signOutCalled = 0;
+
+  const adapter: CognitoAuthAdapter = {
+    isConfigured: () => true,
+    async signUp({ email }) {
+      return { userConfirmed: false, email };
+    },
+    async confirmSignUp() {},
+    async resendConfirmationCode() {},
+    async signIn({ email }) {
+      return { accessToken: token, expiresAtMs: Date.now() + 3600_000, username: email };
+    },
+    async forgotPassword() {},
+    async confirmPassword() {},
+    async getValidSession() {
+      return { accessToken: token, expiresAtMs: Date.now() + 3600_000, username: "user@example.org" };
+    },
+    async refreshSession() {
+      throw new AuthServiceError(
+        "NETWORK_ERROR",
+        "Unable to reach Amazon Cognito. Check your connection and try again."
+      );
+    },
+    signOut() {
+      signOutCalled += 1;
+    }
+  };
+
+  const res = await restoreAndSyncSession({
+    authAdapter: adapter,
+    syncProfileFn: async () => {
+      throw new ApiError({
+        status: 401,
+        code: "UNAUTHORIZED",
+        message: "Token expired"
+      });
+    }
+  });
+
+  assert.equal(res.status, "error");
+  if (res.status === "error") {
+    assert.equal(res.code, "NETWORK_ERROR");
+  }
+  assert.equal(signOutCalled, 0);
 });

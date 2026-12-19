@@ -1,23 +1,26 @@
 # AI HANDOFF - WarmBridge
-Updated: 19 Dec 2026 ~16:45 IST; Agent: Antigravity; Phase/task: WB-P0-PAY-ORDER-FIX-01; status: COMPLETE (pushed to origin/main for Vercel auto-deploy; zero AWS Lambda edits needed).
+Updated: 19 Dec 2026 ~17:35 IST; Agent: Antigravity; Phase/task: WB-P0-FINAL-AUTH-DASHBOARD-FIX; status: COMPLETE (pushed to origin/main for Vercel auto-deploy; zero AWS backend edits needed).
 
 ## Goal / acceptance
-Resolve live `"Checkout Notice: organisationId must be a string."` failure on `https://warmbridge-weld.vercel.app/donor/donate-money` when initiating a Razorpay Test Mode donation order (`POST /payments/orders`).
+Resolve remaining production issues on `https://warmbridge-weld.vercel.app/` without touching AWS deployment or breaking Razorpay Test Mode checkout:
+1. Preserve valid Cognito session across manual URL navigation, hard refresh, deep links, and browser back/forward.
+2. Ensure `ACTIVE` `SUPER_ADMIN` gets full `/admin` governance, NGO approvals, organisation management, and audit navigation.
+3. Ensure approved `NGO_ADMIN` gets dedicated `/ngo/overview` + `/ngo/centres` and operations without mixing Donor actions, with clean multi-role switching via `/workspaces`.
+4. Enforce Donor, `NGO_ADMIN`, and `SUPER_ADMIN` permissions across frontend navigation and backend RBAC.
 
-## Exact Root Cause & Fix
-- **Root cause:** `GET /public/centres` returned a valid string `organisationId`, and `<select>`/`selectedOrgId` held the string `organisationId`, **but `createPaymentOrder` / `verifyRazorpayPayment` in `apps/web/src/lib/platform-api.ts` and `apiRequest` in `apps/web/src/lib/api-client.ts` omitted `"Content-Type": "application/json"`**. Browser `fetch()` sent `Content-Type: text/plain;charset=UTF-8`, so Express `express.json()` skipped JSON parsing on `POST /payments/orders`, leaving `body.organisationId === undefined` and triggering `requireNonEmptyString(body.organisationId, "organisationId")` -> `400 VALIDATION_ERROR: organisationId must be a string.`.
-- **Fixes implemented:**
-  - `apps/web/src/lib/api-client.ts`: defaulted `"Content-Type": "application/json"` whenever `body !== undefined` and no `Content-Type` header is passed.
-  - `apps/web/src/lib/platform-api.ts`: added explicit `"Content-Type": "application/json"` + string `organisationId` validation on `createPaymentOrder` / `verifyRazorpayPayment`, plus pure helpers `extractApprovedOrganisationOptions()` and `buildCreatePaymentOrderPayload()`.
-  - `apps/web/src/app/donor/donate-money/page.tsx`: wired strict NGO selector validation, refresh preservation, and single-flight/idempotent checkout submission to prevent duplicate orders on repeated clicks.
-  - `apps/web/tests/platform.test.ts` & `apps/api/tests/platform.test.ts`: added regression and contract tests covering `Content-Type: application/json`, schema validation, NGO switching, idempotent replay, and physical inventory isolation.
-
-## Verification Status
-- `npm run typecheck`, `npm run lint`, `npm run test` (**`77/77`**: `34` web + `43` api across `10` Vitest suites), `npm run build` (`56` Next.js routes), `git diff --check`, and local `/donor/donate-money` `1440px`/`390px` smoke passed after the final code edit.
+## Summary of Fixes
+- **Auth & Refresh Resilience (`apps/web/src/lib/cognito-auth.ts`, `session.ts`, `login/page.tsx`, `public-header.tsx`):**
+  - Preserved browser Cognito tokens across transient `NETWORK_ERROR` refresh failures; avoided wiping `localStorage` unless Cognito/backend explicitly rejects credentials.
+  - Changed login success navigation to `router.replace` so browser Back stays inside app workspaces.
+  - Made `PublicHeader` session-aware so signed-in users visiting `/` or `/centres` see `Dashboard`, `Workspaces`, and `Sign Out` instead of `Sign In`.
+- **NGO Admin & Multi-Role Workspace Isolation (`session.ts`, `welcome/page.tsx`, `ngo/overview/page.tsx`, `ngo/*.tsx`):**
+  - `resolveDefaultPostLoginRoute` routes single-role `NGO_ADMIN` directly to `/ngo/overview?orgId=...`, `SUPER_ADMIN` to `/admin`, and multi-role users to `/workspaces`.
+  - Fixed `/ngo/overview` quick CTA to open `/ngo/centres?orgId=...`, added `NGO Admin Command Dashboard` panel on `/welcome`, added `session.status === "error"` retry banners + `"Return to Workspaces"` links across all 8 `/ngo/*` routes, and verified zero Donor actions inside NGO/Super Admin sidebars.
+- **Verification:** `npm run typecheck`, `npm run lint`, `npm run test` (`79/79`: `36` web including `browser-session-e2e.test.ts` headless Chrome CDP checks + `43` api across `10` Vitest suites), `npm run build` (`56` Next.js routes), and `git diff --check` passed.
 
 ## Remaining Live Check (Human Execution)
-1. Confirm Vercel deployed the new `main` commit on `https://warmbridge-weld.vercel.app/`.
-2. Open `/donor/donate-money`, select an approved NGO, choose ₹500 (or ₹1–₹50,000), click **Proceed to Secure Checkout (Test Mode)**, and confirm `POST /payments/orders` succeeds and Razorpay Test Checkout modal opens cleanly without `organisationId must be a string.`.
+1. Confirm Vercel deployed the latest `main` commit on `https://warmbridge-weld.vercel.app/`.
+2. Verify live `SUPER_ADMIN` (`/admin`), approved `NGO_ADMIN` (`/ngo/overview` + `/ngo/centres`), multi-role `/workspaces` switching, hard-refresh/deep-link/back-forward session persistence, and Razorpay Test Mode checkout (`/donor/donate-money`).
 
 ## Completed
 - **SAM Infrastructure (`infra/template.yaml`, `infra/README.md`):**

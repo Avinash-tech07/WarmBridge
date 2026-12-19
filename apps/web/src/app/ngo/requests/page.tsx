@@ -373,13 +373,36 @@ function NgoRequestsContent() {
               Loading organisation shelter requests...
             </span>
           </Card>
+        ) : session.status === "error" ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Unable to verify session"
+          >
+            <p>{session.errorMessage}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => void session.reload()}
+              className="mt-wb-sm"
+            >
+              Retry Sync
+            </Button>
+          </AlertBanner>
         ) : !scope.authorized ? (
           <AlertBanner
             tone="warning"
             icon={ShieldAlert}
             title="NGO Admin Required"
           >
-            Active <strong>NGO_ADMIN</strong> permission is required.
+            <p>Active <strong>NGO_ADMIN</strong> permission is required.</p>
+            <Link
+              href="/workspaces"
+              className="mt-wb-xs inline-block text-label-md text-primary-blue underline"
+            >
+              Return to Workspaces
+            </Link>
           </AlertBanner>
         ) : (
           <DashboardPanelGrid className="lg:grid-cols-12 items-start">

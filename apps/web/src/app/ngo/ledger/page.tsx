@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   FlaskConical,
@@ -131,14 +132,39 @@ function NgoLedgerContent() {
               Loading organisation financial ledger...
             </span>
           </Card>
+        ) : session.status === "error" ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Unable to verify session"
+          >
+            <p>{session.errorMessage}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => void session.reload()}
+              className="mt-wb-sm"
+            >
+              Retry Sync
+            </Button>
+          </AlertBanner>
         ) : !scope.authorized ? (
           <AlertBanner
             tone="warning"
             icon={ShieldAlert}
             title="Active NGO Admin Membership Required"
           >
-            Only an active NGO Administrator may access the organisation
-            financial ledger.
+            <p>
+              Only an active NGO Administrator may access the organisation
+              financial ledger.
+            </p>
+            <Link
+              href="/workspaces"
+              className="mt-wb-xs inline-block text-label-md text-primary-blue underline"
+            >
+              Return to Workspaces
+            </Link>
           </AlertBanner>
         ) : error ? (
           <AlertBanner tone="error" icon={AlertCircle} title="Load Error">
