@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { AuthSessionProvider } from "@/components/auth/auth-session-provider";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -37,7 +38,7 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${inter.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-light-surface-subtle text-light-on-surface">
-        {children}
+        <AuthSessionProvider>{children}</AuthSessionProvider>
       </body>
     </html>
   );

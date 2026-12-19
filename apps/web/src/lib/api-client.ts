@@ -106,7 +106,7 @@ export interface ApiRequestOptions {
   fetchImpl?: typeof fetch;
 }
 
-const DEFAULT_TIMEOUT_MS = 5000;
+const DEFAULT_TIMEOUT_MS = 15000;
 
 export function buildApiUrl(
   path: string,

@@ -16,6 +16,9 @@ import {
   ShieldCheck,
   Truck
 } from "lucide-react";
+import {
+  useAuthenticatedSession
+} from "@/components/auth/session-header";
 import { PublicPageContainer } from "@/components/layout/containers";
 import { WarmBridgeLogoMark } from "@/components/layout/public-header";
 import { AlertBanner } from "@/components/shared/alert-banner";
@@ -26,56 +29,17 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import {
   clearSession,
-  restoreAndSyncSession,
-  type SessionLoadResult
+  resolveMembershipTarget
 } from "@/lib/session";
 
 export default function WelcomePage() {
   const router = useRouter();
-  const [sessionState, setSessionState] = React.useState<
-    SessionLoadResult | { status: "loading" }
-  >({ status: "loading" });
+  const sessionState = useAuthenticatedSession();
 
-  const loadSession = React.useCallback(async () => {
-    setSessionState({ status: "loading" });
-    const result = await restoreAndSyncSession();
-
-    if (result.status === "unauthenticated") {
-      router.replace("/login");
-      return;
-    }
-
-    if (result.status === "expired") {
-      router.replace("/login?expired=1");
-      return;
-    }
-
-    setSessionState(result);
-  }, [router]);
-
-  React.useEffect(() => {
-    let active = true;
-
-    void restoreAndSyncSession().then((result) => {
-      if (!active) return;
-
-      if (result.status === "unauthenticated") {
-        router.replace("/login");
-        return;
-      }
-
-      if (result.status === "expired") {
-        router.replace("/login?expired=1");
-        return;
-      }
-
-      setSessionState(result);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [router]);
+  const activeMemberships = (sessionState.memberships ?? []).filter(
+    (m) => m.status === "ACTIVE"
+  );
+  const isSuperAdmin = activeMemberships.some((m) => m.role === "SUPER_ADMIN");
 
   async function handleSignOut() {
     await clearSession();
@@ -143,20 +107,14 @@ export default function WelcomePage() {
               icon={AlertCircle}
               title="Backend session synchronization failed"
             >
-              <p>{sessionState.message}</p>
-              {sessionState.requestId ? (
-                <p className="mt-wb-xs text-label-sm">
-                  Request ID:{" "}
-                  <code className="font-mono">{sessionState.requestId}</code>
-                </p>
-              ) : null}
+              <p>{sessionState.errorMessage}</p>
             </AlertBanner>
             <div className="flex flex-wrap gap-wb-sm">
               <Button
                 type="button"
                 variant="default"
                 size="action"
-                onClick={() => void loadSession()}
+                onClick={() => void sessionState.reload()}
                 className="gap-wb-xs"
               >
                 <RefreshCw size={ICON_SIZES.ui} aria-hidden="true" />
@@ -172,7 +130,7 @@ export default function WelcomePage() {
               </Button>
             </div>
           </div>
-        ) : sessionState.status === "authenticated" ? (
+        ) : sessionState.status === "authenticated" && sessionState.user ? (
           <>
             <div className="flex max-w-3xl flex-col gap-wb-sm">
               <span className="text-label-sm uppercase tracking-wider text-primary-blue">
@@ -186,18 +144,79 @@ export default function WelcomePage() {
                 <strong className="font-semibold text-light-on-surface">
                   {sessionState.user.email}
                 </strong>
-                . Your identity is active with default Donor permissions.
+                .{" "}
+                {isSuperAdmin
+                  ? "Your Super Admin platform authority is active alongside default Donor permissions."
+                  : "Your identity is active with default Donor permissions."}
               </p>
             </div>
+
+            {isSuperAdmin ? (
+              <Card
+                padding="feature"
+                elevation="default"
+                spacing="tight"
+                className="border-deep-berry bg-light-surface"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-wb-sm">
+                  <div className="flex items-center gap-wb-sm">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-md bg-raspberry-tint text-deep-berry">
+                      <ShieldCheck size={ICON_SIZES.header} aria-hidden="true" />
+                    </div>
+                    <div>
+                      <span className="text-label-sm uppercase tracking-wider text-deep-berry">
+                        Platform Governance Ready
+                      </span>
+                      <h2 className="text-headline-md text-light-on-surface">
+                        Super Admin Control Panel
+                      </h2>
+                    </div>
+                  </div>
+                  <StatusPill tone="berry" icon={ShieldCheck} label="SUPER_ADMIN ACTIVE" />
+                </div>
+                <p className="text-body-md text-light-on-surface-muted">
+                  Review submitted NGO registration applications, verify private
+                  organisation documents, approve or reject applicants, and monitor
+                  platform audit logs.
+                </p>
+                <div className="flex flex-wrap gap-wb-sm pt-wb-xs">
+                  <Link
+                    href="/admin"
+                    className={buttonVariants({ variant: "default", size: "action" })}
+                  >
+                    <span>Open Super Admin Dashboard</span>
+                    <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/admin/applications"
+                    className={buttonVariants({ variant: "secondary", size: "action" })}
+                  >
+                    <span>Review Pending NGO Applications</span>
+                  </Link>
+                  <Link
+                    href="/admin/organisations"
+                    className={buttonVariants({ variant: "outline", size: "action" })}
+                  >
+                    <span>Organisations</span>
+                  </Link>
+                  <Link
+                    href="/admin/audit"
+                    className={buttonVariants({ variant: "outline", size: "action" })}
+                  >
+                    <span>Audit Logs</span>
+                  </Link>
+                </div>
+              </Card>
+            ) : null}
 
             <AlertBanner
               tone="info"
               icon={ShieldAlert}
               title="Role governance enforced on backend"
             >
-              Volunteer access requires partner NGO approval, and NGO
-              organisation workspaces require Super Admin platform verification
-              before operational routes become active.
+              Creating an account signs you up as a regular user only. Volunteer
+              access requires partner NGO approval, and NGO workspaces require
+              submitting an NGO application plus Super Admin platform verification.
             </AlertBanner>
 
             <Card padding="standard" elevation="default" spacing="tight">
@@ -205,10 +224,15 @@ export default function WelcomePage() {
                 <h2 className="text-title-lg text-light-on-surface">
                   Synchronized Profile &amp; Active Memberships
                 </h2>
-                <StatusPill tone="primary" label="Default Context: DONOR" />
+                <div className="flex flex-wrap gap-wb-xs">
+                  {isSuperAdmin ? (
+                    <StatusPill tone="berry" label="Platform Role: SUPER_ADMIN" />
+                  ) : null}
+                  <StatusPill tone="primary" label="Default Context: DONOR" />
+                </div>
               </div>
 
-              {sessionState.memberships.length === 0 ? (
+              {(sessionState.memberships ?? []).length === 0 ? (
                 <p className="text-body-sm text-light-on-surface-muted">
                   No organisation, centre, shelter, volunteer, or platform
                   memberships assigned yet. Operating safely in default Donor
@@ -216,7 +240,7 @@ export default function WelcomePage() {
                 </p>
               ) : (
                 <ul className="flex flex-col gap-wb-sm">
-                  {sessionState.memberships.map((m) => (
+                  {(sessionState.memberships ?? []).map((m) => (
                     <li
                       key={m.membershipId}
                       className="flex flex-wrap items-center justify-between gap-wb-sm rounded-md border border-light-border bg-light-surface-subtle px-wb-base py-wb-md"
@@ -229,7 +253,28 @@ export default function WelcomePage() {
                           Scope: {m.scopeType} ({m.scopeId})
                         </span>
                       </div>
-                      <StatusPill tone="success" label={m.status} />
+                      <div className="flex flex-wrap items-center gap-wb-sm">
+                        <StatusPill
+                          tone={m.status === "ACTIVE" ? "success" : "amber"}
+                          label={m.status}
+                        />
+                        {m.status === "ACTIVE" ? (
+                          <Link
+                            href={resolveMembershipTarget(
+                              m.role,
+                              m.organisationId,
+                              m.scopeId
+                            )}
+                            className={buttonVariants({
+                              variant: "outline",
+                              size: "compact"
+                            })}
+                          >
+                            <span>Open Workspace</span>
+                            <ArrowRight size={ICON_SIZES.badge} aria-hidden="true" />
+                          </Link>
+                        ) : null}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -337,8 +382,9 @@ export default function WelcomePage() {
                     Register Your NGO
                   </h2>
                   <p className="text-body-md text-light-on-surface-muted">
-                    Submit organisation details for Super Admin review to manage
-                    centres and shelters.
+                    Account signup only creates a personal user identity. Submit
+                    your NGO application and documents for Super Admin review to
+                    unlock NGO Admin, centre, and shelter workspaces.
                   </p>
                 </div>
                 <div className="flex flex-col gap-wb-sm border-t border-light-border pt-wb-base">

@@ -20,6 +20,9 @@ import {
 import { resolvePublicEnv } from "../src/lib/env";
 import {
   clearSession,
+  getSafeRedirectTarget,
+  resolveDefaultPostLoginRoute,
+  resolveMembershipTarget,
   restoreAndSyncSession,
   signInAndEstablishSession
 } from "../src/lib/session";
@@ -116,6 +119,24 @@ test("Cognito error mapper handles login failures, unverified users, expired cod
     "forgot"
   );
   assert.doesNotMatch(recoveryErr.message, /not found|does not exist/i);
+
+  const alreadyAuth = mapCognitoError(
+    { name: "UserAlreadyAuthenticatedException" },
+    "login"
+  );
+  assert.equal(alreadyAuth.code, "ALREADY_AUTHENTICATED");
+
+  const pwResetReq = mapCognitoError(
+    { name: "PasswordResetRequiredException" },
+    "login"
+  );
+  assert.equal(pwResetReq.code, "PASSWORD_RESET_REQUIRED");
+
+  const restartReq = mapCognitoError(
+    { name: "SignInRestartRequiredException" },
+    "login"
+  );
+  assert.equal(restartReq.code, "INVALID_CREDENTIALS");
 });
 
 test("assertAccessTokenJwt rejects Cognito ID tokens and permits valid access tokens only", () => {
@@ -321,4 +342,245 @@ test("signInAndEstablishSession, restoreAndSyncSession, expired-session cleanup,
 
   await clearSession(mockAdapter);
   assert.equal(signOutCount, 3);
+});
+
+test("restoreAndSyncSession refreshes expired 401 tokens before logging out and preserves session across 403/500/network errors", async () => {
+  const staleToken = makeJwt({
+    sub: "user-3",
+    token_use: "access",
+    scope: "aws.cognito.signin.user.admin"
+  });
+  const freshToken = makeJwt({
+    sub: "user-3",
+    token_use: "access",
+    scope: "aws.cognito.signin.user.admin",
+    refreshed: true
+  });
+
+  let activeSession: CognitoAuthSession | null = {
+    accessToken: staleToken,
+    expiresAtMs: Date.now() + 3600_000,
+    username: "admin@example.org"
+  };
+  let signOutCount = 0;
+  let refreshCount = 0;
+
+  const refreshAdapter: CognitoAuthAdapter = {
+    isConfigured: () => true,
+    async signUp({ email }) {
+      return { userConfirmed: false, email };
+    },
+    async confirmSignUp() {},
+    async resendConfirmationCode() {},
+    async signIn({ email }) {
+      return {
+        accessToken: freshToken,
+        expiresAtMs: Date.now() + 3600_000,
+        username: email
+      };
+    },
+    async forgotPassword() {},
+    async confirmPassword() {},
+    async getValidSession() {
+      return activeSession;
+    },
+    async refreshSession() {
+      refreshCount += 1;
+      activeSession = {
+        accessToken: freshToken,
+        expiresAtMs: Date.now() + 3600_000,
+        username: "admin@example.org"
+      };
+      return activeSession;
+    },
+    signOut() {
+      signOutCount += 1;
+      activeSession = null;
+    }
+  };
+
+  // Initial sync sees 401 with stale token, refreshes once, and recovers session without signing out.
+  const recovered = await restoreAndSyncSession({
+    authAdapter: refreshAdapter,
+    syncProfileFn: async (token) => {
+      if (token === staleToken) {
+        throw new ApiError({
+          status: 401,
+          code: "UNAUTHORIZED",
+          message: "Stale access token"
+        });
+      }
+      return {
+        user: {
+          userId: "user-3",
+          email: "admin@example.org",
+          emailVerified: true,
+          name: "Super Admin",
+          phone: null,
+          createdAt: "2026-12-18T00:00:00.000Z",
+          updatedAt: "2026-12-18T00:00:00.000Z"
+        },
+        requestId: "req-refresh-1"
+      };
+    },
+    fetchMembershipsFn: async () => ({
+      items: [
+        {
+          membershipId: "mem_super_1",
+          organisationId: "PLATFORM",
+          userId: "user-3",
+          role: "SUPER_ADMIN",
+          scopeType: "PLATFORM",
+          scopeId: "PLATFORM",
+          status: "ACTIVE",
+          createdAt: "2026-12-18T00:00:00.000Z",
+          updatedAt: "2026-12-18T00:00:00.000Z"
+        }
+      ],
+      requestId: "req-refresh-2"
+    })
+  });
+
+  assert.equal(recovered.status, "authenticated");
+  assert.equal(refreshCount, 1);
+  assert.equal(signOutCount, 0);
+  if (recovered.status === "authenticated") {
+    assert.equal(recovered.memberships[0]?.role, "SUPER_ADMIN");
+  }
+
+  // Transient 500, 403, or network failure during restore keeps local Cognito credentials intact.
+  for (const err of [
+    new ApiError({ status: 403, code: "FORBIDDEN", message: "Forbidden" }),
+    new ApiError({ status: 500, code: "INTERNAL_ERROR", message: "Server down" }),
+    new ApiError({ status: 0, code: "NETWORK_ERROR", message: "Timeout" })
+  ]) {
+    const res = await restoreAndSyncSession({
+      authAdapter: refreshAdapter,
+      syncProfileFn: async () => {
+        throw err;
+      }
+    });
+    assert.equal(res.status, "error");
+    assert.equal(signOutCount, 0);
+    assert.notEqual(activeSession, null);
+  }
+});
+
+test("AmazonCognitoAuthAdapter dynamically reads browser localStorage across reloads and clears stale keys on signOut", async () => {
+  const storageMap = new Map<string, string>();
+  const mockLocalStorage = {
+    get length() {
+      return storageMap.size;
+    },
+    key(index: number) {
+      return Array.from(storageMap.keys())[index] ?? null;
+    },
+    getItem(key: string) {
+      return storageMap.get(key) ?? null;
+    },
+    setItem(key: string, value: string) {
+      storageMap.set(key, value);
+    },
+    removeItem(key: string) {
+      storageMap.delete(key);
+    }
+  };
+
+  // Construct adapter BEFORE window exists (simulating Next.js SSR module load),
+  // then attach browser window.localStorage afterwards.
+  const previousWindow = (globalThis as Record<string, unknown>).window;
+  delete (globalThis as Record<string, unknown>).window;
+
+  const adapter = new AmazonCognitoAuthAdapter({
+    apiBaseUrl: "http://localhost:4000",
+    awsRegion: "ap-south-1",
+    cognitoUserPoolId: "ap-south-1_TestPool1",
+    cognitoClientId: "client123abc",
+    isCognitoConfigured: true
+  });
+
+  try {
+    (globalThis as Record<string, unknown>).window = {
+      localStorage: mockLocalStorage
+    };
+
+    const accessJwt = makeJwt({
+      sub: "user-sub-1",
+      token_use: "access",
+      scope: "aws.cognito.signin.user.admin",
+      exp: Math.floor(Date.now() / 1000) + 3600
+    });
+    storageMap.set(
+      "CognitoIdentityServiceProvider.client123abc.LastAuthUser",
+      "user-sub-1"
+    );
+    storageMap.set(
+      "CognitoIdentityServiceProvider.client123abc.user-sub-1.accessToken",
+      accessJwt
+    );
+
+    const restored = await adapter.getValidSession();
+    assert.ok(restored);
+    assert.equal(restored.accessToken, accessJwt);
+
+    await adapter.signOut();
+    assert.equal(storageMap.size, 0);
+  } finally {
+    if (previousWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = previousWindow;
+    }
+  }
+});
+
+test("role-aware post-login routing directs SUPER_ADMIN to /admin and validates safe redirect targets", () => {
+  assert.equal(getSafeRedirectTarget("/admin/applications/org_123"), "/admin/applications/org_123");
+  assert.equal(getSafeRedirectTarget("//evil.example"), null);
+  assert.equal(getSafeRedirectTarget("https://evil.example"), null);
+  assert.equal(getSafeRedirectTarget("/login?expired=1"), null);
+
+  assert.equal(
+    resolveDefaultPostLoginRoute([
+      {
+        membershipId: "mem_super_1",
+        organisationId: "PLATFORM",
+        userId: "u-admin",
+        role: "SUPER_ADMIN",
+        scopeType: "PLATFORM",
+        scopeId: "PLATFORM",
+        status: "ACTIVE",
+        createdAt: "2026-12-18T00:00:00.000Z",
+        updatedAt: "2026-12-18T00:00:00.000Z"
+      }
+    ]),
+    "/admin"
+  );
+
+  assert.equal(
+    resolveDefaultPostLoginRoute(
+      [
+        {
+          membershipId: "mem_super_1",
+          organisationId: "PLATFORM",
+          userId: "u-admin",
+          role: "SUPER_ADMIN",
+          scopeType: "PLATFORM",
+          scopeId: "PLATFORM",
+          status: "ACTIVE",
+          createdAt: "2026-12-18T00:00:00.000Z",
+          updatedAt: "2026-12-18T00:00:00.000Z"
+        }
+      ],
+      "/admin/applications"
+    ),
+    "/admin/applications"
+  );
+
+  assert.equal(resolveDefaultPostLoginRoute([]), "/welcome");
+  assert.equal(resolveMembershipTarget("SUPER_ADMIN", "PLATFORM"), "/admin");
+  assert.equal(
+    resolveMembershipTarget("NGO_ADMIN", "org_42"),
+    "/ngo/overview?orgId=org_42"
+  );
 });

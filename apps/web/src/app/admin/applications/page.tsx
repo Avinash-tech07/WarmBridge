@@ -14,7 +14,7 @@ import { SuperAdminSidebar } from "@/components/platform/super-admin-sidebar";
 import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { StatusPill } from "@/components/shared/status-pill";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/input";
 import { ApiError } from "@/lib/api-client";
@@ -45,7 +45,7 @@ export default function AdminApplicationsQueuePage() {
   );
   const [search, setSearch] = React.useState("");
   const [orgs, setOrgs] = React.useState<OrganisationApplication[]>([]);
-  const [loading, setLoading] = React.useState(false);
+  const [loadedTab, setLoadedTab] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -66,7 +66,7 @@ export default function AdminApplicationsQueuePage() {
         if (!active) return;
         setOrgs(items);
         setError(null);
-        setLoading(false);
+        setLoadedTab(statusTab);
       },
       (err: unknown) => {
         if (!active) return;
@@ -75,7 +75,7 @@ export default function AdminApplicationsQueuePage() {
             ? err.message
             : "Unable to load NGO applications."
         );
-        setLoading(false);
+        setLoadedTab(statusTab);
       }
     );
 
@@ -83,6 +83,11 @@ export default function AdminApplicationsQueuePage() {
       active = false;
     };
   }, [session.status, session.accessToken, isSuperAdmin, statusTab]);
+
+  const loading =
+    session.status === "authenticated" &&
+    isSuperAdmin &&
+    loadedTab !== statusTab;
 
   const filtered = orgs.filter((o) => {
     const q = search.trim().toLowerCase();
@@ -125,6 +130,23 @@ export default function AdminApplicationsQueuePage() {
               <span>Checking Super Admin authorization...</span>
             </div>
           </Card>
+        ) : session.status === "error" ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Unable to verify session"
+          >
+            <p>{session.errorMessage}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => void session.reload()}
+              className="mt-wb-sm"
+            >
+              Retry Sync
+            </Button>
+          </AlertBanner>
         ) : !isSuperAdmin ? (
           <AlertBanner
             tone="error"
@@ -146,7 +168,6 @@ export default function AdminApplicationsQueuePage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => {
-                      setLoading(true);
                       setStatusTab(tab.key);
                     }}
                     className={cn(

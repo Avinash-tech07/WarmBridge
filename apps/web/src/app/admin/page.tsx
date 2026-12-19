@@ -19,7 +19,7 @@ import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { MetricCard } from "@/components/shared/metric-card";
 import { StatusPill } from "@/components/shared/status-pill";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   fetchAdminOrganisations,
@@ -130,6 +130,23 @@ export default function SuperAdminOverviewPage() {
               Loading platform governance metrics...
             </span>
           </Card>
+        ) : session.status === "error" ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Unable to verify session"
+          >
+            <p>{session.errorMessage}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => void session.reload()}
+              className="mt-wb-sm"
+            >
+              Retry Sync
+            </Button>
+          </AlertBanner>
         ) : !isSuperAdmin ? (
           <AlertBanner
             tone="error"

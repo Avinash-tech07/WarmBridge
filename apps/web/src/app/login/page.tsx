@@ -24,7 +24,12 @@ import {
   normalizeEmailInput,
   validateEmail
 } from "@/lib/cognito-auth";
-import { signInAndEstablishSession } from "@/lib/session";
+import {
+  clearSession,
+  resolveDefaultPostLoginRoute,
+  signInAndEstablishSession
+} from "@/lib/session";
+import { useOptionalAuthSession } from "@/components/auth/auth-session-provider";
 
 function LoginRightPanel() {
   return (
@@ -75,9 +80,11 @@ function LoginRightPanel() {
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const sharedAuth = useOptionalAuthSession();
   const isConfigured = defaultCognitoAuthAdapter.isConfigured();
 
   const initialEmail = searchParams.get("email") ?? "";
+  const nextParam = searchParams.get("next");
   const isVerifiedNotice = searchParams.get("verified") === "1";
   const isExpiredNotice = searchParams.get("expired") === "1";
   const isSignedOutNotice = searchParams.get("signedOut") === "1";
@@ -93,6 +100,29 @@ function LoginFormContent() {
     message: string;
   } | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isConfigured) return;
+
+    if (isSignedOutNotice || isExpiredNotice) {
+      void clearSession();
+      return;
+    }
+
+    if (sharedAuth?.state.status === "authenticated" && !submitting) {
+      router.replace(
+        resolveDefaultPostLoginRoute(sharedAuth.state.memberships, nextParam)
+      );
+    }
+  }, [
+    isConfigured,
+    isExpiredNotice,
+    isSignedOutNotice,
+    nextParam,
+    router,
+    sharedAuth?.state,
+    submitting
+  ]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -116,7 +146,11 @@ function LoginFormContent() {
       });
 
       if (result.status === "authenticated") {
-        router.push("/welcome");
+        const destination = resolveDefaultPostLoginRoute(
+          result.memberships,
+          nextParam
+        );
+        router.push(destination);
         return;
       }
 

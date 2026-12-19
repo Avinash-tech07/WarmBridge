@@ -2,15 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LogOut, ArrowLeftRight } from "lucide-react";
+import { useOptionalAuthSession } from "@/components/auth/auth-session-provider";
 import { PublicPageContainer } from "@/components/layout/containers";
 import { WarmBridgeLogoMark } from "@/components/layout/public-header";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { defaultCognitoAuthAdapter } from "@/lib/cognito-auth";
 import {
   clearSession,
+  getSafeRedirectTarget,
   restoreAndSyncSession,
   type SessionLoadResult
 } from "@/lib/session";
@@ -30,67 +31,87 @@ export function useAuthenticatedSession(): AuthenticatedContextState & {
   reload: () => Promise<void>;
 } {
   const router = useRouter();
-  const [state, setState] = React.useState<AuthenticatedContextState>({
-    status: "loading"
-  });
+  const pathname = usePathname();
+  const sharedAuth = useOptionalAuthSession();
+  const [fallbackState, setFallbackState] =
+    React.useState<AuthenticatedContextState>({
+      status: "loading"
+    });
 
-  const load = React.useCallback(async () => {
-    setState({ status: "loading" });
+  const buildLoginRedirectUrl = React.useCallback(
+    (expired?: boolean) => {
+      const search =
+        typeof window !== "undefined" ? window.location.search : "";
+      const candidate = `${pathname ?? ""}${search}`;
+      const safeNext = getSafeRedirectTarget(candidate);
+      const qs = new URLSearchParams();
+      if (expired) {
+        qs.set("expired", "1");
+      }
+      if (safeNext) {
+        qs.set("next", safeNext);
+      }
+      const query = qs.toString();
+      return query ? `/login?${query}` : "/login";
+    },
+    [pathname]
+  );
+
+  const loadFallback = React.useCallback(async () => {
+    setFallbackState({ status: "loading" });
     const sessionRes = await restoreAndSyncSession();
     if (sessionRes.status === "unauthenticated") {
-      router.replace("/login");
+      router.replace(buildLoginRedirectUrl(false));
       return;
     }
     if (sessionRes.status === "expired") {
-      router.replace("/login?expired=1");
+      router.replace(buildLoginRedirectUrl(true));
       return;
     }
     if (sessionRes.status === "error") {
-      setState({ status: "error", errorMessage: sessionRes.message });
+      setFallbackState({ status: "error", errorMessage: sessionRes.message });
       return;
     }
 
-    const cognitoSession = await defaultCognitoAuthAdapter.getValidSession();
-    if (!cognitoSession) {
-      router.replace("/login");
-      return;
-    }
-
-    setState({
+    setFallbackState({
       status: "authenticated",
-      accessToken: cognitoSession.accessToken,
+      accessToken: sessionRes.accessToken,
       user: sessionRes.user,
       memberships: sessionRes.memberships
     });
-  }, [router]);
+  }, [buildLoginRedirectUrl, router]);
 
   React.useEffect(() => {
+    if (sharedAuth) {
+      if (sharedAuth.state.status === "unauthenticated") {
+        router.replace(buildLoginRedirectUrl(false));
+      } else if (sharedAuth.state.status === "expired") {
+        router.replace(buildLoginRedirectUrl(true));
+      } else {
+        void sharedAuth.ensureSession();
+      }
+      return;
+    }
+
     let active = true;
-    void restoreAndSyncSession().then(async (sessionRes) => {
+    void restoreAndSyncSession().then((sessionRes) => {
       if (!active) return;
       if (sessionRes.status === "unauthenticated") {
-        router.replace("/login");
+        router.replace(buildLoginRedirectUrl(false));
         return;
       }
       if (sessionRes.status === "expired") {
-        router.replace("/login?expired=1");
+        router.replace(buildLoginRedirectUrl(true));
         return;
       }
       if (sessionRes.status === "error") {
-        setState({ status: "error", errorMessage: sessionRes.message });
+        setFallbackState({ status: "error", errorMessage: sessionRes.message });
         return;
       }
 
-      const cognitoSession = await defaultCognitoAuthAdapter.getValidSession();
-      if (!active) return;
-      if (!cognitoSession) {
-        router.replace("/login");
-        return;
-      }
-
-      setState({
+      setFallbackState({
         status: "authenticated",
-        accessToken: cognitoSession.accessToken,
+        accessToken: sessionRes.accessToken,
         user: sessionRes.user,
         memberships: sessionRes.memberships
       });
@@ -99,9 +120,33 @@ export function useAuthenticatedSession(): AuthenticatedContextState & {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [buildLoginRedirectUrl, router, sharedAuth]);
 
-  return { ...state, reload: load };
+  if (sharedAuth) {
+    const shared = sharedAuth.state;
+    if (shared.status === "authenticated") {
+      return {
+        status: "authenticated",
+        accessToken: shared.accessToken,
+        user: shared.user,
+        memberships: shared.memberships,
+        reload: sharedAuth.reload
+      };
+    }
+    if (shared.status === "error") {
+      return {
+        status: "error",
+        errorMessage: shared.message,
+        reload: sharedAuth.reload
+      };
+    }
+    return {
+      status: "loading",
+      reload: sharedAuth.reload
+    };
+  }
+
+  return { ...fallbackState, reload: loadFallback };
 }
 
 export function WorkspaceTopBar({

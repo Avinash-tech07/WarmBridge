@@ -16,6 +16,7 @@ import {
 export type SessionLoadResult =
   | {
       status: "authenticated";
+      accessToken: string;
       user: UserProfile;
       memberships: MembershipSummary[];
       expiresAtMs: number;
@@ -32,34 +33,160 @@ export interface SessionIntegrationDeps {
   apiOptions?: Omit<ApiRequestOptions, "method" | "body">;
 }
 
+export function getSafeRedirectTarget(
+  rawNext: string | null | undefined
+): string | null {
+  const value = rawNext?.trim();
+  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+    return null;
+  }
+  if (
+    value === "/login" ||
+    value.startsWith("/login?") ||
+    value === "/register" ||
+    value.startsWith("/register?")
+  ) {
+    return null;
+  }
+  return value;
+}
+
+export function resolveMembershipTarget(
+  role: string,
+  organisationId: string,
+  scopeId?: string
+): string {
+  if (role === "SUPER_ADMIN") return "/admin";
+  if (role === "NGO_ADMIN") {
+    return `/ngo/overview?orgId=${encodeURIComponent(organisationId)}`;
+  }
+  if (role === "CENTRE_MANAGER") {
+    const qs = new URLSearchParams({
+      orgId: organisationId,
+      ...(scopeId ? { centreId: scopeId } : {})
+    });
+    return `/centre?${qs.toString()}`;
+  }
+  if (role === "SHELTER_MANAGER") {
+    const qs = new URLSearchParams({
+      orgId: organisationId,
+      ...(scopeId ? { shelterId: scopeId } : {})
+    });
+    return `/shelter?${qs.toString()}`;
+  }
+  if (role === "VOLUNTEER") {
+    return `/volunteer?orgId=${encodeURIComponent(organisationId)}`;
+  }
+  return "/donor";
+}
+
+export function resolveDefaultPostLoginRoute(
+  memberships: MembershipSummary[],
+  nextParam?: string | null
+): string {
+  const safeNext = getSafeRedirectTarget(nextParam);
+  if (safeNext) {
+    return safeNext;
+  }
+  const hasSuperAdmin = memberships.some(
+    (m) => m.role === "SUPER_ADMIN" && m.status === "ACTIVE"
+  );
+  if (hasSuperAdmin) {
+    return "/admin";
+  }
+  return "/welcome";
+}
+
+type SessionStoreListener = (event: {
+  type: "authenticated" | "cleared";
+  session?: Extract<SessionLoadResult, { status: "authenticated" }>;
+}) => void;
+
+const sessionListeners = new Set<SessionStoreListener>();
+
+export function subscribeSessionEvents(
+  listener: SessionStoreListener
+): () => void {
+  sessionListeners.add(listener);
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
+
+function notifySessionAuthenticated(
+  session: Extract<SessionLoadResult, { status: "authenticated" }>
+): void {
+  for (const listener of sessionListeners) {
+    listener({ type: "authenticated", session });
+  }
+}
+
+function notifySessionCleared(): void {
+  for (const listener of sessionListeners) {
+    listener({ type: "cleared" });
+  }
+}
+
+async function performBackendSync(
+  accessToken: string,
+  expiresAtMs: number,
+  deps: SessionIntegrationDeps
+): Promise<Extract<SessionLoadResult, { status: "authenticated" }>> {
+  const syncProfile = deps.syncProfileFn ?? syncUserProfile;
+  const loadMemberships = deps.fetchMembershipsFn ?? fetchMyMemberships;
+
+  const { user, requestId } = await syncProfile(
+    accessToken,
+    {},
+    deps.apiOptions
+  );
+  const { items: memberships, requestId: membershipsReqId } =
+    await loadMemberships(accessToken, deps.apiOptions);
+
+  return {
+    status: "authenticated",
+    accessToken,
+    user,
+    memberships,
+    expiresAtMs,
+    requestId: membershipsReqId ?? requestId
+  };
+}
+
 async function syncWithBackend(
   accessToken: string,
   expiresAtMs: number,
   authAdapter: CognitoAuthAdapter,
-  deps: SessionIntegrationDeps
+  deps: SessionIntegrationDeps,
+  options: { allowRefreshOn401: boolean }
 ): Promise<SessionLoadResult> {
-  const syncProfile = deps.syncProfileFn ?? syncUserProfile;
-  const loadMemberships = deps.fetchMembershipsFn ?? fetchMyMemberships;
-
   try {
-    const { user, requestId } = await syncProfile(
-      accessToken,
-      {},
-      deps.apiOptions
-    );
-    const { items: memberships, requestId: membershipsReqId } =
-      await loadMemberships(accessToken, deps.apiOptions);
-
-    return {
-      status: "authenticated",
-      user,
-      memberships,
-      expiresAtMs,
-      requestId: membershipsReqId ?? requestId
-    };
+    return await performBackendSync(accessToken, expiresAtMs, deps);
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 401) {
+        if (options.allowRefreshOn401 && authAdapter.refreshSession) {
+          const refreshed = await authAdapter.refreshSession();
+          if (refreshed?.accessToken) {
+            try {
+              return await performBackendSync(
+                refreshed.accessToken,
+                refreshed.expiresAtMs,
+                deps
+              );
+            } catch (retryError) {
+              if (retryError instanceof ApiError && retryError.status !== 401) {
+                return {
+                  status: "error",
+                  code: retryError.code,
+                  message: retryError.message,
+                  requestId: retryError.requestId
+                };
+              }
+            }
+          }
+        }
+
         await authAdapter.signOut();
         return {
           status: "expired",
@@ -97,12 +224,21 @@ export async function restoreAndSyncSession(
     return { status: "unauthenticated" };
   }
 
-  return syncWithBackend(
+  const result = await syncWithBackend(
     cognitoSession.accessToken,
     cognitoSession.expiresAtMs,
     authAdapter,
-    deps
+    deps,
+    { allowRefreshOn401: true }
   );
+
+  if (result.status === "authenticated" && !deps.authAdapter) {
+    notifySessionAuthenticated(result);
+  } else if (result.status === "expired" && !deps.authAdapter) {
+    notifySessionCleared();
+  }
+
+  return result;
 }
 
 export async function signInAndEstablishSession(
@@ -134,12 +270,18 @@ export async function signInAndEstablishSession(
     cognitoSession.accessToken,
     cognitoSession.expiresAtMs,
     authAdapter,
-    deps
+    deps,
+    { allowRefreshOn401: false }
   );
 
   if (result.status !== "authenticated") {
     // Do not keep a stale local Cognito session if backend verification fails.
     await authAdapter.signOut();
+    if (!deps.authAdapter) {
+      notifySessionCleared();
+    }
+  } else if (!deps.authAdapter) {
+    notifySessionAuthenticated(result);
   }
 
   return result;
@@ -149,4 +291,7 @@ export async function clearSession(
   authAdapter: CognitoAuthAdapter = defaultCognitoAuthAdapter
 ): Promise<void> {
   await authAdapter.signOut();
+  if (authAdapter === defaultCognitoAuthAdapter) {
+    notifySessionCleared();
+  }
 }

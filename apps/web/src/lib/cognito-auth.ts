@@ -7,7 +7,9 @@ import { publicEnv, type PublicEnvConfig } from "./env";
 
 export type CognitoErrorCode =
   | "AUTH_UNCONFIGURED"
+  | "ALREADY_AUTHENTICATED"
   | "USER_NOT_CONFIRMED"
+  | "PASSWORD_RESET_REQUIRED"
   | "INVALID_CREDENTIALS"
   | "INVALID_CODE"
   | "EXPIRED_CODE"
@@ -62,6 +64,7 @@ export interface CognitoAuthAdapter {
     newPassword: string;
   }): Promise<void>;
   getValidSession(): Promise<CognitoAuthSession | null>;
+  refreshSession?(): Promise<CognitoAuthSession | null>;
   signOut(): Promise<void> | void;
 }
 
@@ -157,6 +160,13 @@ export function mapCognitoError(
     );
   }
 
+  if (rawCode === "UserAlreadyAuthenticatedException") {
+    return new AuthServiceError(
+      "ALREADY_AUTHENTICATED",
+      "A previous session is still stored in this browser. Signing out the old session and retrying sign-in."
+    );
+  }
+
   if (rawCode === "UserNotConfirmedException") {
     return new AuthServiceError(
       "USER_NOT_CONFIRMED",
@@ -164,13 +174,39 @@ export function mapCognitoError(
     );
   }
 
+  if (rawCode === "PasswordResetRequiredException") {
+    return new AuthServiceError(
+      "PASSWORD_RESET_REQUIRED",
+      "A password reset is required for this account. Use Forgot password to set a new password."
+    );
+  }
+
+  if (
+    rawCode === "SignInRestartRequiredException" ||
+    rawCode === "TokenRefreshException" ||
+    rawCode === "UserUnAuthenticatedException"
+  ) {
+    return new AuthServiceError(
+      "INVALID_CREDENTIALS",
+      "Your previous sign-in session could not be resumed. Please sign in again."
+    );
+  }
+
   if (
     rawCode === "NotAuthorizedException" ||
+    rawCode === "InvalidParameterException" ||
     (rawCode === "UserNotFoundException" && context === "login")
   ) {
     return new AuthServiceError(
       "INVALID_CREDENTIALS",
       "Incorrect email or password."
+    );
+  }
+
+  if (rawCode === "UserLambdaValidationException") {
+    return new AuthServiceError(
+      "UNKNOWN_ERROR",
+      "Sign-in verification could not be completed. Please try again."
     );
   }
 
@@ -240,8 +276,80 @@ function toSessionSnapshot(
   };
 }
 
+type CognitoTokenStorage = NonNullable<
+  Parameters<typeof createCognitoAuth>[0]["tokenStorage"]
+>;
+
+/**
+ * Resolves browser localStorage dynamically at read/write time so SSR module
+ * initialization never permanently locks the singleton onto an in-memory store.
+ */
+function createDynamicBrowserTokenStorage(): CognitoTokenStorage {
+  const memoryFallback = new Map<string, string>();
+  return {
+    async getItem(key: string) {
+      if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
+        try {
+          return window.localStorage.getItem(key);
+        } catch {
+          return memoryFallback.get(key) ?? null;
+        }
+      }
+      return memoryFallback.get(key) ?? null;
+    },
+    async setItem(key: string, value: string) {
+      if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
+        try {
+          window.localStorage.setItem(key, value);
+          return;
+        } catch {
+          // Fallback if storage quota or privacy mode blocks localStorage.
+        }
+      }
+      memoryFallback.set(key, value);
+    },
+    async removeItem(key: string) {
+      if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
+        try {
+          window.localStorage.removeItem(key);
+        } catch {
+          // Ignore storage removal errors.
+        }
+      }
+      memoryFallback.delete(key);
+    }
+  };
+}
+
+function clearCognitoLocalStorageKeys(clientId?: string): void {
+  if (
+    !clientId ||
+    typeof window === "undefined" ||
+    typeof window.localStorage === "undefined"
+  ) {
+    return;
+  }
+
+  try {
+    const prefix = `CognitoIdentityServiceProvider.${clientId}.`;
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith(prefix)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage cleanup errors in restricted browser environments.
+  }
+}
+
 export class AmazonCognitoAuthAdapter implements CognitoAuthAdapter {
   private readonly client: CognitoAuth | null;
+  private readonly clientId?: string;
 
   constructor(config: PublicEnvConfig = publicEnv) {
     if (
@@ -249,10 +357,12 @@ export class AmazonCognitoAuthAdapter implements CognitoAuthAdapter {
       config.cognitoUserPoolId &&
       config.cognitoClientId
     ) {
+      this.clientId = config.cognitoClientId;
       this.client = createCognitoAuth({
         userPoolId: config.cognitoUserPoolId,
         clientId: config.cognitoClientId,
-        region: config.awsRegion
+        region: config.awsRegion,
+        tokenStorage: createDynamicBrowserTokenStorage()
       });
     } else {
       this.client = null;
@@ -327,6 +437,67 @@ export class AmazonCognitoAuthAdapter implements CognitoAuthAdapter {
     }
   }
 
+  private async clearExistingSessionIfAny(client: CognitoAuth): Promise<void> {
+    try {
+      await client.signOut();
+    } catch {
+      // Ignore network/storage failures during stale session cleanup.
+    }
+    clearCognitoLocalStorageKeys(this.clientId);
+  }
+
+  private async executeSignIn(
+    client: CognitoAuth,
+    normalizedEmail: string,
+    password: string
+  ): Promise<CognitoAuthSession> {
+    const output = await client.signIn({
+      username: normalizedEmail,
+      password
+    });
+
+    if (!output.isSignedIn) {
+      if (output.nextStep.signInStep === "CONFIRM_SIGN_UP") {
+        throw new AuthServiceError(
+          "USER_NOT_CONFIRMED",
+          "Confirm your email address with the 6-digit verification code before signing in."
+        );
+      }
+
+      if (output.nextStep.signInStep === "RESET_PASSWORD") {
+        throw new AuthServiceError(
+          "PASSWORD_RESET_REQUIRED",
+          "A password reset is required for this account. Use Forgot password to set a new password."
+        );
+      }
+
+      if (
+        output.nextStep.signInStep ===
+        "CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED"
+      ) {
+        throw new AuthServiceError(
+          "INVALID_PASSWORD",
+          "Account requires a password update before signing in."
+        );
+      }
+
+      throw new AuthServiceError(
+        "INVALID_CREDENTIALS",
+        "Additional sign-in challenge is not supported."
+      );
+    }
+
+    const authSession = await client.fetchAuthSession();
+    const snapshot = toSessionSnapshot(authSession, normalizedEmail);
+    if (!snapshot) {
+      throw new AuthServiceError(
+        "INVALID_CREDENTIALS",
+        "Cognito returned an expired or missing access token."
+      );
+    }
+    return snapshot;
+  }
+
   async signIn(input: {
     email: string;
     password: string;
@@ -335,45 +506,38 @@ export class AmazonCognitoAuthAdapter implements CognitoAuthAdapter {
     const normalizedEmail = normalizeEmailInput(input.email);
 
     try {
-      const output = await client.signIn({
-        username: normalizedEmail,
-        password: input.password
-      });
-
-      if (!output.isSignedIn) {
-        if (output.nextStep.signInStep === "CONFIRM_SIGN_UP") {
-          throw new AuthServiceError(
-            "USER_NOT_CONFIRMED",
-            "Confirm your email address with the 6-digit verification code before signing in."
-          );
+      // Clear any lingering browser Cognito session so retrying login never throws
+      // UserAlreadyAuthenticatedException.
+      try {
+        const existingUser = await client.getCurrentUser();
+        if (existingUser?.username) {
+          await this.clearExistingSessionIfAny(client);
         }
-
-        if (
-          output.nextStep.signInStep ===
-          "CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED"
-        ) {
-          throw new AuthServiceError(
-            "INVALID_PASSWORD",
-            "Account requires a password update before signing in."
-          );
-        }
-
-        throw new AuthServiceError(
-          "INVALID_CREDENTIALS",
-          "Additional sign-in challenge is not supported."
-        );
+      } catch {
+        // No cached current user; proceed cleanly.
       }
 
-      const authSession = await client.fetchAuthSession();
-      const snapshot = toSessionSnapshot(authSession, normalizedEmail);
-      if (!snapshot) {
-        throw new AuthServiceError(
-          "INVALID_CREDENTIALS",
-          "Cognito returned an expired or missing access token."
-        );
-      }
-      return snapshot;
+      return await this.executeSignIn(client, normalizedEmail, input.password);
     } catch (error) {
+      const errorName =
+        typeof error === "object" && error !== null && "name" in error
+          ? String((error as { name: unknown }).name)
+          : "";
+      if (
+        errorName === "UserAlreadyAuthenticatedException" ||
+        errorName === "SignInRestartRequiredException"
+      ) {
+        await this.clearExistingSessionIfAny(client);
+        try {
+          return await this.executeSignIn(
+            client,
+            normalizedEmail,
+            input.password
+          );
+        } catch (retryError) {
+          throw mapCognitoError(retryError, "login");
+        }
+      }
       throw mapCognitoError(error, "login");
     }
   }
@@ -416,6 +580,21 @@ export class AmazonCognitoAuthAdapter implements CognitoAuthAdapter {
     }
   }
 
+  async refreshSession(): Promise<CognitoAuthSession | null> {
+    if (!this.client) {
+      return null;
+    }
+
+    try {
+      const refreshed = await this.client.fetchAuthSession({
+        forceRefresh: true
+      });
+      return toSessionSnapshot(refreshed, "cognito-user");
+    } catch {
+      return null;
+    }
+  }
+
   async getValidSession(): Promise<CognitoAuthSession | null> {
     if (!this.client) {
       return null;
@@ -424,21 +603,28 @@ export class AmazonCognitoAuthAdapter implements CognitoAuthAdapter {
     try {
       const session = await this.client.fetchAuthSession();
       const snapshot = toSessionSnapshot(session, "cognito-user");
-      if (!snapshot) {
-        return null;
+      if (snapshot && snapshot.expiresAtMs > Date.now() + 5000) {
+        return snapshot;
       }
-      return snapshot;
+      // Attempt explicit refresh if cached token is missing or near expiry.
+      const refreshed = await this.refreshSession();
+      return refreshed ?? snapshot;
     } catch {
-      return null;
+      return this.refreshSession();
     }
   }
 
   async signOut(): Promise<void> {
-    if (!this.client) return;
+    if (!this.client) {
+      clearCognitoLocalStorageKeys(this.clientId);
+      return;
+    }
     try {
       await this.client.signOut();
     } catch {
       // Ignore client storage cleanup errors during local sign-out.
+    } finally {
+      clearCognitoLocalStorageKeys(this.clientId);
     }
   }
 }

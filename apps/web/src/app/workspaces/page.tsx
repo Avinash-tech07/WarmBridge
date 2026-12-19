@@ -30,34 +30,7 @@ import {
   type VolunteerApplicationSummary
 } from "@/lib/onboarding-api";
 import { cn } from "@/lib/utils";
-
-function resolveMembershipTarget(
-  role: string,
-  organisationId: string,
-  scopeId?: string
-): string {
-  if (role === "SUPER_ADMIN") return "/admin";
-  if (role === "NGO_ADMIN")
-    return `/ngo/overview?orgId=${encodeURIComponent(organisationId)}`;
-  if (role === "CENTRE_MANAGER") {
-    const qs = new URLSearchParams({
-      orgId: organisationId,
-      ...(scopeId ? { centreId: scopeId } : {})
-    });
-    return `/centre?${qs.toString()}`;
-  }
-  if (role === "SHELTER_MANAGER") {
-    const qs = new URLSearchParams({
-      orgId: organisationId,
-      ...(scopeId ? { shelterId: scopeId } : {})
-    });
-    return `/shelter?${qs.toString()}`;
-  }
-  if (role === "VOLUNTEER") {
-    return `/volunteer?orgId=${encodeURIComponent(organisationId)}`;
-  }
-  return "/donor";
-}
+import { resolveMembershipTarget } from "@/lib/session";
 
 export default function WorkspacesPage() {
   const session = useAuthenticatedSession();

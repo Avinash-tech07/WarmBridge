@@ -2,21 +2,20 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
-  ClipboardCheck,
   Download,
   Info,
   Loader2,
-  LogOut,
   ShieldCheck
 } from "lucide-react";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
 import { DashboardShell } from "@/components/layout/app-shell";
 import { DashboardContent } from "@/components/layout/containers";
+import { SuperAdminSidebar } from "@/components/platform/super-admin-sidebar";
 import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { StatusPill } from "@/components/shared/status-pill";
@@ -32,10 +31,8 @@ import {
   type OrganisationApplication,
   type OrganisationReviewDecision
 } from "@/lib/onboarding-api";
-import { clearSession } from "@/lib/session";
 
 function AdminApplicationDetailContent() {
-  const router = useRouter();
   const params = useParams<{ orgId: string }>();
   const orgId = params?.orgId ?? "";
 
@@ -48,7 +45,7 @@ function AdminApplicationDetailContent() {
   const [evidenceFiles, setEvidenceFiles] = React.useState<
     EvidenceFileSummary[]
   >([]);
-  const [loading, setLoading] = React.useState(true);
+  const [loaded, setLoaded] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [actionNotice, setActionNotice] = React.useState<string | null>(null);
   const [reason, setReason] = React.useState("");
@@ -71,7 +68,7 @@ function AdminApplicationDetailContent() {
         setOrg(data.organisation);
         setEvidenceFiles(data.evidenceFiles);
         setError(null);
-        setLoading(false);
+        setLoaded(true);
       },
       (err: unknown) => {
         if (!active) return;
@@ -80,7 +77,7 @@ function AdminApplicationDetailContent() {
             ? err.message
             : "Unable to load organisation details."
         );
-        setLoading(false);
+        setLoaded(true);
       }
     );
 
@@ -88,6 +85,8 @@ function AdminApplicationDetailContent() {
       active = false;
     };
   }, [session.status, session.accessToken, isSuperAdmin, orgId]);
+
+  const loading = session.status === "authenticated" && isSuperAdmin && !loaded;
 
   async function handleDownload(uploadId: string) {
     if (!session.accessToken) return;
@@ -144,40 +143,12 @@ function AdminApplicationDetailContent() {
     }
   }
 
-  const sidebar = (
-    <nav
-      aria-label="Super Admin navigation"
-      className="flex flex-col gap-wb-xs"
-    >
-      <Link
-        href="/admin/applications"
-        className="flex items-center gap-wb-sm rounded-btn bg-primary-blue px-wb-md py-wb-sm text-label-md text-on-primary-blue"
-      >
-        <ClipboardCheck size={ICON_SIZES.ui} aria-hidden="true" />
-        <span>NGO Applications</span>
-      </Link>
-    </nav>
-  );
-
-  const sidebarFooter = (
-    <button
-      type="button"
-      onClick={() => {
-        void clearSession().then(() => {
-          router.push("/login?signedOut=1");
-        });
-      }}
-      className="flex w-full items-center gap-wb-sm rounded-btn px-wb-md py-wb-sm text-left text-label-md text-raspberry-pink hover:bg-raspberry-tint"
-    >
-      <LogOut size={ICON_SIZES.ui} aria-hidden="true" />
-      <span>Sign Out</span>
-    </button>
-  );
+  const nav = SuperAdminSidebar({ activeRoute: "applications" });
 
   return (
     <DashboardShell
-      sidebar={sidebar}
-      sidebarFooter={sidebarFooter}
+      sidebar={nav.sidebar}
+      sidebarFooter={nav.footer}
       headerRight={
         <StatusPill tone="berry" icon={ShieldCheck} label="Super Admin" />
       }
@@ -220,6 +191,32 @@ function AdminApplicationDetailContent() {
               <span>Loading application details...</span>
             </div>
           </Card>
+        ) : session.status === "error" ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Unable to verify session"
+          >
+            <p>{session.errorMessage}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => void session.reload()}
+              className="mt-wb-sm"
+            >
+              Retry Sync
+            </Button>
+          </AlertBanner>
+        ) : !isSuperAdmin ? (
+          <AlertBanner
+            tone="error"
+            icon={AlertCircle}
+            title="Super Admin access required"
+          >
+            Platform review routes are restricted to bootstrapped{" "}
+            <code className="font-mono">SUPER_ADMIN</code> identities.
+          </AlertBanner>
         ) : !org ? null : (
           <div className="grid grid-cols-1 items-start gap-wb-lg xl:grid-cols-3">
             <div className="flex flex-col gap-wb-lg xl:col-span-2">
@@ -401,6 +398,15 @@ function AdminApplicationDetailContent() {
                   >
                     Suspend Organisation
                   </Button>
+                ) : null}
+
+                {org.status !== "PENDING_REVIEW" && org.status !== "APPROVED" ? (
+                  <AlertBanner tone="info" icon={Info}>
+                    Current status is <code className="font-mono">{org.status}</code>.
+                    {org.reviewReason
+                      ? ` Recorded note: ${org.reviewReason}`
+                      : " Decision actions reopen once the applicant resubmits."}
+                  </AlertBanner>
                 ) : null}
               </div>
             </Card>

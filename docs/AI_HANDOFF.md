@@ -1,19 +1,30 @@
 # AI HANDOFF - WarmBridge
-Updated: 19 Dec 2026 ~14:18 IST; Agent: Antigravity; Phase/task: WB-CLOUD-P3-HOTFIX-01; status: HOTFIX PREPARED & VALIDATED LOCALLY (awaiting human manual SAM changeset update on warmbridge-dev).
+Updated: 19 Dec 2026 ~16:18 IST; Agent: Antigravity; Phase/task: WB-P0-CRITICAL-HOTFIX; status: COMPLETE (frontend session persistence, login recovery & Super Admin UI verified locally and pushed to origin/main for Vercel deployment).
 
 ## Goal / acceptance
-Resolve confirmed live AWS error on `warmbridge-dev` (`CREATE_COMPLETE` at `ef09a49`, live `GET /health` HTTP `500`, CloudWatch `AccessDeniedException: not authorized to perform ssm:GetParametersByPath on resource ...:parameter/warmbridge/production`) without running AWS-mutating commands.
+Resolve three P0 production issues on `https://warmbridge-weld.vercel.app/` without modifying inventory, OTP, Razorpay payment logic, or AWS infrastructure:
+1. Authenticated session dropping / redirecting to `/login` on route changes, address-bar deep links, or hard refreshes.
+2. Repeated sign-in failing with `"Unable to sign in — Authentication request could not be completed. Please try again."` for confirmed Cognito users.
+3. Bootstrapped `SUPER_ADMIN` seeing only Donor / Volunteer / NGO-application cards on `/welcome` without an obvious Super Admin dashboard or NGO application approval panel.
 
-## Completed
-- **SSM IAM Policy Fix ([infra/template.yaml](infra/template.yaml)):** Replaced `StandardSsmSecretRead` (`parameter/${AppPrefix}/${EnvironmentName}/*` only) with two narrowly scoped statements:
-  1. `StandardSsmParentPathRead`: `ssm:GetParametersByPath` on exact requested parent ARN `arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AppPrefix}/${EnvironmentName}`.
-  2. `StandardSsmChildParametersRead`: `ssm:GetParametersByPath` + `ssm:GetParameters` on `parameter/${AppPrefix}/${EnvironmentName}/*`.
-- **Regression Coverage ([apps/api/tests/infra.test.ts](apps/api/tests/infra.test.ts)):** Verifies parent path authorization, separate child parameter statement, and exclusion of `ssm:*` / `Resource: "*"` / unrelated SSM paths.
+## Root Causes & Fixes Implemented
+- **Login Retry & Token Storage ([apps/web/src/lib/cognito-auth.ts](../apps/web/src/lib/cognito-auth.ts)):**
+  - `amazon-cognito-identity-js@10.0.3` throws `UserAlreadyAuthenticatedException` whenever `LastAuthUser`/session tokens remain in `localStorage` across a redirect to `/login`; `mapCognitoError` fell through to the generic `"Authentication request could not be completed"` error.
+  - Added dynamic `localStorage` adapter binding, pre-sign-in session cleanup + single retry on `UserAlreadyAuthenticatedException` / `SignInRestartRequiredException`, explicit error mappings, and `refreshSession()` (`forceRefresh: true`) fallback in `getValidSession()`.
+- **Session Persistence Across Routes & Refreshes ([apps/web/src/components/auth/auth-session-provider.tsx](../apps/web/src/components/auth/auth-session-provider.tsx), [session-header.tsx](../apps/web/src/components/auth/session-header.tsx), [session.ts](../apps/web/src/lib/session.ts), [api-client.ts](../apps/web/src/lib/api-client.ts)):**
+  - Added root `AuthSessionProvider` caching verified sessions with single-flight restoration, transient cold-start retry, and cross-tab `storage` sync.
+  - Raised `DEFAULT_TIMEOUT_MS` from `5000ms` to `15000ms` for Lambda cold starts, attempted `refreshSession()` once before treating `401` as expired, preserved Cognito credentials across `403`/`500`/`NETWORK_ERROR`, and preserved safe `?next=` deep-link targets.
+- **Super Admin Dashboard & NGO Review UX ([login/page.tsx](../apps/web/src/app/login/page.tsx), [welcome/page.tsx](../apps/web/src/app/welcome/page.tsx), [admin/*](../apps/web/src/app/admin/page.tsx)):**
+  - Routed active `SUPER_ADMIN` logins straight to `/admin` (unless `?next=` overrides), added a prominent **Super Admin Control Panel** card + clickable workspace launch links on `/welcome`, clarified account signup vs. NGO application submission, added `SuperAdminSidebar` to `/admin/applications/[orgId]`, fixed the non-admin spinner bug, and added `session.status === "error"` retry states across all `/admin/*` pages.
 
-## Remaining Live Checks (Human Execution Only)
-1. Deploy updated IAM changeset to `warmbridge-dev` in `ap-south-1` (`--no-execute-changeset` -> `describe-change-set` -> `execute-change-set`).
-2. Re-test live `GET /health` -> confirm HTTP `200` and clean CloudWatch logs (no `AccessDeniedException`).
-3. Verify unauthenticated `/me/memberships` fails closed (`401`), inspect DynamoDB/Cognito/S3 resources, configure Standard SSM secrets (`Step 11`), bootstrap `SUPER_ADMIN`, wire Vercel & Razorpay webhook (`Step 12`), and run live E2E checks (`Step 13`).
+## Verification Status
+- `npm run typecheck`, `npm run lint`, `npm run test` (**`75/75`**: `33` web + `42` api across `10` Vitest suites), `npm run build` (`56` Next.js routes), and local `next start` HTTP `200` + headless Chrome DOM checks (`1440px` / `390px`) all passed after the final edit.
+- Read-only live AWS API checks (`https://wz34gnbac9.execute-api.ap-south-1.amazonaws.com`): `GET /health` -> `200 ok`, `OPTIONS` CORS preflight for `https://warmbridge-weld.vercel.app` -> valid headers, unauth `/me/memberships` & `/auth/profile-sync` -> `401`. No AWS infra changes needed.
+
+## Remaining Live Checks (Human Execution)
+1. Confirm Vercel builds and promotes the new `main` commit on `https://warmbridge-weld.vercel.app/`.
+2. Sign in as the bootstrapped `SUPER_ADMIN` -> confirm landing directly on `/admin`, hard refresh (`F5`) & deep-link `/admin/applications` stay signed in, and test Sign Out -> Sign In again.
+3. Have the registered NGO user sign in -> submit NGO application at `/ngo/apply` -> approve in `/admin/applications/[orgId]` -> verify NGO Admin creates an active Collection Centre -> verify NGO eligibility in `/donor/donate-money` and proceed to Razorpay Test Mode testing.
 
 ## Completed
 - **SAM Infrastructure (`infra/template.yaml`, `infra/README.md`):**
