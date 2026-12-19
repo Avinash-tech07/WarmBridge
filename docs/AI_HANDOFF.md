@@ -1,24 +1,21 @@
 # AI HANDOFF - WarmBridge
-Updated: 19 Dec 2026 ~12:55 IST; Agent: Antigravity; Phase/task: WB-PREAWS-UAT-FIX-01; status: COMPLETE LOCALLY (awaiting Vercel rebuild + both human developers' live UAT retest and explicit AWS green signal).
+Updated: 19 Dec 2026 ~13:48 IST; Agent: Antigravity; Phase/task: WB-CLOUD-P2; status: PHASE 2 INFRASTRUCTURE PREPARED LOCALLY (Phase 3 AWS resources & Phase 4+ live integration pending human deployment).
 
 ## Goal / acceptance
-Resolve pre-AWS website UAT defects without touching AWS, OTP distribution, Cognito Forgot Password, or real-time notifications: fix Donate Money badge/CTA (`Active Flow`, `/donor/donate-money`), strip outdated milestone/`Phase` copy including `public-footer.tsx`, replace Next.js `favicon.ico` with WarmBridge brand vector `icon.svg`, eliminate silent `http://localhost:4000` calls in unconfigured production builds (L-11), verify via tests + headless Chrome, commit, and push.
+Prepare complete AWS SAM infrastructure, least-privilege IAM, zero-extra-cost Standard SSM `SecureString` secrets loading, one-time Cognito-verified `SUPER_ADMIN` bootstrap script, local infrastructure validation tests, and exact 14-step PowerShell deployment runbooks — without deploying or accessing AWS credentials.
 
 ## Completed
-- **UI Copy, CTA & Footer Fixes:** `apps/web/src/components/landing/landing-data.ts`, `apps/web/src/app/page.tsx`, `apps/web/src/components/layout/public-footer.tsx`, `apps/web/src/components/layout/app-shell.tsx` (`Active Flow` badge on Donate Money -> `/donor/donate-money`, explicit `"Razorpay Test Mode — No Real Money"`, zero `Phase` / `Upcoming` / `opens next` / `follow next` copy).
-- **Favicon Branding:** Removed default `apps/web/src/app/favicon.ico`; added `apps/web/src/app/icon.svg` (`#006BA6`, `#0496FF`, `#FFBC42`) + `metadata.icons` in `apps/web/src/app/layout.tsx`.
-- **L-11 Production Network Fix:** `apps/web/src/lib/env.ts`, `apps/web/src/lib/api-client.ts`, `apps/web/src/components/landing/api-connectivity-status.tsx`, `apps/web/src/app/centres/page.tsx` — when `NODE_ENV === "production"` and `NEXT_PUBLIC_API_BASE_URL` is unset/placeholder, `apiBaseUrl` is `""` (`isApiConfigured: false`) and callers short-circuit with `BACKEND_NOT_CONFIGURED` (`"Backend not connected yet"`) with zero unreachable `localhost:4000` requests. Local `development` retains `http://localhost:4000`.
-- **Verification:** `npm run typecheck`, `npm run lint`, `npm run test` (**`66/66`**: `30` web + `36` api), `npm run build`, `npm audit --omit=dev` (`0` vulnerabilities), and headless Chrome `1440px`/`390px` UAT suite (`ICON_SVG 200`, `NETWORK_FAILURES: []`, `RUNTIME_EXCEPTIONS: []`) all passed.
+- **SAM Infrastructure (`infra/template.yaml`, `infra/README.md`):**
+  - `WarmBridgeHttpApi` (`AWS::Serverless::HttpApi`, `PayloadFormatVersion: "2.0"`, `GET /health` + `$default` `ApiCatchAll`), `WarmBridgeApiFunction` (`nodejs22.x`, `256 MB`, `15s`, JSON `7d` logs, omitting `ReservedConcurrentExecutions` to prevent Free Plan quota blocking), Cognito `WarmBridgeUserPool` + public SPA `WarmBridgeUserPoolClient` (`GenerateSecret: false`, `ALLOW_USER_SRP_AUTH`, `ALLOW_REFRESH_TOKEN_AUTH`, no paid SMS MFA/Advanced Security), DynamoDB `WarmBridgeTable` (`PAY_PER_REQUEST`, `PK`/`SK`, `GSI1`–`GSI3`, `expiresAtEpochSec` TTL, `DeletionProtectionEnabled: true`, `DeletionPolicy: Retain`), private S3 `WarmBridgeEvidenceBucket` (public access blocked, `SSEAlgorithm: AES256`, HTTPS-only, `AllowedOrigins` CORS).
+  - Least-privilege IAM scoped strictly to log group, `WarmBridgeTable` + `/index/*` (zero `dynamodb:Scan`), S3 `/evidence/*`, and Standard SSM `/<prefix>/<env>/*`.
+- **Secrets Loader & Super Admin Bootstrap (`apps/api`):**
+  - Added `@aws-sdk/client-ssm@^3.1193.0`, `SSM_PARAM_PREFIX` (`env.ts`), `resolveRuntimeSecretsFromSsm` (`src/config/ssmSecrets.ts`), async cold-start loading (`src/lambda.ts`), and `bootstrapSuperAdmin.ts` (`AdminGetUser` verified email + single-admin guard + conditional transaction).
+- **Verification:** `npm run typecheck`, `npm run lint`, `npm run test` (**`72/72`**: `30` web + `42` api across `10` Vitest suites), `npm run build`, `npm audit --omit=dev` (`0` vulnerabilities), `sam validate --lint`, `sam build` (`lambda.js`), and Lambda smoke tests passed.
 
-## Approved Sequence & Unchanged Discussion-Only Topics
-- **Approved Sequence:** **Pre-AWS UAT fixes → Both developers retest live Vercel → Human green signal → AWS deployment → Live integration → Post-AWS improvements.**
-- **Explicitly Unchanged (Discussion-Only):**
-  1. Delivery OTP distribution method explained (volunteer-issued 6-digit OTP post-handover, shelter-verified); unchanged.
-  2. Cognito Forgot Password email-code flow explained; live verification follows AWS setup.
-  3. Real-time notifications design/timing awaiting human decision.
-- **AWS Status:** **NOT AUTHORIZED / NOT DEPLOYED.** Zero AWS CLI/SAM/cloud operations executed.
+## Stage Distinction & Pending Work
+- **Phase 2 (`WB-CLOUD-P2`):** Locally prepared and verified.
+- **Phase 3 (Pending Human Execution):** Manual changeset deploy (`infra/template.yaml` -> `warmbridge-dev` in `ap-south-1`), Standard SSM secret population, and `bootstrapSuperAdmin.ts`.
+- **Phase 4+ (Pending Post-Deploy):** Vercel `NEXT_PUBLIC_*` env var configuration/redeploy, Razorpay Test Mode webhook URL registration, live multi-role E2E test, CloudWatch & billing verification, and Node.js 22 cloud Lambda runtime check.
 
-## Immediate Next Action: Human Live Vercel UAT Retest
-1. Verify Vercel Production deployment builds the newly pushed commit (`Ready` status) in Vercel Dashboard.
-2. Both developers test `https://warmbridge-weld.vercel.app/` in a private browser window (`Active Flow` + `/donor/donate-money`, evergreen footer, custom `/icon.svg` favicon, `"Backend not connected yet"` state with zero `ERR_CONNECTION_REFUSED`).
-3. Only after human green signal, begin post-AWS deployment (`WB-P3-T07` -> full `ap-south-1` setup -> live integration).
+## Immediate Next Action: Phase 3 Manual AWS Deployment
+Follow the 14-step PowerShell runbook in `docs/AWS_RUNBOOK.md` (`sts get-caller-identity` -> billing/credit check -> `sam validate/build` -> `--no-execute-changeset` -> inspect -> human approve -> execute -> test `/health` -> configure SSM secrets -> `bootstrapSuperAdmin.ts` -> connect Vercel & Razorpay webhook -> run live E2E).

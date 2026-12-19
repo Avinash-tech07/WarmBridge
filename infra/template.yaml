@@ -1,8 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  WarmBridge Phase 3 health path infrastructure (API Gateway HTTP API,
-  Lambda Node.js 22, and CloudWatch Logs).
+  WarmBridge complete serverless MVP infrastructure (API Gateway HTTP API,
+  AWS Lambda Node.js 22, Amazon Cognito User Pool/Client, DynamoDB single-table
+  WarmBridgeTable, private S3 evidence bucket, Standard SSM secret wiring, and
+  CloudWatch Logs) in ap-south-1.
 
 Parameters:
   EnvironmentName:
@@ -12,19 +14,210 @@ Parameters:
       - development
       - staging
       - production
-    Description: Runtime NODE_ENV value passed to the Express API.
-  AllowedOrigin:
+    Description: Runtime NODE_ENV value passed to Express API and SSM namespace.
+  AppPrefix:
     Type: String
-    Default: http://localhost:3000
+    Default: warmbridge
+    AllowedPattern: "^[a-z0-9-]+$"
+    Description: Resource and SSM parameter namespace prefix (lowercase alphanumeric/hyphen).
+  AllowedOrigins:
+    Type: String
+    Default: "https://warmbridge-weld.vercel.app,http://localhost:3000"
     Description: >
-      Comma-separated origin(s) allowed by Express CORS middleware.
-      Override with the deployed frontend origin before production use.
+      Comma-separated origin(s) allowed by Express CORS middleware and S3
+      presigned-PUT browser CORS.
 
 Resources:
   WarmBridgeApiLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
       RetentionInDays: 7
+
+  WarmBridgeUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AppPrefix}-${EnvironmentName}-users"
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      MfaConfiguration: "OFF"
+      EmailConfiguration:
+        EmailSendingAccount: COGNITO_DEFAULT
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 7
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+        - Name: name
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+        - Name: phone_number
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+
+  WarmBridgeUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "${AppPrefix}-${EnvironmentName}-web"
+      UserPoolId: !Ref WarmBridgeUserPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 30
+      ReadAttributes:
+        - email
+        - email_verified
+        - name
+        - phone_number
+      WriteAttributes:
+        - email
+        - name
+        - phone_number
+
+  WarmBridgeTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "${AppPrefix}-${EnvironmentName}-table"
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: false
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+        - AttributeName: GSI3PK
+          AttributeType: S
+        - AttributeName: GSI3SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI3
+          KeySchema:
+            - AttributeName: GSI3PK
+              KeyType: HASH
+            - AttributeName: GSI3SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: expiresAtEpochSec
+        Enabled: true
+
+  WarmBridgeEvidenceBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${AppPrefix}-${EnvironmentName}-evidence-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods:
+              - PUT
+              - GET
+              - HEAD
+            AllowedOrigins: !Split
+              - ","
+              - !Ref AllowedOrigins
+            AllowedHeaders:
+              - content-type
+              - content-length
+              - x-amz-*
+            ExposedHeaders:
+              - ETag
+            MaxAge: 300
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  WarmBridgeEvidenceBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WarmBridgeEvidenceBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnforceHttpsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt WarmBridgeEvidenceBucket.Arn
+              - !Sub "${WarmBridgeEvidenceBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": false
 
   WarmBridgeHttpApi:
     Type: AWS::Serverless::HttpApi
@@ -40,14 +233,19 @@ Resources:
       Architectures:
         - x86_64
       MemorySize: 256
-      Timeout: 10
+      Timeout: 15
       LoggingConfig:
         LogFormat: JSON
         LogGroup: !Ref WarmBridgeApiLogGroup
       Environment:
         Variables:
           NODE_ENV: !Ref EnvironmentName
-          APP_ORIGIN: !Ref AllowedOrigin
+          APP_ORIGIN: !Ref AllowedOrigins
+          COGNITO_USER_POOL_ID: !Ref WarmBridgeUserPool
+          COGNITO_CLIENT_ID: !Ref WarmBridgeUserPoolClient
+          DYNAMODB_TABLE_NAME: !Ref WarmBridgeTable
+          UPLOAD_BUCKET_NAME: !Ref WarmBridgeEvidenceBucket
+          SSM_PARAM_PREFIX: !Sub "/${AppPrefix}/${EnvironmentName}"
       Policies:
         - Statement:
             - Sid: WriteToWarmBridgeApiLogGroup
@@ -56,6 +254,31 @@ Resources:
                 - logs:CreateLogStream
                 - logs:PutLogEvents
               Resource: !GetAtt WarmBridgeApiLogGroup.Arn
+            - Sid: DynamoDbSingleTableAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:BatchGetItem
+                - dynamodb:Query
+                - dynamodb:ConditionCheckItem
+              Resource:
+                - !GetAtt WarmBridgeTable.Arn
+                - !Sub "${WarmBridgeTable.Arn}/index/*"
+            - Sid: EvidenceBucketPrefixAccess
+              Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+              Resource: !Sub "${WarmBridgeEvidenceBucket.Arn}/evidence/*"
+            - Sid: StandardSsmSecretRead
+              Effect: Allow
+              Action:
+                - ssm:GetParametersByPath
+                - ssm:GetParameters
+              Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AppPrefix}/${EnvironmentName}/*"
       Events:
         HealthCheck:
           Type: HttpApi
@@ -63,6 +286,11 @@ Resources:
             ApiId: !Ref WarmBridgeHttpApi
             Path: /health
             Method: GET
+            PayloadFormatVersion: "2.0"
+        ApiCatchAll:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmBridgeHttpApi
             PayloadFormatVersion: "2.0"
     Metadata:
       BuildMethod: esbuild
@@ -81,3 +309,18 @@ Outputs:
   HealthEndpointUrl:
     Description: Public GET /health verification endpoint URL
     Value: !Sub "https://${WarmBridgeHttpApi}.execute-api.${AWS::Region}.amazonaws.com/health"
+  CognitoUserPoolId:
+    Description: Cognito User Pool ID (NEXT_PUBLIC_COGNITO_USER_POOL_ID)
+    Value: !Ref WarmBridgeUserPool
+  CognitoClientId:
+    Description: Cognito public SPA App Client ID (NEXT_PUBLIC_COGNITO_CLIENT_ID)
+    Value: !Ref WarmBridgeUserPoolClient
+  DynamoDbTableName:
+    Description: DynamoDB single-table name (DYNAMODB_TABLE_NAME)
+    Value: !Ref WarmBridgeTable
+  UploadBucketName:
+    Description: Private S3 evidence bucket name (UPLOAD_BUCKET_NAME)
+    Value: !Ref WarmBridgeEvidenceBucket
+  SsmParamPrefix:
+    Description: Standard SSM Parameter Store namespace prefix for secrets
+    Value: !Sub "/${AppPrefix}/${EnvironmentName}"

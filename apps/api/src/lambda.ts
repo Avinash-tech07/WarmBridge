@@ -6,29 +6,58 @@ import type {
   Handler
 } from "aws-lambda";
 import { createApp } from "./app.js";
+import { loadEnv, type ApiEnv } from "./config/env.js";
+import {
+  resolveRuntimeSecretsFromSsm,
+  type SsmParameterReader
+} from "./config/ssmSecrets.js";
 
 type HttpApiHandler = Handler<
   APIGatewayProxyEventV2,
   APIGatewayProxyStructuredResultV2
 >;
 
-let cachedHandler: HttpApiHandler | undefined;
+let cachedInitPromise: Promise<HttpApiHandler> | undefined;
 
-export function getLambdaHandler(): HttpApiHandler {
-  if (!cachedHandler) {
-    const app = createApp();
-    cachedHandler = serverlessExpress<
-      APIGatewayProxyEventV2,
-      APIGatewayProxyStructuredResultV2
-    >({
-      app,
-      eventSourceName: "AWS_API_GATEWAY_V2",
-      respondWithErrors: false
-    });
-  }
-  return cachedHandler;
+export async function createColdStartLambdaHandler(options?: {
+  env?: ApiEnv;
+  ssmReader?: SsmParameterReader;
+}): Promise<HttpApiHandler> {
+  const baseEnv = options?.env ?? loadEnv();
+  const resolvedEnv = await resolveRuntimeSecretsFromSsm({
+    env: baseEnv,
+    reader: options?.ssmReader
+  });
+  const app = createApp(resolvedEnv);
+  return serverlessExpress<
+    APIGatewayProxyEventV2,
+    APIGatewayProxyStructuredResultV2
+  >({
+    app,
+    eventSourceName: "AWS_API_GATEWAY_V2",
+    respondWithErrors: false
+  });
 }
 
-export const handler: HttpApiHandler = (event, context: Context, callback) => {
-  return getLambdaHandler()(event, context, callback);
+export async function getLambdaHandler(): Promise<HttpApiHandler> {
+  if (!cachedInitPromise) {
+    cachedInitPromise = createColdStartLambdaHandler().catch((err) => {
+      cachedInitPromise = undefined;
+      throw err;
+    });
+  }
+  return cachedInitPromise;
+}
+
+export const handler: HttpApiHandler = async (
+  event,
+  context: Context,
+  callback
+) => {
+  const resolved = await getLambdaHandler();
+  return resolved(
+    event,
+    context,
+    callback
+  ) as Promise<APIGatewayProxyStructuredResultV2>;
 };

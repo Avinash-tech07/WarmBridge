@@ -9,6 +9,7 @@ export interface ApiEnv {
   cognitoClientId?: string;
   dynamoDbTableName?: string;
   uploadBucketName?: string;
+  ssmParamPrefix?: string;
   inviteHmacSecret?: string;
   otpHmacSecret?: string;
   razorpayKeyId?: string;
@@ -45,7 +46,7 @@ function parseConfiguredValue(raw: string | undefined): string | undefined {
   return value;
 }
 
-function parseRazorpayKeyId(raw: string | undefined): string | undefined {
+export function parseRazorpayKeyId(raw: string | undefined): string | undefined {
   const value = parseConfiguredValue(raw);
   if (!value) return undefined;
   if (value.startsWith("rzp_live_")) {
@@ -73,6 +74,7 @@ export function loadEnv(): ApiEnv {
     cognitoClientId: parseConfiguredValue(process.env.COGNITO_CLIENT_ID),
     dynamoDbTableName: parseConfiguredValue(process.env.DYNAMODB_TABLE_NAME),
     uploadBucketName: parseConfiguredValue(process.env.UPLOAD_BUCKET_NAME),
+    ssmParamPrefix: parseConfiguredValue(process.env.SSM_PARAM_PREFIX),
     inviteHmacSecret: parseConfiguredValue(process.env.INVITE_HMAC_SECRET),
     otpHmacSecret: parseConfiguredValue(process.env.OTP_HMAC_SECRET),
     razorpayKeyId: parseRazorpayKeyId(process.env.RAZORPAY_KEY_ID),
