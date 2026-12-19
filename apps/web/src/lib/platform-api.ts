@@ -149,6 +149,53 @@ export function formatInrFromPaise(paise: number): string {
   })}`;
 }
 
+export interface ApprovedOrganisationOption {
+  id: string;
+  name: string;
+}
+
+export function extractApprovedOrganisationOptions(
+  centres: PublicCentreSummary[]
+): ApprovedOrganisationOption[] {
+  const map = new Map<string, string>();
+  for (const centre of centres) {
+    if (typeof centre.organisationId !== "string") continue;
+    const id = centre.organisationId.trim();
+    if (!id) continue;
+    if (!map.has(id)) {
+      const orgName =
+        typeof centre.organisationName === "string" &&
+        centre.organisationName.trim()
+          ? centre.organisationName.trim()
+          : id;
+      map.set(id, orgName);
+    }
+  }
+  return [...map.entries()].map(([id, name]) => ({ id, name }));
+}
+
+export function buildCreatePaymentOrderPayload(input: {
+  organisationId: unknown;
+  amountRupees: number;
+}): {
+  organisationId: string;
+  amount: number;
+  currency: "INR";
+} {
+  if (
+    typeof input.organisationId !== "string" ||
+    input.organisationId.trim().length === 0
+  ) {
+    throw new Error("Select a valid approved NGO before starting checkout.");
+  }
+
+  return {
+    organisationId: input.organisationId.trim(),
+    amount: inrToPaise(input.amountRupees),
+    currency: "INR"
+  };
+}
+
 export async function fetchFilteredPublicCentres(
   params: {
     city?: string;
@@ -274,6 +321,13 @@ export async function createPaymentOrder(
   };
 }> {
   assertAccessTokenJwt(accessToken);
+  if (
+    typeof payload.organisationId !== "string" ||
+    payload.organisationId.trim().length === 0
+  ) {
+    throw new Error("Select a valid approved NGO before starting checkout.");
+  }
+  const normalizedOrgId = payload.organisationId.trim();
   const res = await apiRequest<{
     payment: PaymentRecord;
     providerOrder: {
@@ -286,12 +340,14 @@ export async function createPaymentOrder(
     ...options,
     method: "POST",
     headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
       "Idempotency-Key": idempotencyKey,
       ...(options.headers ?? {})
     },
     body: JSON.stringify({
-      organisationId: payload.organisationId,
+      organisationId: normalizedOrgId,
       amount: payload.amountPaise,
       currency: "INR"
     })
@@ -314,6 +370,8 @@ export async function verifyRazorpayPayment(
     ...options,
     method: "POST",
     headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
       "Idempotency-Key": idempotencyKey,
       ...(options.headers ?? {})

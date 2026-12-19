@@ -776,4 +776,62 @@ describe("WarmBridge Phase 8 WB-P8-T01 — Public Directory, Analytics, Audit & 
       .send("{}")
       .expect(500);
   });
+
+  it("requires application/json Content-Type on POST /payments/orders and leaves blanket inventory untouched on valid order creation", async () => {
+    const h = await createHarness();
+    const donorToken = h.tokenFor("donor-json");
+
+    // Plain-text stringified JSON without Content-Type: application/json is rejected (matching missing JSON header bug).
+    const plainRes = await request(h.app)
+      .post("/payments/orders")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .set("Idempotency-Key", "plain-order-1")
+      .set("Content-Type", "text/plain")
+      .send(
+        JSON.stringify({
+          organisationId: "org-hope",
+          amount: 50_000,
+          currency: "INR"
+        })
+      )
+      .expect(400);
+    expect(plainRes.body.error.code).toBe("VALIDATION_ERROR");
+
+    // Explicit application/json Content-Type parses organisationId string and creates Razorpay Test order once with idempotency.
+    const jsonRes = await request(h.app)
+      .post("/payments/orders")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .set("Idempotency-Key", "json-order-1")
+      .set("Content-Type", "application/json")
+      .send(
+        JSON.stringify({
+          organisationId: "org-hope",
+          amount: 50_000,
+          currency: "INR"
+        })
+      )
+      .expect(201);
+    expect(jsonRes.body.data.payment.organisationId).toBe("org-hope");
+    expect(jsonRes.body.data.payment.amount).toBe(50_000);
+    expect(jsonRes.body.data.payment.paymentStatus).toBe("CREATED");
+
+    // Replaying same Idempotency-Key returns the exact same order without duplicate creation.
+    const replayRes = await request(h.app)
+      .post("/payments/orders")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .set("Idempotency-Key", "json-order-1")
+      .set("Content-Type", "application/json")
+      .send(
+        JSON.stringify({
+          organisationId: "org-hope",
+          amount: 50_000,
+          currency: "INR"
+        })
+      )
+      .expect(201);
+    expect(replayRes.body.data.payment.paymentId).toBe(
+      jsonRes.body.data.payment.paymentId
+    );
+    expect(h.repos.inventory.movements).toHaveLength(0);
+  });
 });

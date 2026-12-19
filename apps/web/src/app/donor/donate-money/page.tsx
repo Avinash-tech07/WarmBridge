@@ -20,14 +20,15 @@ import { StatusPill } from "@/components/shared/status-pill";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError } from "@/lib/api-client";
-import type { PublicCentreSummary } from "@/lib/donations-api";
+import { createClientIdempotencyKey, type PublicCentreSummary } from "@/lib/donations-api";
 import { publicEnv } from "@/lib/env";
 import {
+  buildCreatePaymentOrderPayload,
   createPaymentOrder,
+  extractApprovedOrganisationOptions,
   fetchFilteredPublicCentres,
   fetchPaymentConfig,
   formatInrFromPaise,
-  inrToPaise,
   validatePaymentAmountInr,
   verifyRazorpayPayment,
   type PaymentConfigStatus,
@@ -92,6 +93,11 @@ export default function DonateMoneyPage() {
     null
   );
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const checkoutInFlightRef = React.useRef(false);
+  const orderAttemptKeyRef = React.useRef<{
+    signature: string;
+    key: string;
+  } | null>(null);
 
   React.useEffect(() => {
     if (session.status !== "authenticated" || !session.accessToken) return;
@@ -104,10 +110,13 @@ export default function DonateMoneyPage() {
     ]).then(
       ([centresRes, cfg]) => {
         if (!active) return;
+        const orgOptions = extractApprovedOrganisationOptions(centresRes.items);
         setCentres(centresRes.items);
-        if (centresRes.items[0]?.organisationId) {
-          setSelectedOrgId(centresRes.items[0].organisationId);
-        }
+        setSelectedOrgId((prev) =>
+          prev && orgOptions.some((org) => org.id === prev)
+            ? prev
+            : (orgOptions[0]?.id ?? "")
+        );
         setPaymentConfig(cfg);
         setLoaded(true);
       },
@@ -127,16 +136,12 @@ export default function DonateMoneyPage() {
     };
   }, [session.status, session.accessToken]);
 
-  const approvedOrgs = React.useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of centres) {
-      if (!map.has(c.organisationId)) {
-        map.set(c.organisationId, c.organisationName || c.organisationId);
-      }
-    }
-    return [...map.entries()].map(([id, name]) => ({ id, name }));
-  }, [centres]);
+  const approvedOrgs = React.useMemo(
+    () => extractApprovedOrganisationOptions(centres),
+    [centres]
+  );
 
+  const selectedOrgValid = approvedOrgs.some((org) => org.id === selectedOrgId);
   const checkoutReady = Boolean(
     paymentConfig?.checkoutConfigured &&
       (paymentConfig.keyId || publicEnv.isRazorpayConfigured)
@@ -146,9 +151,10 @@ export default function DonateMoneyPage() {
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
+    if (checkoutInFlightRef.current) return;
     if (!session.accessToken) return;
-    if (!selectedOrgId) {
-      setErrorMsg("Select an approved NGO first.");
+    if (!selectedOrgValid) {
+      setErrorMsg("Select a valid approved NGO before starting checkout.");
       return;
     }
     if (validationErr) {
@@ -156,16 +162,46 @@ export default function DonateMoneyPage() {
       return;
     }
 
+    let orderPayload: ReturnType<typeof buildCreatePaymentOrderPayload>;
+    try {
+      orderPayload = buildCreatePaymentOrderPayload({
+        organisationId: selectedOrgId,
+        amountRupees
+      });
+    } catch (payloadErr) {
+      setErrorMsg(
+        payloadErr instanceof Error
+          ? payloadErr.message
+          : "Select a valid approved NGO and INR amount."
+      );
+      return;
+    }
+
+    checkoutInFlightRef.current = true;
     setErrorMsg(null);
     setResultPayment(null);
     setCheckoutState("creating");
 
     try {
-      const amountPaise = inrToPaise(amountRupees);
-      const created = await createPaymentOrder(session.accessToken, {
-        organisationId: selectedOrgId,
-        amountPaise
-      });
+      const attemptSignature = `${orderPayload.organisationId}:${orderPayload.amount}`;
+      if (
+        !orderAttemptKeyRef.current ||
+        orderAttemptKeyRef.current.signature !== attemptSignature
+      ) {
+        orderAttemptKeyRef.current = {
+          signature: attemptSignature,
+          key: createClientIdempotencyKey()
+        };
+      }
+
+      const created = await createPaymentOrder(
+        session.accessToken,
+        {
+          organisationId: orderPayload.organisationId,
+          amountPaise: orderPayload.amount
+        },
+        orderAttemptKeyRef.current.key
+      );
 
       const checkoutKey =
         created.providerOrder.keyId ||
@@ -173,6 +209,7 @@ export default function DonateMoneyPage() {
         publicEnv.razorpayKeyId;
 
       if (!checkoutKey || !checkoutKey.startsWith("rzp_test_")) {
+        checkoutInFlightRef.current = false;
         setCheckoutState("failed");
         setErrorMsg(
           "Razorpay Test Mode publishable key (rzp_test_...) is unavailable."
@@ -183,6 +220,7 @@ export default function DonateMoneyPage() {
       const scriptLoaded = await loadRazorpayCheckoutScript();
       const RazorpayCtor = (window as unknown as RazorpayGlobal).Razorpay;
       if (!scriptLoaded || !RazorpayCtor) {
+        checkoutInFlightRef.current = false;
         setCheckoutState("failed");
         setErrorMsg(
           "Unable to load Razorpay Test Checkout modal. Order remains pending without charging."
@@ -201,6 +239,7 @@ export default function DonateMoneyPage() {
         theme: { color: "#006BA6" },
         modal: {
           ondismiss: () => {
+            checkoutInFlightRef.current = false;
             setCheckoutState("cancelled");
             setErrorMsg(
               "Razorpay Test Mode checkout was closed before payment verification. No payment was recorded as successful."
@@ -209,7 +248,10 @@ export default function DonateMoneyPage() {
         },
         handler: (response) => {
           void (async () => {
-            if (!session.accessToken) return;
+            if (!session.accessToken) {
+              checkoutInFlightRef.current = false;
+              return;
+            }
             setCheckoutState("verifying");
             try {
               const verified = await verifyRazorpayPayment(
@@ -222,8 +264,10 @@ export default function DonateMoneyPage() {
               );
               setResultPayment(verified);
               if (verified.paymentStatus === "SUCCESS") {
+                orderAttemptKeyRef.current = null;
                 setCheckoutState("success");
               } else if (verified.paymentStatus === "FAILED") {
+                orderAttemptKeyRef.current = null;
                 setCheckoutState("failed");
                 setErrorMsg(
                   verified.failureReason ||
@@ -242,12 +286,16 @@ export default function DonateMoneyPage() {
                   ? verifyErr.message
                   : "Server verification failed. Payment is not marked successful."
               );
+            } finally {
+              checkoutInFlightRef.current = false;
             }
           })();
         }
       });
 
       rzp.on("payment.failed", () => {
+        checkoutInFlightRef.current = false;
+        orderAttemptKeyRef.current = null;
         setCheckoutState("failed");
         setErrorMsg(
           "Payment failed in Razorpay Test Mode sandbox. No funds were charged."
@@ -256,6 +304,7 @@ export default function DonateMoneyPage() {
 
       rzp.open();
     } catch (err) {
+      checkoutInFlightRef.current = false;
       setCheckoutState("failed");
       setErrorMsg(
         err instanceof Error
@@ -396,6 +445,12 @@ export default function DonateMoneyPage() {
                         ))
                       )}
                     </select>
+                    {!selectedOrgValid ? (
+                      <span className="text-body-sm text-raspberry-pink">
+                        Select an approved NGO with an active collection centre
+                        to continue.
+                      </span>
+                    ) : null}
                   </label>
 
                   <div className="flex flex-col gap-wb-sm">
@@ -441,6 +496,12 @@ export default function DonateMoneyPage() {
                         {validationErr}
                       </span>
                     ) : null}
+                    {!selectedOrgValid ? (
+                      <span className="text-body-sm text-raspberry-pink">
+                        Select an approved NGO with an active collection centre
+                        to continue.
+                      </span>
+                    ) : null}
                   </label>
 
                   <Button
@@ -450,8 +511,9 @@ export default function DonateMoneyPage() {
                     disabled={
                       !checkoutReady ||
                       Boolean(validationErr) ||
-                      !selectedOrgId ||
+                      !selectedOrgValid ||
                       checkoutState === "creating" ||
+                      checkoutState === "pending" ||
                       checkoutState === "verifying"
                     }
                     className="gap-wb-sm"

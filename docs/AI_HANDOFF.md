@@ -1,30 +1,23 @@
 # AI HANDOFF - WarmBridge
-Updated: 19 Dec 2026 ~16:18 IST; Agent: Antigravity; Phase/task: WB-P0-CRITICAL-HOTFIX; status: COMPLETE (frontend session persistence, login recovery & Super Admin UI verified locally and pushed to origin/main for Vercel deployment).
+Updated: 19 Dec 2026 ~16:45 IST; Agent: Antigravity; Phase/task: WB-P0-PAY-ORDER-FIX-01; status: COMPLETE (pushed to origin/main for Vercel auto-deploy; zero AWS Lambda edits needed).
 
 ## Goal / acceptance
-Resolve three P0 production issues on `https://warmbridge-weld.vercel.app/` without modifying inventory, OTP, Razorpay payment logic, or AWS infrastructure:
-1. Authenticated session dropping / redirecting to `/login` on route changes, address-bar deep links, or hard refreshes.
-2. Repeated sign-in failing with `"Unable to sign in — Authentication request could not be completed. Please try again."` for confirmed Cognito users.
-3. Bootstrapped `SUPER_ADMIN` seeing only Donor / Volunteer / NGO-application cards on `/welcome` without an obvious Super Admin dashboard or NGO application approval panel.
+Resolve live `"Checkout Notice: organisationId must be a string."` failure on `https://warmbridge-weld.vercel.app/donor/donate-money` when initiating a Razorpay Test Mode donation order (`POST /payments/orders`).
 
-## Root Causes & Fixes Implemented
-- **Login Retry & Token Storage ([apps/web/src/lib/cognito-auth.ts](../apps/web/src/lib/cognito-auth.ts)):**
-  - `amazon-cognito-identity-js@10.0.3` throws `UserAlreadyAuthenticatedException` whenever `LastAuthUser`/session tokens remain in `localStorage` across a redirect to `/login`; `mapCognitoError` fell through to the generic `"Authentication request could not be completed"` error.
-  - Added dynamic `localStorage` adapter binding, pre-sign-in session cleanup + single retry on `UserAlreadyAuthenticatedException` / `SignInRestartRequiredException`, explicit error mappings, and `refreshSession()` (`forceRefresh: true`) fallback in `getValidSession()`.
-- **Session Persistence Across Routes & Refreshes ([apps/web/src/components/auth/auth-session-provider.tsx](../apps/web/src/components/auth/auth-session-provider.tsx), [session-header.tsx](../apps/web/src/components/auth/session-header.tsx), [session.ts](../apps/web/src/lib/session.ts), [api-client.ts](../apps/web/src/lib/api-client.ts)):**
-  - Added root `AuthSessionProvider` caching verified sessions with single-flight restoration, transient cold-start retry, and cross-tab `storage` sync.
-  - Raised `DEFAULT_TIMEOUT_MS` from `5000ms` to `15000ms` for Lambda cold starts, attempted `refreshSession()` once before treating `401` as expired, preserved Cognito credentials across `403`/`500`/`NETWORK_ERROR`, and preserved safe `?next=` deep-link targets.
-- **Super Admin Dashboard & NGO Review UX ([login/page.tsx](../apps/web/src/app/login/page.tsx), [welcome/page.tsx](../apps/web/src/app/welcome/page.tsx), [admin/*](../apps/web/src/app/admin/page.tsx)):**
-  - Routed active `SUPER_ADMIN` logins straight to `/admin` (unless `?next=` overrides), added a prominent **Super Admin Control Panel** card + clickable workspace launch links on `/welcome`, clarified account signup vs. NGO application submission, added `SuperAdminSidebar` to `/admin/applications/[orgId]`, fixed the non-admin spinner bug, and added `session.status === "error"` retry states across all `/admin/*` pages.
+## Exact Root Cause & Fix
+- **Root cause:** `GET /public/centres` returned a valid string `organisationId`, and `<select>`/`selectedOrgId` held the string `organisationId`, **but `createPaymentOrder` / `verifyRazorpayPayment` in `apps/web/src/lib/platform-api.ts` and `apiRequest` in `apps/web/src/lib/api-client.ts` omitted `"Content-Type": "application/json"`**. Browser `fetch()` sent `Content-Type: text/plain;charset=UTF-8`, so Express `express.json()` skipped JSON parsing on `POST /payments/orders`, leaving `body.organisationId === undefined` and triggering `requireNonEmptyString(body.organisationId, "organisationId")` -> `400 VALIDATION_ERROR: organisationId must be a string.`.
+- **Fixes implemented:**
+  - `apps/web/src/lib/api-client.ts`: defaulted `"Content-Type": "application/json"` whenever `body !== undefined` and no `Content-Type` header is passed.
+  - `apps/web/src/lib/platform-api.ts`: added explicit `"Content-Type": "application/json"` + string `organisationId` validation on `createPaymentOrder` / `verifyRazorpayPayment`, plus pure helpers `extractApprovedOrganisationOptions()` and `buildCreatePaymentOrderPayload()`.
+  - `apps/web/src/app/donor/donate-money/page.tsx`: wired strict NGO selector validation, refresh preservation, and single-flight/idempotent checkout submission to prevent duplicate orders on repeated clicks.
+  - `apps/web/tests/platform.test.ts` & `apps/api/tests/platform.test.ts`: added regression and contract tests covering `Content-Type: application/json`, schema validation, NGO switching, idempotent replay, and physical inventory isolation.
 
 ## Verification Status
-- `npm run typecheck`, `npm run lint`, `npm run test` (**`75/75`**: `33` web + `42` api across `10` Vitest suites), `npm run build` (`56` Next.js routes), and local `next start` HTTP `200` + headless Chrome DOM checks (`1440px` / `390px`) all passed after the final edit.
-- Read-only live AWS API checks (`https://wz34gnbac9.execute-api.ap-south-1.amazonaws.com`): `GET /health` -> `200 ok`, `OPTIONS` CORS preflight for `https://warmbridge-weld.vercel.app` -> valid headers, unauth `/me/memberships` & `/auth/profile-sync` -> `401`. No AWS infra changes needed.
+- `npm run typecheck`, `npm run lint`, `npm run test` (**`77/77`**: `34` web + `43` api across `10` Vitest suites), `npm run build` (`56` Next.js routes), `git diff --check`, and local `/donor/donate-money` `1440px`/`390px` smoke passed after the final code edit.
 
-## Remaining Live Checks (Human Execution)
-1. Confirm Vercel builds and promotes the new `main` commit on `https://warmbridge-weld.vercel.app/`.
-2. Sign in as the bootstrapped `SUPER_ADMIN` -> confirm landing directly on `/admin`, hard refresh (`F5`) & deep-link `/admin/applications` stay signed in, and test Sign Out -> Sign In again.
-3. Have the registered NGO user sign in -> submit NGO application at `/ngo/apply` -> approve in `/admin/applications/[orgId]` -> verify NGO Admin creates an active Collection Centre -> verify NGO eligibility in `/donor/donate-money` and proceed to Razorpay Test Mode testing.
+## Remaining Live Check (Human Execution)
+1. Confirm Vercel deployed the new `main` commit on `https://warmbridge-weld.vercel.app/`.
+2. Open `/donor/donate-money`, select an approved NGO, choose ₹500 (or ₹1–₹50,000), click **Proceed to Secure Checkout (Test Mode)**, and confirm `POST /payments/orders` succeeds and Razorpay Test Checkout modal opens cleanly without `organisationId must be a string.`.
 
 ## Completed
 - **SAM Infrastructure (`infra/template.yaml`, `infra/README.md`):**

@@ -232,11 +232,18 @@ export async function apiRequest<T>(
     });
   }
 
+  const hasContentType = Object.keys(headers).some(
+    (key) => key.toLowerCase() === "content-type"
+  );
+
   try {
     const response = await fetchImpl(resolvedUrl, {
       method,
       headers: {
         Accept: "application/json",
+        ...(body !== undefined && !hasContentType
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...headers
       },
       body,
