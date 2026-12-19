@@ -273,7 +273,12 @@ Resources:
                 - s3:PutObject
                 - s3:GetObject
               Resource: !Sub "${WarmBridgeEvidenceBucket.Arn}/evidence/*"
-            - Sid: StandardSsmSecretRead
+            - Sid: StandardSsmParentPathRead
+              Effect: Allow
+              Action:
+                - ssm:GetParametersByPath
+              Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AppPrefix}/${EnvironmentName}"
+            - Sid: StandardSsmChildParametersRead
               Effect: Allow
               Action:
                 - ssm:GetParametersByPath

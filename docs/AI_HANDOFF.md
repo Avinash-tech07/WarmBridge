@@ -1,8 +1,19 @@
 # AI HANDOFF - WarmBridge
-Updated: 19 Dec 2026 ~13:48 IST; Agent: Antigravity; Phase/task: WB-CLOUD-P2; status: PHASE 2 INFRASTRUCTURE PREPARED LOCALLY (Phase 3 AWS resources & Phase 4+ live integration pending human deployment).
+Updated: 19 Dec 2026 ~14:18 IST; Agent: Antigravity; Phase/task: WB-CLOUD-P3-HOTFIX-01; status: HOTFIX PREPARED & VALIDATED LOCALLY (awaiting human manual SAM changeset update on warmbridge-dev).
 
 ## Goal / acceptance
-Prepare complete AWS SAM infrastructure, least-privilege IAM, zero-extra-cost Standard SSM `SecureString` secrets loading, one-time Cognito-verified `SUPER_ADMIN` bootstrap script, local infrastructure validation tests, and exact 14-step PowerShell deployment runbooks — without deploying or accessing AWS credentials.
+Resolve confirmed live AWS error on `warmbridge-dev` (`CREATE_COMPLETE` at `ef09a49`, live `GET /health` HTTP `500`, CloudWatch `AccessDeniedException: not authorized to perform ssm:GetParametersByPath on resource ...:parameter/warmbridge/production`) without running AWS-mutating commands.
+
+## Completed
+- **SSM IAM Policy Fix ([infra/template.yaml](infra/template.yaml)):** Replaced `StandardSsmSecretRead` (`parameter/${AppPrefix}/${EnvironmentName}/*` only) with two narrowly scoped statements:
+  1. `StandardSsmParentPathRead`: `ssm:GetParametersByPath` on exact requested parent ARN `arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AppPrefix}/${EnvironmentName}`.
+  2. `StandardSsmChildParametersRead`: `ssm:GetParametersByPath` + `ssm:GetParameters` on `parameter/${AppPrefix}/${EnvironmentName}/*`.
+- **Regression Coverage ([apps/api/tests/infra.test.ts](apps/api/tests/infra.test.ts)):** Verifies parent path authorization, separate child parameter statement, and exclusion of `ssm:*` / `Resource: "*"` / unrelated SSM paths.
+
+## Remaining Live Checks (Human Execution Only)
+1. Deploy updated IAM changeset to `warmbridge-dev` in `ap-south-1` (`--no-execute-changeset` -> `describe-change-set` -> `execute-change-set`).
+2. Re-test live `GET /health` -> confirm HTTP `200` and clean CloudWatch logs (no `AccessDeniedException`).
+3. Verify unauthenticated `/me/memberships` fails closed (`401`), inspect DynamoDB/Cognito/S3 resources, configure Standard SSM secrets (`Step 11`), bootstrap `SUPER_ADMIN`, wire Vercel & Razorpay webhook (`Step 12`), and run live E2E checks (`Step 13`).
 
 ## Completed
 - **SAM Infrastructure (`infra/template.yaml`, `infra/README.md`):**

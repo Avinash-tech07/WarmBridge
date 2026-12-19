@@ -92,16 +92,25 @@ describe("WarmBridge AWS SAM infrastructure & secrets readiness (WB-CLOUD-P2)", 
 
   it("scopes Lambda IAM narrowly without DynamoDB Scan, S3 wildcards, or admin policies", () => {
     expect(template).not.toContain('Action: "*"');
+    expect(template).not.toContain("ssm:*");
+    expect(template).not.toContain('Resource: "*"');
     expect(template).not.toContain("dynamodb:Scan");
     expect(template).not.toContain("AdministratorAccess");
     expect(template).toContain("Resource: !GetAtt WarmBridgeApiLogGroup.Arn");
     expect(template).toContain("!Sub \"${WarmBridgeEvidenceBucket.Arn}/evidence/*\"");
+
+    // Verify parent SSM path is explicitly authorized in its own narrow statement
+    expect(template).toContain("Sid: StandardSsmParentPathRead");
     expect(template).toContain(
-      'ssm:GetParametersByPath'
+      'Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AppPrefix}/${EnvironmentName}"'
     );
+    // Verify child parameter path remains separately scoped without unrelated SSM paths
+    expect(template).toContain("Sid: StandardSsmChildParametersRead");
     expect(template).toContain(
-      'parameter/${AppPrefix}/${EnvironmentName}/*'
+      'Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AppPrefix}/${EnvironmentName}/*"'
     );
+    expect(template).not.toContain("Sid: StandardSsmSecretRead");
+    expect(template).not.toMatch(/parameter\/\*\s*$/m);
   });
 
   it("loads Standard SSM SecureString secrets cleanly, preserves explicit overrides, and rejects rzp_live keys", async () => {

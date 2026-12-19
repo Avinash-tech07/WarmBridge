@@ -1,6 +1,6 @@
 # AWS Runbook (`WB-CLOUD-P2` → Phase 3 Human Deployment)
 
-**Status: Phase 2 infrastructure locally prepared (`infra/template.yaml` validated & built locally; zero AWS cloud resources provisioned yet). Do not treat live AWS deployment as executed.**
+**Status (`WB-CLOUD-P3-HOTFIX-01`, 19 Dec 2026): Initial CloudFormation stack `warmbridge-dev` reached `CREATE_COMPLETE` on baseline `ef09a49`, but live `GET /health` returned HTTP `500` due to CloudWatch `AccessDeniedException: not authorized to perform ssm:GetParametersByPath on resource ...:parameter/warmbridge/production`. Hotfix committed locally (`StandardSsmParentPathRead` + `StandardSsmChildParametersRead`); manual SAM changeset update pending human execution.**
 
 ---
 
