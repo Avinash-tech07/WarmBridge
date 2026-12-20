@@ -13,8 +13,20 @@ import { createApp } from "../src/app.js";
 import type { ApiEnv } from "../src/config/env.js";
 import type { AllowedUploadContentType, Role } from "../src/domain/types.js";
 import {
+  BatchGetCommand,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  TransactWriteCommand,
+  type DynamoDBDocumentClient
+} from "@aws-sdk/lib-dynamodb";
+import {
+  organisationGsi1Keys,
+  organisationGsi3Keys,
+  organisationMetaKey,
   orgCreatorOwnershipKey
 } from "../src/lib/dynamodbKeys.js";
+import { DynamoOrganisationRepository } from "../src/repositories/dynamodb.repositories.js";
 import { resolveEffectiveAccountCapabilities } from "../src/middleware/effectiveRole.js";
 import {
   AwsCognitoAccessTokenVerifier,
@@ -910,5 +922,318 @@ describe("Effective Role Capabilities & One-NGO-Per-Account Enforcement", () => 
       .set("X-Organisation-Id", "org-seed-1")
       .send({ decision: "APPROVE" });
     expect(approveVol.status).toBe(409);
+  });
+
+  it("preserves authorized GET /uploads/:uploadId/download for owner post-approval and SUPER_ADMIN while enforcing NGO_EVIDENCE-only presign", async () => {
+    const { app, storage, tokenFor } = await createRoleMatrixHarness();
+    const superAdminToken = tokenFor("super-admin", "super@warmbridge.org");
+    const applicantToken = tokenFor("upload-founder", "upload@ngo.test");
+    const strangerToken = tokenFor("stranger-user", "stranger@ngo.test");
+
+    // Reject unknown upload purpose even for DONOR
+    const badPurpose = await request(app)
+      .post("/uploads/presign")
+      .set("Authorization", `Bearer ${applicantToken}`)
+      .send({
+        purpose: "DELIVERY_PHOTO",
+        contentType: "image/jpeg",
+        sizeBytes: 1024
+      });
+    expect(badPurpose.status).toBe(400);
+
+    // DONOR uploads NGO evidence -> applies -> approved into ACTIVE NGO_ADMIN
+    const presign = await request(app)
+      .post("/uploads/presign")
+      .set("Authorization", `Bearer ${applicantToken}`)
+      .send({
+        purpose: "NGO_EVIDENCE",
+        contentType: "application/pdf",
+        sizeBytes: VALID_PDF_BYTES.length
+      });
+    expect(presign.status).toBe(200);
+    const { uploadId, s3Key } = presign.body.data as {
+      uploadId: string;
+      s3Key: string;
+    };
+    storage.putTestObject(s3Key, "application/pdf", VALID_PDF_BYTES);
+
+    const applyRes = await request(app)
+      .post("/organisations/applications")
+      .set("Authorization", `Bearer ${applicantToken}`)
+      .send({
+        name: "Evidence Check NGO",
+        representative: "Upload Founder",
+        contact: { email: "upload@ngo.test", phone: "+91 9866666666" },
+        address: "10 Upload Way",
+        evidenceKeys: [s3Key]
+      });
+    expect(applyRes.status).toBe(201);
+    const orgId = applyRes.body.data.organisation.organisationId as string;
+
+    const approveRes = await request(app)
+      .post(`/admin/organisations/${orgId}/review`)
+      .set("Authorization", `Bearer ${superAdminToken}`)
+      .send({ decision: "APPROVE" });
+    expect(approveRes.status).toBe(200);
+
+    // Owner (now ACTIVE NGO_ADMIN) and SUPER_ADMIN can still download attached evidence; stranger denied
+    const ownerDl = await request(app)
+      .get(`/uploads/${uploadId}/download`)
+      .set("Authorization", `Bearer ${applicantToken}`);
+    expect(ownerDl.status).toBe(200);
+
+    const superDl = await request(app)
+      .get(`/uploads/${uploadId}/download`)
+      .set("Authorization", `Bearer ${superAdminToken}`);
+    expect(superDl.status).toBe(200);
+
+    const strangerDl = await request(app)
+      .get(`/uploads/${uploadId}/download`)
+      .set("Authorization", `Bearer ${strangerToken}`);
+    expect(strangerDl.status).toBe(403);
+  });
+
+  it("DynamoOrganisationRepository blocks pre-existing legacy PENDING_REVIEW/NEEDS_INFO/APPROVED/SUSPENDED records without ORG_OWNERSHIP, backfills lock, and preserves REJECTED reapplication", async () => {
+    const tableName = "warmbridge-test-table";
+    const items = new Map<string, Record<string, unknown>>();
+    const compositeKey = (pk: string, sk: string) => `${pk}||${sk}`;
+    const conflictErr = () => {
+      const err = new Error("ConditionalCheckFailedException");
+      err.name = "ConditionalCheckFailedException";
+      return err;
+    };
+
+    const fakeDocClient = {
+      async send(command: unknown) {
+        if (command instanceof GetCommand) {
+          const k = command.input.Key as { PK: string; SK: string };
+          const found = items.get(compositeKey(k.PK, k.SK));
+          return { Item: found ? { ...found } : undefined };
+        }
+        if (command instanceof PutCommand) {
+          const item = command.input.Item as Record<string, unknown>;
+          const ck = compositeKey(String(item.PK), String(item.SK));
+          if (
+            command.input.ConditionExpression === "attribute_not_exists(PK)" &&
+            items.has(ck)
+          ) {
+            throw conflictErr();
+          }
+          items.set(ck, { ...item });
+          return {};
+        }
+        if (command instanceof QueryCommand) {
+          const vals = command.input.ExpressionAttributeValues as Record<
+            string,
+            string
+          >;
+          const matched: Record<string, unknown>[] = [];
+          for (const item of items.values()) {
+            if (
+              item.GSI1PK === vals[":pk"] &&
+              String(item.GSI1SK ?? "").startsWith(vals[":prefix"] ?? "")
+            ) {
+              matched.push({ ...item });
+            }
+          }
+          return { Items: matched };
+        }
+        if (command instanceof BatchGetCommand) {
+          const keys = command.input.RequestItems?.[tableName]?.Keys ?? [];
+          const found: Record<string, unknown>[] = [];
+          for (const rawKey of keys) {
+            const item = items.get(
+              compositeKey(String(rawKey.PK), String(rawKey.SK))
+            );
+            if (item) found.push({ ...item });
+          }
+          return { Responses: { [tableName]: found } };
+        }
+        if (command instanceof TransactWriteCommand) {
+          const txItems = command.input.TransactItems ?? [];
+          // Validate conditions first
+          for (const tx of txItems) {
+            if (tx.Put) {
+              const item = tx.Put.Item as Record<string, unknown>;
+              const ck = compositeKey(String(item.PK), String(item.SK));
+              const existing = items.get(ck);
+              if (tx.Put.ConditionExpression === "attribute_not_exists(PK)") {
+                if (existing) throw conflictErr();
+              } else if (
+                tx.Put.ConditionExpression ===
+                "attribute_not_exists(PK) OR #status = :rejected"
+              ) {
+                if (existing && existing.status !== "REJECTED") {
+                  throw conflictErr();
+                }
+              }
+            } else if (tx.Update) {
+              const k = tx.Update.Key as { PK: string; SK: string };
+              const ck = compositeKey(k.PK, k.SK);
+              if (!items.has(ck)) throw conflictErr();
+            }
+          }
+          // Apply mutations
+          for (const tx of txItems) {
+            if (tx.Put) {
+              const item = tx.Put.Item as Record<string, unknown>;
+              items.set(compositeKey(String(item.PK), String(item.SK)), {
+                ...item
+              });
+            } else if (tx.Update) {
+              const k = tx.Update.Key as { PK: string; SK: string };
+              const ck = compositeKey(k.PK, k.SK);
+              const cur = { ...(items.get(ck) ?? {}) };
+              const vals = tx.Update.ExpressionAttributeValues as Record<
+                string,
+                unknown
+              >;
+              if (vals[":nextStatus"]) cur.status = vals[":nextStatus"];
+              if (vals[":gsi3sk"]) cur.GSI3SK = vals[":gsi3sk"];
+              if (vals[":now"]) cur.updatedAt = vals[":now"];
+              items.set(ck, cur);
+            }
+          }
+          return {};
+        }
+        throw new Error(`Unsupported mock Dynamo command`);
+      }
+    } as unknown as DynamoDBDocumentClient;
+
+    const repo = new DynamoOrganisationRepository(fakeDocClient, tableName);
+
+    const seedLegacyOrg = (params: {
+      orgId: string;
+      userId: string;
+      status: "PENDING_REVIEW" | "NEEDS_INFO" | "APPROVED" | "SUSPENDED" | "REJECTED";
+    }) => {
+      const createdAt = "2026-12-01T00:00:00.000Z";
+      items.set(compositeKey(`ORG#${params.orgId}`, "META"), {
+        ...organisationMetaKey(params.orgId),
+        ...organisationGsi1Keys({
+          createdBy: params.userId,
+          createdAt,
+          orgId: params.orgId
+        }),
+        ...organisationGsi3Keys({
+          status: params.status,
+          createdAt,
+          orgId: params.orgId
+        }),
+        organisationId: params.orgId,
+        name: `Legacy ${params.status} NGO`,
+        representative: "Legacy Rep",
+        contact: { email: `${params.userId}@legacy.test`, phone: "+91 9800000000" },
+        address: "Legacy Lane",
+        evidenceKeys: [`evidence/${params.userId}/doc.pdf`],
+        status: params.status,
+        createdBy: params.userId,
+        createdAt,
+        updatedAt: createdAt
+      });
+    };
+
+    const mkAudit = (actorId: string, orgId: string) => ({
+      eventId: `evt-${orgId}`,
+      orgScope: orgId,
+      actorId,
+      action: "ORGANISATION_APPLICATION_SUBMITTED",
+      entityType: "ORGANISATION",
+      entityId: orgId,
+      metadata: {},
+      requestId: `req-${orgId}`,
+      createdAt: "2026-12-20T00:00:00.000Z"
+    });
+
+    // 1. Pre-existing PENDING_REVIEW, NEEDS_INFO, APPROVED, SUSPENDED without ORG_OWNERSHIP must all block 409 & backfill ORG_OWNERSHIP
+    for (const status of [
+      "PENDING_REVIEW",
+      "NEEDS_INFO",
+      "APPROVED",
+      "SUSPENDED"
+    ] as const) {
+      const userId = `legacy-${status.toLowerCase()}`;
+      const existingOrgId = `org-legacy-${status.toLowerCase()}`;
+      seedLegacyOrg({ orgId: existingOrgId, userId, status });
+
+      await expect(
+        repo.createApplicationAtomic({
+          organisation: {
+            organisationId: `org-second-${status.toLowerCase()}`,
+            name: "Second Bypass NGO",
+            representative: "Rep",
+            contact: { email: `${userId}@legacy.test`, phone: "+91 9800000000" },
+            address: "2 Bypass Ave",
+            evidenceKeys: [],
+            status: "PENDING_REVIEW",
+            createdBy: userId,
+            createdAt: "2026-12-20T00:00:00.000Z",
+            updatedAt: "2026-12-20T00:00:00.000Z"
+          },
+          uploadIdsToAttach: [],
+          auditEvent: mkAudit(userId, `org-second-${status.toLowerCase()}`)
+        })
+      ).rejects.toMatchObject({ statusCode: 409 });
+
+      const lockKey = orgCreatorOwnershipKey(userId);
+      expect(items.get(compositeKey(lockKey.PK, lockKey.SK))).toMatchObject({
+        organisationId: existingOrgId,
+        status
+      });
+    }
+
+    // 2. Pre-existing REJECTED NGO without ORG_OWNERSHIP permits valid fresh reapplication
+    seedLegacyOrg({
+      orgId: "org-legacy-rejected",
+      userId: "legacy-rejected-user",
+      status: "REJECTED"
+    });
+    const recreated = await repo.createApplicationAtomic({
+      organisation: {
+        organisationId: "org-reapplied-ok",
+        name: "Valid Reapply NGO",
+        representative: "Rep",
+        contact: { email: "legacy-rejected@test.org", phone: "+91 9800000000" },
+        address: "10 Valid St",
+        evidenceKeys: [],
+        status: "PENDING_REVIEW",
+        createdBy: "legacy-rejected-user",
+        createdAt: "2026-12-20T00:00:00.000Z",
+        updatedAt: "2026-12-20T00:00:00.000Z"
+      },
+      uploadIdsToAttach: [],
+      auditEvent: mkAudit("legacy-rejected-user", "org-reapplied-ok")
+    });
+    expect(recreated.organisationId).toBe("org-reapplied-ok");
+    const reapplyLock = orgCreatorOwnershipKey("legacy-rejected-user");
+    expect(items.get(compositeKey(reapplyLock.PK, reapplyLock.SK))).toMatchObject({
+      organisationId: "org-reapplied-ok",
+      status: "PENDING_REVIEW"
+    });
+
+    // 3. Rejecting a historical duplicate app must NOT erase ORG_OWNERSHIP held by an APPROVED sibling org
+    seedLegacyOrg({
+      orgId: "org-hist-approved",
+      userId: "legacy-dual-hist",
+      status: "APPROVED"
+    });
+    seedLegacyOrg({
+      orgId: "org-hist-pending",
+      userId: "legacy-dual-hist",
+      status: "PENDING_REVIEW"
+    });
+    await repo.reviewApplicationAtomic({
+      organisationId: "org-hist-pending",
+      decision: "REJECT",
+      reviewerId: "super-admin",
+      reason: "Duplicate of approved org",
+      auditEvent: mkAudit("super-admin", "org-hist-pending"),
+      nowIso: "2026-12-20T01:00:00.000Z"
+    });
+    const dualLock = orgCreatorOwnershipKey("legacy-dual-hist");
+    expect(items.get(compositeKey(dualLock.PK, dualLock.SK))).toMatchObject({
+      organisationId: "org-hist-approved",
+      status: "APPROVED"
+    });
   });
 });

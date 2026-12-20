@@ -746,11 +746,40 @@ export class DynamoOrganisationRepository implements OrganisationRepository {
     return res.Item ? mapOrganisationItem(res.Item) : null;
   }
 
+  private formatOwnershipConflictMessage(status: string): string {
+    if (status === "NEEDS_INFO") {
+      return "Your existing NGO application requires updates. Resubmit that application instead of registering a second NGO.";
+    }
+    if (status === "PENDING_REVIEW") {
+      return "You already have an NGO application pending Super Admin review.";
+    }
+    return "This account already owns an NGO. One account may own only one NGO.";
+  }
+
   async createApplicationAtomic(params: {
     organisation: OrganisationRecord;
     uploadIdsToAttach: string[];
     auditEvent: AuditEventRecord;
   }): Promise<OrganisationRecord> {
+    const ownershipKey = orgCreatorOwnershipKey(params.organisation.createdBy);
+    const ownershipRes = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: ownershipKey,
+        ConsistentRead: true
+      })
+    );
+    if (
+      ownershipRes.Item &&
+      String(ownershipRes.Item.status) !== "REJECTED"
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        this.formatOwnershipConflictMessage(String(ownershipRes.Item.status))
+      );
+    }
+
     const existingApps = await this.listByCreator(params.organisation.createdBy);
     const activeOrBlocking = existingApps.find(
       (org) =>
@@ -760,14 +789,29 @@ export class DynamoOrganisationRepository implements OrganisationRepository {
         org.status === "SUSPENDED"
     );
     if (activeOrBlocking) {
+      // Backfill missing ORG_OWNERSHIP lock lazily for pre-existing legacy NGOs.
+      if (!ownershipRes.Item) {
+        try {
+          await this.docClient.send(
+            new PutCommand({
+              TableName: this.tableName,
+              Item: {
+                ...ownershipKey,
+                organisationId: activeOrBlocking.organisationId,
+                status: activeOrBlocking.status,
+                updatedAt: activeOrBlocking.updatedAt
+              },
+              ConditionExpression: "attribute_not_exists(PK)"
+            })
+          );
+        } catch (err) {
+          if (!isTransactionConflict(err)) throw err;
+        }
+      }
       throw new AppError(
         409,
         "CONFLICT",
-        activeOrBlocking.status === "NEEDS_INFO"
-          ? "Your existing NGO application requires updates. Resubmit that application instead of registering a second NGO."
-          : activeOrBlocking.status === "PENDING_REVIEW"
-            ? "You already have an NGO application pending Super Admin review."
-            : "This account already owns an NGO. One account may own only one NGO."
+        this.formatOwnershipConflictMessage(activeOrBlocking.status)
       );
     }
 
@@ -1134,6 +1178,24 @@ export class DynamoOrganisationRepository implements OrganisationRepository {
       orgId: existing.organisationId
     });
 
+    let ownershipLockOrgId = existing.organisationId;
+    let ownershipLockStatus: OrganisationStatus = nextStatus;
+    if (nextStatus === "REJECTED") {
+      const siblingApps = await this.listByCreator(existing.createdBy);
+      const blockingSibling = siblingApps.find(
+        (org) =>
+          org.organisationId !== existing.organisationId &&
+          (org.status === "PENDING_REVIEW" ||
+            org.status === "NEEDS_INFO" ||
+            org.status === "APPROVED" ||
+            org.status === "SUSPENDED")
+      );
+      if (blockingSibling) {
+        ownershipLockOrgId = blockingSibling.organisationId;
+        ownershipLockStatus = blockingSibling.status;
+      }
+    }
+
     const transactItems: NonNullable<
       ConstructorParameters<typeof TransactWriteCommand>[0]["TransactItems"]
     > = [
@@ -1167,8 +1229,8 @@ export class DynamoOrganisationRepository implements OrganisationRepository {
           TableName: this.tableName,
           Item: {
             ...orgCreatorOwnershipKey(existing.createdBy),
-            organisationId: existing.organisationId,
-            status: nextStatus,
+            organisationId: ownershipLockOrgId,
+            status: ownershipLockStatus,
             updatedAt: params.nowIso
           }
         }
