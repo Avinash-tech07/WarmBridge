@@ -23,12 +23,42 @@ export interface HealthCheckResult {
   requestId: string | null;
 }
 
+export type AddressValidationStatus =
+  | "PROVIDER_MATCHED"
+  | "APPROXIMATE"
+  | "MANUAL_UNVERIFIED";
+
+export interface GeoAddress {
+  formattedAddress: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  landmark?: string;
+  locality?: string;
+  city?: string;
+  district?: string;
+  state?: string;
+  postalCode?: string;
+  countryCode: string;
+  latitude?: number;
+  longitude?: number;
+  provider?: "AWS_LOCATION_PLACES_V2";
+  providerPlaceId?: string;
+  accuracy?: string;
+  validationStatus: AddressValidationStatus;
+  confirmedByUserAt?: string;
+  geocodedAt?: string;
+}
+
 export interface UserProfile {
   userId: string;
   email: string;
   emailVerified: boolean;
   name: string;
   phone: string | null;
+  phoneVerified?: boolean;
+  hasAvatar?: boolean;
+  address?: GeoAddress | null;
+  version?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -366,7 +396,12 @@ export async function syncUserProfile(
   accessToken: string,
   fallback: { name?: string; phone?: string } = {},
   options: Omit<ApiRequestOptions, "method" | "body"> = {}
-): Promise<{ user: UserProfile; requestId: string | null }> {
+): Promise<{
+  user: UserProfile;
+  avatarUrl: string | null;
+  avatarExpiresAt: string | null;
+  requestId: string | null;
+}> {
   const verifiedToken = assertAccessTokenJwt(accessToken);
   const sanitizedBody: Record<string, string> = {};
   if (fallback.name?.trim()) {
@@ -403,6 +438,12 @@ export async function syncUserProfile(
 
   return {
     user: result.data.user as unknown as UserProfile,
+    avatarUrl:
+      typeof result.data.avatarUrl === "string" ? result.data.avatarUrl : null,
+    avatarExpiresAt:
+      typeof result.data.avatarExpiresAt === "string"
+        ? result.data.avatarExpiresAt
+        : null,
     requestId: result.requestId
   };
 }

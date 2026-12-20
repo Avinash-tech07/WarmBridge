@@ -1,7 +1,12 @@
+"use client";
+
 import type * as React from "react";
+import Link from "next/link";
 import { Menu, ShieldCheck } from "lucide-react";
+import { useOptionalAuthSession } from "@/components/auth/auth-session-provider";
 import { Button } from "@/components/ui/button";
 import { ICON_SIZES } from "@/components/shared/icon";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { cn } from "@/lib/utils";
 
 interface AppHeaderProps {
@@ -21,6 +26,13 @@ export function AppHeader({
   maxWidthClass,
   className
 }: AppHeaderProps) {
+  const sharedAuth = useOptionalAuthSession();
+  const authState = sharedAuth?.state;
+  const authenticatedUser =
+    authState?.status === "authenticated" ? authState.user : null;
+  const authenticatedAvatarUrl =
+    authState?.status === "authenticated" ? authState.avatarUrl : null;
+
   return (
     <header
       className={cn(
@@ -62,9 +74,25 @@ export function AppHeader({
             </span>
           </div>
         </div>
-        {rightSlot ? (
-          <div className="flex items-center gap-wb-md">{rightSlot}</div>
-        ) : null}
+        <div className="flex items-center gap-wb-md">
+          {rightSlot}
+          {authenticatedUser ? (
+            <Link
+              href="/profile"
+              className="flex items-center gap-wb-sm rounded-btn border border-light-border bg-light-surface px-wb-sm py-wb-xs text-label-sm text-light-on-surface transition-colors duration-150 ease-out hover:border-primary-blue hover:bg-primary-tint/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue"
+            >
+              <UserAvatar
+                size="sm"
+                name={authenticatedUser.name}
+                email={authenticatedUser.email}
+                avatarUrl={authenticatedAvatarUrl}
+              />
+              <span className="hidden max-w-[140px] truncate sm:inline">
+                {authenticatedUser.name}
+              </span>
+            </Link>
+          ) : null}
+        </div>
       </div>
     </header>
   );

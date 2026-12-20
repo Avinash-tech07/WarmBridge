@@ -9,7 +9,7 @@
 - **Pagination:** List endpoints accept `?limit=20&cursor=<opaqueBase64>` (`1 <= limit <= 100`, default `20`) and optional `?status=...` filter; return `{ data: { items: [...], nextCursor: string | null } }`.
 - **Success Envelope:** `200 OK` (reads/actions) or `201 Created` (creates): `{ data: ... }`.
 - **Error Envelope:** `{ error: { code, message, requestId, details? } }`.
-  - Status & Codes: `400 VALIDATION_ERROR` / `OTP_INVALID` / `OTP_EXPIRED`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` / `STOCK_INSUFFICIENT` / `IDEMPOTENCY_CONFLICT` / `OTP_NOT_REQUESTED` / `OTP_ALREADY_ACTIVE`, `429 RATE_LIMITED` / `OTP_LOCKED`, `500 INTERNAL_ERROR`.
+  - Status & Codes: `400 VALIDATION_ERROR` / `OTP_INVALID` / `OTP_EXPIRED`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` / `STOCK_INSUFFICIENT` / `IDEMPOTENCY_CONFLICT` / `OTP_NOT_REQUESTED` / `OTP_ALREADY_ACTIVE`, `429 RATE_LIMITED` / `OTP_LOCKED`, `500 INTERNAL_ERROR`, `502 LOCATION_PROVIDER_ERROR`, `503 LOCATION_PROVIDER_UNCONFIGURED`.
 - **Identifiers & Quantities:** All IDs are opaque strings. Quantities are integers `> 0` (`acceptedQty`/`rejectedQty` may be `0` provided `acceptedQty + rejectedQty === receivedQty > 0`). Primary MVP category: `"blankets"`.
 
 ## P0 Endpoints
@@ -18,10 +18,18 @@
 | Method & Path | Input (Body / Query) → Response `data` | Authorization |
 |---|---|---|
 | `GET /health` | none → `{ status: "ok", timestamp }` | Public (no internal secrets/details) |
-| `POST /auth/profile-sync` | `{}` (attributes read from Cognito `GetUser`, optional fallback `{ name?, phone? }`) → `{ user }` | Authenticated |
+| `POST /auth/profile-sync` | `{}` (attributes read from Cognito `GetUser`, optional fallback `{ name?, phone? }`) → `{ user, avatarUrl, avatarExpiresAt }` (preserves existing profile edits) | Authenticated (all 6 roles) |
 | `GET /me/memberships` | none → `{ items: Membership[] }` | Authenticated (own memberships across orgs) |
+| `GET /me/profile` | none → `{ user, avatarUrl, avatarExpiresAt }` (`hasAvatar: boolean`, omits raw `avatarKey`) | Authenticated (all 6 roles; own profile only) |
+| `PATCH /me/profile` | `{ name?, phone?, address?, placeProofToken?, expectedVersion? }` → `{ user, avatarUrl, avatarExpiresAt }` (`403` on protected role/email/identity fields; `409` on version conflict) | Authenticated (all 6 roles; own profile only) |
+| `POST /me/avatar/presign` | `{ contentType: "image/jpeg"\|"image/png"\|"image/webp", sizeBytes: 1..3145728 }` → `{ uploadId, s3Key, uploadUrl, expiresAt }` (`profile-avatars/<userId>/...`) | Authenticated (all 6 roles; own avatar only) |
+| `POST /me/avatar/confirm` | `{ uploadId }` → `{ user, avatarUrl, avatarExpiresAt }` (validates owner, `<=3 MB`, Content-Type, & JPEG/PNG/WebP magic bytes; cleans up prior avatar) | Authenticated (all 6 roles; own upload only) |
+| `DELETE /me/avatar` | none → `{ user, avatarUrl: null, avatarExpiresAt: null }` (clears DynamoDB key & deletes S3 object) | Authenticated (all 6 roles; own avatar only) |
+| `GET /me/avatar` | none → `{ avatarUrl, expiresAt }` | Authenticated (all 6 roles; own avatar only) |
+| `GET /locations/suggestions` | `?q=<3..200 chars>` → `{ items: AddressSuggestion[] }` (`5` max, India `IND` Places V2, `30 req/min` user rate limit + 60s cache) | Authenticated (all 6 roles) |
+| `POST /locations/resolve` | `{ placeId }` → `{ address: GeoAddress, placeType, approximateReason?, placeProofToken }` (uses `GetPlace` with `IntendedUse: "Storage"`) | Authenticated (all 6 roles) |
 | `POST /uploads/presign` | `{ purpose: "NGO_EVIDENCE", contentType: "image/jpeg"\|"image/png"\|"application/pdf", sizeBytes: 1..5242880 }` → `{ uploadId, s3Key, uploadUrl, expiresAt }` | Authenticated effective `DONOR` (zero `ACTIVE` specialized roles; returns `403 FORBIDDEN` for specialized accounts) |
-| `GET /uploads/:uploadId/download` | none → `{ downloadUrl, expiresAt }` | Owning uploader (`APPLICANT`) or `SUPER_ADMIN` |
+| `GET /uploads/:uploadId/download` | none → `{ downloadUrl, expiresAt }` | Owning uploader (`PROFILE_AVATAR` or `NGO_EVIDENCE`), or `SUPER_ADMIN` (`NGO_EVIDENCE` only — avatars remain owner-only) |
 
 ### NGO Onboarding & Platform Review
 | Method & Path | Input → Response `data` | Authorization |

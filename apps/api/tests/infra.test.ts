@@ -29,7 +29,8 @@ describe("WarmBridge AWS SAM infrastructure & secrets readiness (WB-CLOUD-P2)", 
       "COGNITO_CLIENT_ID",
       "DYNAMODB_TABLE_NAME",
       "UPLOAD_BUCKET_NAME",
-      "SSM_PARAM_PREFIX"
+      "SSM_PARAM_PREFIX",
+      "LOCATION_PLACES_ENABLED"
     ]) {
       expect(template).toContain(`${key}:`);
     }
@@ -98,6 +99,14 @@ describe("WarmBridge AWS SAM infrastructure & secrets readiness (WB-CLOUD-P2)", 
     expect(template).not.toContain("AdministratorAccess");
     expect(template).toContain("Resource: !GetAtt WarmBridgeApiLogGroup.Arn");
     expect(template).toContain("!Sub \"${WarmBridgeEvidenceBucket.Arn}/evidence/*\"");
+    expect(template).toContain("Sid: ProfileAvatarBucketPrefixAccess");
+    expect(template).toContain("!Sub \"${WarmBridgeEvidenceBucket.Arn}/profile-avatars/*\"");
+    expect(template).toContain("Sid: GeoPlacesAddressAccess");
+    expect(template).toContain("geo-places:Autocomplete");
+    expect(template).toContain("geo-places:GetPlace");
+    expect(template).toContain(
+      'Resource: !Sub "arn:${AWS::Partition}:geo-places:${AWS::Region}::provider/default"'
+    );
 
     // Verify parent SSM path is explicitly authorized in its own narrow statement
     expect(template).toContain("Sid: StandardSsmParentPathRead");

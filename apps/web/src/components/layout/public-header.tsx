@@ -3,10 +3,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  X
+} from "lucide-react";
 import { useOptionalAuthSession } from "@/components/auth/auth-session-provider";
 import { PublicPageContainer } from "@/components/layout/containers";
 import { ICON_SIZES } from "@/components/shared/icon";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { clearSession, resolveDefaultPostLoginRoute } from "@/lib/session";
 import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
@@ -151,6 +158,34 @@ export function PublicHeader() {
                 </Link>
               ) : null}
               <Link
+                href="/profile"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "compact" }),
+                  "gap-wb-xs"
+                )}
+              >
+                <UserAvatar
+                  size="sm"
+                  className="h-6 w-6 text-[10px]"
+                  name={
+                    sharedAuth?.state.status === "authenticated"
+                      ? sharedAuth.state.user.name
+                      : undefined
+                  }
+                  email={
+                    sharedAuth?.state.status === "authenticated"
+                      ? sharedAuth.state.user.email
+                      : undefined
+                  }
+                  avatarUrl={
+                    sharedAuth?.state.status === "authenticated"
+                      ? sharedAuth.state.avatarUrl
+                      : null
+                  }
+                />
+                <span>My Profile</span>
+              </Link>
+              <Link
                 href={dashboardHref}
                 className={cn(
                   buttonVariants({ variant: "default", size: "default" }),
@@ -251,6 +286,16 @@ export function PublicHeader() {
           ))}
           {isLoadingSession ? null : isAuthenticated ? (
             <>
+              <Link
+                href="/profile"
+                onClick={() => setMenuOpen(false)}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "default" }),
+                  "w-full gap-wb-sm"
+                )}
+              >
+                <span>My Profile</span>
+              </Link>
               <Link
                 href={dashboardHref}
                 onClick={() => setMenuOpen(false)}

@@ -72,6 +72,7 @@ import type {
   ShelterRepository,
   ShelterRequestMutationResult,
   ShelterRequestRepository,
+  UpdateUserProfileInput,
   UploadRepository,
   UpsertUserProfileInput,
   UserRepository,
@@ -105,14 +106,63 @@ export class InMemoryUserRepository implements UserRepository {
       userId: input.userId,
       email: input.email,
       emailVerified: input.emailVerified,
-      name: input.name,
-      phone: input.phone,
+      name: existing?.name || input.name,
+      phone: existing ? existing.phone : input.phone,
+      phoneVerified: existing?.phoneVerified ?? false,
+      avatarKey: existing?.avatarKey ?? null,
+      address: existing?.address ? { ...existing.address } : null,
+      version: existing?.version ?? 1,
       createdAt: existing ? existing.createdAt : input.nowIso,
       updatedAt: input.nowIso
     };
 
     this.usersByKey.set(key, { ...record });
     return { ...record };
+  }
+
+  async updateProfile(input: UpdateUserProfileInput): Promise<UserProfile> {
+    const key = `USER#${input.userId}#PROFILE`;
+    const existing = this.usersByKey.get(key);
+    if (!existing) {
+      throw new AppError(404, "NOT_FOUND", "User profile was not found.");
+    }
+    const currentVersion = existing.version ?? 1;
+    if (
+      input.expectedVersion !== undefined &&
+      currentVersion !== input.expectedVersion
+    ) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Profile was modified concurrently. Refresh and save your changes again."
+      );
+    }
+
+    const updated: UserProfile = {
+      ...existing,
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(input.phoneVerified !== undefined
+        ? { phoneVerified: input.phoneVerified }
+        : {}),
+      ...(input.avatarKey !== undefined
+        ? { avatarKey: input.avatarKey }
+        : {}),
+      ...(input.address !== undefined
+        ? { address: input.address ? { ...input.address } : null }
+        : {}),
+      version: currentVersion + 1,
+      updatedAt: input.nowIso
+    };
+
+    this.usersByKey.set(key, {
+      ...updated,
+      ...(updated.address ? { address: { ...updated.address } } : {})
+    });
+    return {
+      ...updated,
+      ...(updated.address ? { address: { ...updated.address } } : {})
+    };
   }
 }
 

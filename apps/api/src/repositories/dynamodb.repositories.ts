@@ -9,8 +9,10 @@ import {
   UpdateCommand
 } from "@aws-sdk/lib-dynamodb";
 import type {
+  AddressValidationStatus,
   AllocationRecord,
   AllocationStatus,
+  AllowedAvatarContentType,
   AllowedUploadContentType,
   AuditEventRecord,
   CentreRecord,
@@ -19,6 +21,7 @@ import type {
   DonationCategory,
   DonationRecord,
   DonationStatus,
+  GeoAddress,
   IdempotencyRecord,
   InventoryBalanceRecord,
   InventoryMovementRecord,
@@ -130,6 +133,7 @@ import type {
   ShelterRepository,
   ShelterRequestMutationResult,
   ShelterRequestRepository,
+  UpdateUserProfileInput,
   UploadRepository,
   UpsertUserProfileInput,
   UserRepository,
@@ -163,6 +167,41 @@ function buildAuditPutItem(
   };
 }
 
+function mapGeoAddress(raw: unknown): GeoAddress | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.formattedAddress !== "string" || typeof obj.countryCode !== "string") {
+    return null;
+  }
+  const status = String(obj.validationStatus ?? "MANUAL_UNVERIFIED") as AddressValidationStatus;
+  return {
+    formattedAddress: obj.formattedAddress,
+    ...(typeof obj.addressLine1 === "string" ? { addressLine1: obj.addressLine1 } : {}),
+    ...(typeof obj.addressLine2 === "string" ? { addressLine2: obj.addressLine2 } : {}),
+    ...(typeof obj.landmark === "string" ? { landmark: obj.landmark } : {}),
+    ...(typeof obj.locality === "string" ? { locality: obj.locality } : {}),
+    ...(typeof obj.city === "string" ? { city: obj.city } : {}),
+    ...(typeof obj.district === "string" ? { district: obj.district } : {}),
+    ...(typeof obj.state === "string" ? { state: obj.state } : {}),
+    ...(typeof obj.postalCode === "string" ? { postalCode: obj.postalCode } : {}),
+    countryCode: obj.countryCode,
+    ...(typeof obj.latitude === "number" ? { latitude: obj.latitude } : {}),
+    ...(typeof obj.longitude === "number" ? { longitude: obj.longitude } : {}),
+    ...(obj.provider === "AWS_LOCATION_PLACES_V2"
+      ? { provider: "AWS_LOCATION_PLACES_V2" as const }
+      : {}),
+    ...(typeof obj.providerPlaceId === "string"
+      ? { providerPlaceId: obj.providerPlaceId }
+      : {}),
+    ...(typeof obj.accuracy === "string" ? { accuracy: obj.accuracy } : {}),
+    validationStatus: status,
+    ...(typeof obj.confirmedByUserAt === "string"
+      ? { confirmedByUserAt: obj.confirmedByUserAt }
+      : {}),
+    ...(typeof obj.geocodedAt === "string" ? { geocodedAt: obj.geocodedAt } : {})
+  };
+}
+
 function mapUserItem(item: Record<string, unknown>): UserProfile {
   return {
     userId: String(item.userId),
@@ -170,6 +209,10 @@ function mapUserItem(item: Record<string, unknown>): UserProfile {
     emailVerified: Boolean(item.emailVerified),
     name: String(item.name),
     phone: typeof item.phone === "string" ? item.phone : null,
+    phoneVerified: typeof item.phoneVerified === "boolean" ? item.phoneVerified : false,
+    avatarKey: typeof item.avatarKey === "string" ? item.avatarKey : null,
+    address: mapGeoAddress(item.address),
+    version: typeof item.version === "number" ? item.version : 1,
     createdAt: String(item.createdAt),
     updatedAt: String(item.updatedAt)
   };
@@ -253,7 +296,9 @@ function mapUploadItem(item: Record<string, unknown>): UploadRecord {
     uploadId: String(item.uploadId),
     userId: String(item.userId),
     s3Key: String(item.s3Key),
-    contentType: String(item.contentType) as AllowedUploadContentType,
+    contentType: String(item.contentType) as
+      | AllowedUploadContentType
+      | AllowedAvatarContentType,
     sizeBytes: Number(item.sizeBytes),
     purpose: String(item.purpose) as UploadPurpose,
     status: String(item.status) as UploadStatus,
@@ -394,13 +439,14 @@ export class DynamoUserRepository implements UserRepository {
         TableName: this.tableName,
         Key: userProfileKey(input.userId),
         UpdateExpression:
-          "SET #userId = :userId, #email = :email, #emailVerified = :emailVerified, #name = :name, #phone = :phone, #updatedAt = :now, #createdAt = if_not_exists(#createdAt, :now)",
+          "SET #userId = :userId, #email = :email, #emailVerified = :emailVerified, #name = if_not_exists(#name, :name), #phone = if_not_exists(#phone, :phone), #version = if_not_exists(#version, :one), #updatedAt = :now, #createdAt = if_not_exists(#createdAt, :now)",
         ExpressionAttributeNames: {
           "#userId": "userId",
           "#email": "email",
           "#emailVerified": "emailVerified",
           "#name": "name",
           "#phone": "phone",
+          "#version": "version",
           "#updatedAt": "updatedAt",
           "#createdAt": "createdAt"
         },
@@ -410,6 +456,7 @@ export class DynamoUserRepository implements UserRepository {
           ":emailVerified": input.emailVerified,
           ":name": input.name,
           ":phone": input.phone,
+          ":one": 1,
           ":now": input.nowIso
         },
         ReturnValues: "ALL_NEW"
@@ -425,6 +472,102 @@ export class DynamoUserRepository implements UserRepository {
     }
 
     return mapUserItem(res.Attributes);
+  }
+
+  async updateProfile(input: UpdateUserProfileInput): Promise<UserProfile> {
+    const setClauses: string[] = [
+      "#updatedAt = :now",
+      "#version = if_not_exists(#version, :zero) + :one"
+    ];
+    const removeClauses: string[] = [];
+    const names: Record<string, string> = {
+      "#updatedAt": "updatedAt",
+      "#version": "version"
+    };
+    const values: Record<string, unknown> = {
+      ":now": input.nowIso,
+      ":zero": 0,
+      ":one": 1
+    };
+
+    if (input.name !== undefined) {
+      names["#name"] = "name";
+      values[":name"] = input.name;
+      setClauses.push("#name = :name");
+    }
+    if (input.phone !== undefined) {
+      names["#phone"] = "phone";
+      values[":phone"] = input.phone;
+      setClauses.push("#phone = :phone");
+    }
+    if (input.phoneVerified !== undefined) {
+      names["#phoneVerified"] = "phoneVerified";
+      values[":phoneVerified"] = input.phoneVerified;
+      setClauses.push("#phoneVerified = :phoneVerified");
+    }
+    if (input.avatarKey !== undefined) {
+      names["#avatarKey"] = "avatarKey";
+      if (input.avatarKey === null) {
+        removeClauses.push("#avatarKey");
+      } else {
+        values[":avatarKey"] = input.avatarKey;
+        setClauses.push("#avatarKey = :avatarKey");
+      }
+    }
+    if (input.address !== undefined) {
+      names["#address"] = "address";
+      if (input.address === null) {
+        removeClauses.push("#address");
+      } else {
+        values[":address"] = input.address;
+        setClauses.push("#address = :address");
+      }
+    }
+
+    const updateParts: string[] = [`SET ${setClauses.join(", ")}`];
+    if (removeClauses.length > 0) {
+      updateParts.push(`REMOVE ${removeClauses.join(", ")}`);
+    }
+
+    let condition = "attribute_exists(PK)";
+    if (input.expectedVersion !== undefined) {
+      condition =
+        input.expectedVersion === 1
+          ? "attribute_exists(PK) AND (attribute_not_exists(#version) OR #version = :expectedVersion)"
+          : "attribute_exists(PK) AND #version = :expectedVersion";
+      values[":expectedVersion"] = input.expectedVersion;
+    }
+
+    try {
+      const res = await this.docClient.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: userProfileKey(input.userId),
+          ConditionExpression: condition,
+          UpdateExpression: updateParts.join(" "),
+          ExpressionAttributeNames: names,
+          ExpressionAttributeValues: values,
+          ReturnValues: "ALL_NEW"
+        })
+      );
+      if (!res.Attributes) {
+        throw new AppError(404, "NOT_FOUND", "User profile was not found.");
+      }
+      return mapUserItem(res.Attributes);
+    } catch (error) {
+      if (isTransactionConflict(error)) {
+        const current = await this.getById(input.userId);
+        if (!current) {
+          throw new AppError(404, "NOT_FOUND", "User profile was not found.");
+        }
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Profile was modified concurrently. Refresh and save your changes again."
+        );
+      }
+      throw error;
+    }
   }
 }
 
@@ -6162,7 +6305,7 @@ function unconfiguredPersistenceError(): never {
 export function createUnconfiguredRepositories(): ApiRepositories {
   const fail = unconfiguredPersistenceError;
   return {
-    users: { getById: fail, upsertFromCognito: fail },
+    users: { getById: fail, upsertFromCognito: fail, updateProfile: fail },
     memberships: {
       listByUserId: fail,
       getAuthoritativeMembership: fail,

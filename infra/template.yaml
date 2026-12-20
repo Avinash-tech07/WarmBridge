@@ -246,6 +246,7 @@ Resources:
           DYNAMODB_TABLE_NAME: !Ref WarmBridgeTable
           UPLOAD_BUCKET_NAME: !Ref WarmBridgeEvidenceBucket
           SSM_PARAM_PREFIX: !Sub "/${AppPrefix}/${EnvironmentName}"
+          LOCATION_PLACES_ENABLED: "true"
       Policies:
         - Statement:
             - Sid: WriteToWarmBridgeApiLogGroup
@@ -273,6 +274,19 @@ Resources:
                 - s3:PutObject
                 - s3:GetObject
               Resource: !Sub "${WarmBridgeEvidenceBucket.Arn}/evidence/*"
+            - Sid: ProfileAvatarBucketPrefixAccess
+              Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+                - s3:DeleteObject
+              Resource: !Sub "${WarmBridgeEvidenceBucket.Arn}/profile-avatars/*"
+            - Sid: GeoPlacesAddressAccess
+              Effect: Allow
+              Action:
+                - geo-places:Autocomplete
+                - geo-places:GetPlace
+              Resource: !Sub "arn:${AWS::Partition}:geo-places:${AWS::Region}::provider/default"
             - Sid: StandardSsmParentPathRead
               Effect: Allow
               Action:

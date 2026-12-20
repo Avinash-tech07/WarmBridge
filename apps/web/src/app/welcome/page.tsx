@@ -14,7 +14,8 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-  Truck
+  Truck,
+  UserCircle
 } from "lucide-react";
 import {
   useAuthenticatedSession
@@ -173,6 +174,18 @@ export default function WelcomePage() {
                       ? `Your active ${caps.activeSpecializedRoles.map(formatRoleDisplayName).join(", ")} role is ready. Open your assigned workspace below.`
                       : "Your identity is active with default Donor permissions."}
               </p>
+              <div className="pt-wb-xs flex flex-wrap items-center gap-wb-sm">
+                <Link
+                  href="/profile"
+                  className={buttonVariants({
+                    variant: "outline",
+                    size: "action"
+                  })}
+                >
+                  <UserCircle size={ICON_SIZES.ui} aria-hidden="true" />
+                  <span>My Profile</span>
+                </Link>
+              </div>
             </div>
 
             {activeNgoAdmins.length > 0 ? (

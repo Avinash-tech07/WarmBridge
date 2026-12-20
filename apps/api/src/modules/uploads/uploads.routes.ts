@@ -177,7 +177,7 @@ export function createUploadsRouter(deps: {
 
         const isOwner = record.userId === auth.userId;
         let isSuperAdmin = false;
-        if (!isOwner) {
+        if (!isOwner && record.purpose === "NGO_EVIDENCE") {
           const superAdminMembership =
             await deps.membershipRepo.getAuthoritativeMembership({
               organisationId: PLATFORM_ORGANISATION_ID,

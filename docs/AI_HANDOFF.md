@@ -1,7 +1,36 @@
 # AI HANDOFF - WarmBridge
-Updated: 20 Dec 2026 ~13:45 IST; Agent: Antigravity; Phase/task: WB-ROLE-RBAC-UX-01 (Improvement 01/11); status: LOCAL COMMIT COMPLETE (awaiting human review before push, manual SAM backend deploy, and Vercel rollout).
+Updated: 20 Dec 2026 ~15:05 IST; Agent: Antigravity; Phase/task: WB-PROFILE-ADDRESS-01 (Improvement 02/11); status: LOCAL COMMIT COMPLETE (awaiting human review before push, manual SAM backend deploy, and Vercel rollout).
 
 ## Goal / acceptance
+Implement a complete, Stitch-designed editable **My Profile** (`/profile`) experience shared across all six WarmBridge roles (`DONOR`, `SUPER_ADMIN`, `NGO_ADMIN`, `CENTRE_MANAGER`, `SHELTER_MANAGER`, `VOLUNTEER`) with private S3 profile photos (`profile-avatars/<userId>/*`, <=3 MB, JPEG/PNG/WebP), E.164 normalized phone (`libphonenumber-js`) & Unicode names, optimistic-locked DynamoDB updates preserving edits across Cognito re-syncs, and reusable **Amazon Location Service Places V2** (`ap-south-1`, `IntendedUse: "Storage"`) India address autocomplete (`PROVIDER_MATCHED` | `APPROXIMATE` | `MANUAL_UNVERIFIED`) ready for Improvement #3 map features.
+
+## Summary of Fixes (`WB-PROFILE-ADDRESS-01`)
+- **Infrastructure & Dependencies:**
+  - Added `@aws-sdk/client-geo-places` and `libphonenumber-js` to `@warmbridge/api` (`0` production vulnerabilities).
+  - Updated `infra/template.yaml` with `LOCATION_PLACES_ENABLED: "true"`, `ProfileAvatarBucketPrefixAccess` (`s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `${WarmBridgeEvidenceBucket.Arn}/profile-avatars/*`), and `GeoPlacesAddressAccess` (`geo-places:Autocomplete`, `geo-places:GetPlace` on `arn:${AWS::Partition}:geo-places:${AWS::Region}::provider/default`). Added assertions in `apps/api/tests/infra.test.ts` and config docs in `apps/api/src/config/env.ts` / `.env.example`.
+- **Stitch UI & Frontend (`apps/web`):**
+  - Created Desktop (`1440px`) and Mobile (`390px`) blueprints via Google Stitch MCP in `design-references/profile/` and registered Screen Group `53` in `design-references/INDEX.md`.
+  - Built `/profile` (`app/profile/page.tsx`, `components/profile/profile-workspace.tsx`), reusable `VerifiedAddressSelector` (`components/location/verified-address-selector.tsx`), `UserAvatar` (`components/shared/user-avatar.tsx`), `SidebarFooterActions` (`components/layout/sidebar-footer-actions.tsx`), `lib/profile-api.ts`, and integrated `My Profile` + live avatar updates into `AppHeader`, `WorkspaceTopBar`, `PublicHeader`, `/welcome`, `/workspaces`, `AuthSessionProvider` (`updateCachedSessionProfile`), and all 6 role sidebars.
+- **Backend (`apps/api`):**
+  - Extended `UserProfile` (`phoneVerified`, `avatarKey`, `address`, `version`) and `GeoAddress` in `domain/types.ts`, fixed `upsertFromCognito` attribute preservation (`if_not_exists`) & `updateProfile` optimistic concurrency (`expectedVersion` `409` + `REMOVE` for clears) in `dynamodb.repositories.ts` and `inMemory.repositories.ts`.
+  - Added `GET/PATCH /me/profile`, `POST /me/avatar/presign|confirm`, `GET/DELETE /me/avatar` (`modules/profile/profile.routes.ts`), `WebP` magic-byte validation & S3 delete cleanup (`modules/uploads/s3Storage.ts`, restricting `/uploads/:uploadId/download` avatars to owner-only), and `GET /locations/suggestions` (`30 req/min` user rate limit, 60s cache, `503` fail-closed when unconfigured) + `POST /locations/resolve` (`modules/locations/locations.routes.ts`, `geoPlacesProvider.ts` using HMAC `placeProofToken` backed by existing `/warmbridge/production/otp-hmac-secret`).
+- **Verification (20 Dec 2026):** `npm run typecheck` **PASS**, `npm run lint` **PASS** (0 warnings), `npm run test` **PASS** (**`98/98`**: `41/41` web incl. 6-role Chrome CDP E2E for `/profile`, avatar upload/reload/removal, keyboard autocomplete, manual toggle & `1440px`/`390px` responsive overflow + `57/57` API across `12` Vitest suites), `npm run build` **PASS** (`57` Next.js routes + API), `sam validate --lint` **PASS**, `sam build` **PASS**, `git diff --check` **PASS**.
+
+## AWS Deployment Requirement (Human Execution Required — Deploy Backend First)
+**YES — AWS SAM CloudFormation changeset deployment (`WarmBridgeApiFunction` IAM + env + code) IS REQUIRED BEFORE relying on the updated Vercel frontend.**
+- **IAM & Free Plan Cost Notes:** Deploying adds `ProfileAvatarBucketPrefixAccess`, `GeoPlacesAddressAccess`, and `LOCATION_PLACES_ENABLED=true`. `GetPlace` uses `IntendedUse: "Storage"` (mandatory AWS compliance for storing coordinates in DynamoDB) and `Autocomplete` uses `IntendedUse: "SingleUse"` with a `30 req/min` per-user limit & 60s cache to stay within promotional/Free Plan budgets. No new DynamoDB GSIs, Cognito changes, or manual SSM parameters are required (`placeProofToken` reuses existing `/warmbridge/production/otp-hmac-secret`).
+1. Deploy backend first (inspect changeset before approving):
+   ```powershell
+   $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
+   sam build --template-file infra/template.yaml --build-dir .aws-sam/build
+   sam deploy --template-file .aws-sam/build/template.yaml --stack-name warmbridge-dev --region ap-south-1 --resolve-s3 --capabilities CAPABILITY_IAM --no-execute-changeset
+   ```
+2. Verify changeset updates only `WarmBridgeApiFunction` + its execution role (`ProfileAvatarBucketPrefixAccess` + `GeoPlacesAddressAccess`), then execute manually.
+3. Push local commits to `origin/main` so Vercel deploys the matching frontend (`https://warmbridge-weld.vercel.app/`), and run live UAT across all 6 roles on `/profile` (avatar upload/reload, AWS Location Places V2 Indian address lookup & save, manual fallback, and private PII check against `/public/centres`).
+
+---
+
+## Previous Handoff Snapshot (`WB-ROLE-RBAC-UX-01` — Improvement 01/11)
 Eliminate role confusion and authorization loopholes across all six WarmBridge roles (`DONOR`, `SUPER_ADMIN`, `NGO_ADMIN`, `CENTRE_MANAGER`, `SHELTER_MANAGER`, `VOLUNTEER`) by enforcing centralized `effectiveAccountRole` capability resolution (active specialized roles override default/legacy `DONOR` fallback) and atomic **One-NGO-Per-Account** ownership (`USER#<userId>` / `ORG_OWNERSHIP`) across frontend UI, backend Express API, and DynamoDB repositories, while preserving multi-centre and multi-shelter management within one approved NGO.
 
 ## Summary of Fixes (`WB-ROLE-RBAC-UX-01`)

@@ -1,10 +1,10 @@
 # WarmBridge Design References Index
 
 - **Design system:** [warmbridge_design_system.md](design-system/warmbridge_design_system.md)
-- **Inventory:** 52 screen groups (52 desktop `1440px` + 52 mobile `390px` = 104 HTML references) + 1 design system Markdown = 105 original exported files; 0 PNGs; 0 duplicate files.
+- **Inventory:** 53 screen groups (53 desktop `1440px` + 53 mobile `390px` = 106 HTML references; 52 original ZIP exports + 1 Stitch MCP-generated `profile` blueprint) + 1 design system Markdown = 107 design files; 0 PNGs; 0 duplicate files.
 - **Usage rule:** HTML references are visual blueprints only. Rebuild with Next.js, React, TypeScript, Tailwind CSS, shadcn/ui, and Lucide in one unified `apps/web` application. Do not copy exported HTML or CDN scripts into production.
 
-## Screen Inventory (52 Groups)
+## Screen Inventory (53 Groups)
 
 | Screen name | User role | Desktop HTML reference path | Mobile HTML reference path | Proposed Next.js route | MVP priority | Contract discrepancies, if any |
 |---|---|---|---|---|---|---|
@@ -15,8 +15,9 @@
 | Email Verification | Public / Auth | `authentication/3._email_verification_desktop_1440px/code.html` | `authentication/3._email_verification_mobile_390px/code.html` | `/verify-email` | P0 | Handled by Cognito confirmation flow (no custom backend REST endpoint) |
 | Forgot & Reset Password | Public / Auth | `authentication/4._forgot_reset_password_desktop_1440px/code.html` | `authentication/4._forgot_reset_password_mobile_390px/code.html` | `/forgot-password` | P0 | Handled by Cognito password recovery flow (no custom backend REST endpoint) |
 | Welcome Onboarding | Authenticated | `authentication/5._welcome_to_warmbridge_desktop_1440px/code.html` | `authentication/5._welcome_to_warmbridge_mobile_390px/code.html` | `/welcome` | P0 | None; add link/entry to `/invitations/accept` when user has an invite token |
-| Role & Org Switcher | Authenticated | `authentication/6._role_org_switcher_desktop_1440px/code.html` | `authentication/6._role_org_switcher_mobile_390px/code.html` | `/workspaces` | P0 | `Profile Settings` button has no dedicated P0 settings screen/endpoint; route to profile-sync summary only |
-| Donor Dashboard | `DONOR` | `donor/donor_1._dashboard_desktop_1440px/code.html` | `donor/donor_1._dashboard_mobile_390px/code.html` | `/donor` | P0 | `Profile Settings` nav item has no dedicated P0 update endpoint |
+| Role & Org Switcher | Authenticated | `authentication/6._role_org_switcher_desktop_1440px/code.html` | `authentication/6._role_org_switcher_mobile_390px/code.html` | `/workspaces` | P0 | `My Profile` routes directly to shared `/profile` workspace |
+| My Profile (All 6 Roles) | Authenticated (All 6 Roles) | `profile/desktop/code.html` | `profile/mobile/code.html` | `/profile` | P0 | Stitch MCP blueprint; wired to `/me/profile`, `/me/avatar/*`, and `/locations/*` |
+| Donor Dashboard | `DONOR` | `donor/donor_1._dashboard_desktop_1440px/code.html` | `donor/donor_1._dashboard_mobile_390px/code.html` | `/donor` | P0 | `My Profile` nav item routes to `/profile` |
 | Physical Blanket Pledge | `DONOR` | `donor/donor_2._physical_donation_desktop_1440px/code.html` | `donor/donor_2._physical_donation_mobile_390px/code.html` | `/donor/pledge` | P0 | None (`POST /donations/pledges`, `blankets`) |
 | Financial Contribution (Test Mode) | `DONOR` | `donor/donor_3._money_donation_desktop_1440px/code.html` | `donor/donor_3._money_donation_mobile_390px/code.html` | `/donor/donate-money` | P0 | Enforce `INR` ₹1–₹50,000 (`100`–`5000000` paise) & required `organisationId` per `API_CONTRACT.md` |
 | My Donations | `DONOR` | `donor/donor_4._my_donations_desktop_1440px/code.html` | `donor/donor_4._my_donations_mobile_390px/code.html` | `/donor/donations` | P0 | Combines `GET /donations?mine=true` and `GET /payments?mine=true` cleanly |

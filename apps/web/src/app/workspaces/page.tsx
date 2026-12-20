@@ -11,7 +11,8 @@ import {
   MailPlus,
   Plus,
   ShieldCheck,
-  Truck
+  Truck,
+  UserCircle
 } from "lucide-react";
 import {
   useAuthenticatedSession,
@@ -136,30 +137,42 @@ export default function WorkspacesPage() {
                 </p>
               </div>
 
-              {!caps.hasSpecializedRole ? (
-                <div className="flex flex-wrap items-center gap-wb-sm">
-                  <Link
-                    href="/invitations/accept"
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "action"
-                    })}
-                  >
-                    <MailPlus size={ICON_SIZES.ui} aria-hidden="true" />
-                    <span>Accept Invitation</span>
-                  </Link>
-                  <Link
-                    href="/welcome"
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "action"
-                    })}
-                  >
-                    <Plus size={ICON_SIZES.ui} aria-hidden="true" />
-                    <span>Request New Role</span>
-                  </Link>
-                </div>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-wb-sm">
+                <Link
+                  href="/profile"
+                  className={buttonVariants({
+                    variant: "outline",
+                    size: "action"
+                  })}
+                >
+                  <UserCircle size={ICON_SIZES.ui} aria-hidden="true" />
+                  <span>My Profile</span>
+                </Link>
+                {!caps.hasSpecializedRole ? (
+                  <>
+                    <Link
+                      href="/invitations/accept"
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "action"
+                      })}
+                    >
+                      <MailPlus size={ICON_SIZES.ui} aria-hidden="true" />
+                      <span>Accept Invitation</span>
+                    </Link>
+                    <Link
+                      href="/welcome"
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "action"
+                      })}
+                    >
+                      <Plus size={ICON_SIZES.ui} aria-hidden="true" />
+                      <span>Request New Role</span>
+                    </Link>
+                  </>
+                ) : null}
+              </div>
             </div>
 
             {appsError ? (

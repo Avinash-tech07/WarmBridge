@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WarmBridge â€” My Profile &amp; Verified Address Settings (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface-subtle text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Mobile Header -->
+    <header class="h-16 bg-light-surface border-b border-light-border px-base flex items-center justify-between gap-sm">
+      <div class="flex items-center gap-sm">
+        <button type="button" onclick="document.getElementById('mobile-drawer').hidden=false" class="p-xs rounded-btn border border-light-border text-light-on-surface" aria-label="Open navigation">
+          <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+        <div>
+          <p class="font-label text-label-sm text-light-on-surface-muted">Hope Foundation</p>
+          <h1 class="font-headline text-title-md text-light-on-surface">My Profile</h1>
+        </div>
+      </div>
+      <div class="flex items-center gap-xs shrink-0">
+        <span class="px-sm py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm">NGO Admin</span>
+        <a href="../auth-login-mobile/WarmBridgeLoginMobile.html" class="p-xs rounded-btn border border-light-border text-raspberry-pink" aria-label="Sign Out">
+          <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i>
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1 p-base flex flex-col gap-md">
+
+      <!-- Status Preview Bar -->
+      <div class="flex flex-wrap gap-xs" role="group" aria-label="Preview status banners">
+        <button type="button" onclick="setPageBanner('none')" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Default</button>
+        <button type="button" onclick="setPageBanner('loading')" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Saving</button>
+        <button type="button" onclick="setPageBanner('success')" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Saved</button>
+        <button type="button" onclick="setPageBanner('error')" class="px-sm py-xs rounded-btn bg-light-surface border border-light-border font-label text-label-sm">Error</button>
+      </div>
+
+      <div id="banner-loading" class="bg-primary-tint border border-primary-blue rounded-md p-md flex items-center gap-sm" hidden>
+        <i data-lucide="loader-2" class="w-4 h-4 text-primary-blue animate-spin shrink-0" aria-hidden="true"></i>
+        <p class="font-body text-body-sm text-on-primary-tint">Saving profile and address...</p>
+      </div>
+
+      <div id="banner-success" class="bg-success-tint border border-success rounded-md p-md flex items-center justify-between gap-sm" hidden>
+        <p class="font-body text-body-sm text-on-success-tint">Profile and verified address saved.</p>
+        <button type="button" onclick="setPageBanner('none')" class="font-label text-label-sm text-on-success-tint shrink-0">Dismiss</button>
+      </div>
+
+      <div id="banner-error" class="bg-raspberry-tint border border-raspberry-pink rounded-md p-md flex items-center justify-between gap-sm" hidden>
+        <p class="font-body text-body-sm text-on-raspberry-tint">Enter a valid +91 phone number and 6-digit PIN code.</p>
+        <button type="button" onclick="setPageBanner('none')" class="font-label text-label-sm text-on-raspberry-tint shrink-0">Dismiss</button>
+      </div>
+
+      <!-- 1. Profile Header Card -->
+      <section class="bg-light-surface border border-light-border rounded-lg shadow-sm p-base flex flex-col gap-md">
+        <div class="flex items-center gap-md">
+          <div class="w-16 h-16 rounded-full bg-primary-blue text-on-primary-blue font-display text-headline-md flex items-center justify-center shrink-0">AM</div>
+          <div class="min-w-0">
+            <h2 class="font-display text-headline-lg-mobile text-light-on-surface">Arjun Mehta</h2>
+            <div class="flex flex-wrap gap-xs mt-xs">
+              <span class="px-sm py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm">NGO Admin</span>
+              <span class="px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">Verified Email</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="font-body text-body-sm text-light-on-surface-muted">Hope Foundation â€¢ Central Collection Centre (Dadar)</p>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <button type="button" onclick="setPageBanner('success')" class="py-xs rounded-btn border border-light-border text-primary-blue font-label text-label-sm">Upload Photo</button>
+          <button type="button" class="py-xs rounded-btn border border-light-border text-raspberry-pink font-label text-label-sm">Remove Photo</button>
+        </div>
+
+        <button id="btn-edit-profile" type="button" onclick="toggleEditMode(true)" class="w-full py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Edit Profile</button>
+
+        <div id="edit-actions-bar" class="flex flex-col gap-sm" hidden>
+          <div class="bg-amber-tint border border-light-border rounded-md p-sm">
+            <p class="font-body text-body-sm text-on-amber-tint">Unsaved changes active. Save before leaving.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-sm">
+            <button type="button" onclick="toggleEditMode(false); setPageBanner('none')" class="py-sm rounded-btn border border-light-border font-label text-label-md">Cancel</button>
+            <button type="button" onclick="saveProfile()" class="py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">Save Changes</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Personal Information Card -->
+      <section class="bg-light-surface border border-light-border rounded-lg shadow-sm p-base flex flex-col gap-md">
+        <div class="flex items-center justify-between pb-xs border-b border-light-border">
+          <h3 class="font-headline text-title-md">Personal Information</h3>
+          <a href="../auth-reset-mobile/WarmBridgeResetPasswordMobile.html" class="font-label text-label-sm text-primary-blue">Reset Password</a>
+        </div>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm">Full Name *</span>
+          <input id="input-fullname" type="text" value="Arjun Mehta" oninput="toggleEditMode(true)" class="rounded-DEFAULT border-light-border font-body text-body-md">
+        </label>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm">Phone Number (+91 E.164) *</span>
+          <input id="input-phone" type="tel" value="+919820455190" oninput="toggleEditMode(true)" class="rounded-DEFAULT border-light-border font-body text-body-md tabular-nums">
+        </label>
+
+        <div class="flex flex-col gap-xs">
+          <label for="input-email" class="font-label text-label-sm">Email Address (Read-only)</label>
+          <input id="input-email" type="email" value="arjun.mehta@hopefoundation.org" readonly class="rounded-DEFAULT border-light-border bg-light-surface-subtle font-body text-body-sm text-light-on-surface-muted">
+          <p class="font-body text-body-sm text-light-on-surface-muted">Verified email lock: changing email requires re-verification.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-sm pt-xs border-t border-light-border font-body text-body-sm">
+          <div><p class="text-light-on-surface-muted">Role</p><p class="font-label">NGO Admin</p></div>
+          <div><p class="text-light-on-surface-muted">Joined</p><p class="font-label tabular-nums">Oct 18, 2026</p></div>
+        </div>
+      </section>
+
+      <!-- 3. Map-Ready Private Address Card -->
+      <section class="bg-light-surface border border-light-border rounded-lg shadow-sm p-base flex flex-col gap-md">
+        <div class="pb-xs border-b border-light-border">
+          <h3 class="font-headline text-title-md">Map-Ready Private Address</h3>
+          <p class="font-body text-body-sm text-light-on-surface-muted">Used for verified relief coordination and pickup dispatch.</p>
+        </div>
+
+        <label class="flex items-center gap-sm">
+          <input id="manual-toggle" type="checkbox" onchange="toggleManualAddress(this.checked)" class="rounded border-light-border text-primary-blue">
+          <span class="font-label text-label-sm">Use Manual / Unverified Address</span>
+        </label>
+
+        <div class="flex flex-col gap-xs">
+          <label for="addr-search" class="font-label text-label-sm">Smart Address Autocomplete (3+ chars)</label>
+          <input
+            id="addr-search"
+            type="text"
+            value="Dadar West, Mumbai"
+            aria-autocomplete="list"
+            aria-controls="addr-listbox"
+            oninput="filterSuggestions(this.value)"
+            class="w-full rounded-DEFAULT border-light-border font-body text-body-md"
+          >
+          <ul id="addr-listbox" role="listbox" aria-label="India address suggestions" class="bg-light-surface border border-light-border rounded-md divide-y divide-light-border overflow-hidden">
+            <li role="option" tabindex="0" onclick="selectSuggestion(0)" class="p-sm bg-primary-tint cursor-pointer">
+              <p class="font-label text-label-sm text-on-primary-tint">24 Gokhale Road South, Dadar West, Mumbai 400028</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted">Provider Matched â€¢ 19.0178Â° N, 72.8478Â° E</p>
+            </li>
+            <li role="option" tabindex="0" onclick="selectSuggestion(1)" class="p-sm cursor-pointer">
+              <p class="font-label text-label-sm">14B Hill Road, Bandra West, Mumbai 400050</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted">Provider Matched â€¢ 19.0544Â° N, 72.8302Â° E</p>
+            </li>
+            <li role="option" tabindex="0" onclick="selectSuggestion(2)" class="p-sm cursor-pointer">
+              <p class="font-label text-label-sm">100 Feet Road, Indiranagar, Bengaluru 560038</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted">Provider Matched â€¢ 12.9784Â° N, 77.6408Â° E</p>
+            </li>
+            <li role="option" tabindex="0" onclick="selectSuggestion(3)" class="p-sm cursor-pointer">
+              <p class="font-label text-label-sm">Block B, Connaught Place, New Delhi 110001</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted">Approximate â€¢ 28.6315Â° N, 77.2167Â° E</p>
+            </li>
+            <li role="option" tabindex="0" onclick="selectSuggestion(4)" class="p-sm cursor-pointer">
+              <p class="font-label text-label-sm">Lane 6, Koregaon Park, Pune 411001</p>
+              <p class="font-body text-body-sm text-light-on-surface-muted">Provider Matched â€¢ 18.5362Â° N, 73.8940Â° E</p>
+            </li>
+          </ul>
+        </div>
+
+        <div class="bg-light-surface-subtle border border-light-border rounded-md p-sm flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-label text-label-sm text-light-on-surface-muted">Standardized Address</span>
+            <span id="std-status-pill" class="px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">Provider Matched</span>
+          </div>
+          <p id="std-address-text" class="font-label text-label-sm">24 Gokhale Road South, Dadar West, Mumbai, Maharashtra 400028, India</p>
+          <p id="std-coords-text" class="font-body text-body-sm text-primary-blue tabular-nums">19.0178Â° N, 72.8478Â° E</p>
+        </div>
+
+        <div class="flex flex-col gap-sm">
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-sm">Address Line 2 / House / Flat *</span>
+            <input type="text" value="Flat 402, Shanti Niketan" class="rounded-DEFAULT border-light-border font-body text-body-md">
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-sm">Landmark</span>
+            <input type="text" value="Near Dadar Plaza Market" class="rounded-DEFAULT border-light-border font-body text-body-md">
+          </label>
+          <div class="grid grid-cols-2 gap-sm">
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-sm">City *</span>
+              <input id="addr-city" type="text" value="Mumbai" class="rounded-DEFAULT border-light-border font-body text-body-md">
+            </label>
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-sm">State *</span>
+              <input id="addr-state" type="text" value="Maharashtra" class="rounded-DEFAULT border-light-border font-body text-body-md">
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-sm">
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-sm">PIN Code *</span>
+              <input id="addr-pin" type="text" value="400028" class="rounded-DEFAULT border-light-border font-body text-body-md tabular-nums">
+            </label>
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-sm">Country</span>
+              <input type="text" value="India" readonly class="rounded-DEFAULT border-light-border bg-light-surface-subtle font-body text-body-md text-light-on-surface-muted">
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Account & Governance Card -->
+      <section class="bg-light-surface border border-light-border rounded-lg shadow-sm p-base flex flex-col gap-md">
+        <h3 class="font-headline text-title-md pb-xs border-b border-light-border">Account &amp; Governance</h3>
+
+        <div class="bg-success-tint border border-success rounded-md p-sm">
+          <p class="font-label text-label-sm text-on-success-tint">Verified Email Lock Active (Amazon Cognito)</p>
+        </div>
+
+        <div class="divide-y divide-light-border border border-light-border rounded-md">
+          <div class="p-sm flex items-center justify-between gap-sm">
+            <div><p class="font-label text-label-sm">Hope Foundation</p><p class="font-body text-body-sm text-light-on-surface-muted">NGO Admin</p></div>
+            <span class="px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">Active</span>
+          </div>
+          <div class="p-sm flex items-center justify-between gap-sm">
+            <div><p class="font-label text-label-sm">Central Hub (Dadar)</p><p class="font-body text-body-sm text-light-on-surface-muted">Centre Manager</p></div>
+            <span class="px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm">Active</span>
+          </div>
+          <div class="p-sm flex items-center justify-between gap-sm">
+            <div><p class="font-label text-label-sm">Personal Account</p><p class="font-body text-body-sm text-light-on-surface-muted">Donor</p></div>
+            <span class="px-sm py-xs rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm">Active</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-sm">
+          <a href="../workspace-switcher-mobile/WarmBridgeSwitcherMobile.html" class="w-full py-sm rounded-btn bg-warm-amber text-on-warm-amber font-label text-label-md text-center">Switch Workspace</a>
+          <a href="../auth-login-mobile/WarmBridgeLoginMobile.html" class="w-full py-sm rounded-btn border border-raspberry-pink text-raspberry-pink font-label text-label-md text-center">Sign Out</a>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Mobile Drawer -->
+  <div id="mobile-drawer" class="fixed inset-0 bg-light-on-surface/50 z-50 flex" hidden>
+    <div class="w-72 bg-light-surface h-full p-lg flex flex-col justify-between">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center justify-between">
+          <span class="font-display text-title-lg text-primary-blue">WarmBridge</span>
+          <button type="button" onclick="document.getElementById('mobile-drawer').hidden=true" aria-label="Close navigation"><i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i></button>
+        </div>
+        <nav class="flex flex-col gap-xs">
+          <a href="../ngo-overview-mobile/WarmBridgeNgoOverviewMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Overview</a>
+          <a href="../ngo-centres-mobile/WarmBridgeNgoCentresMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Collection Centres</a>
+          <a href="../ngo-shelters-mobile/WarmBridgeNgoSheltersMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Shelters</a>
+          <a href="../ngo-volunteers-mobile/WarmBridgeNgoVolunteersMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Volunteers</a>
+          <a href="../ngo-inventory-mobile/WarmBridgeNgoInventoryMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Inventory</a>
+          <a href="../ngo-deliveries-mobile/WarmBridgeNgoDeliveriesMobile.html" class="px-md py-sm rounded-btn text-light-on-surface-muted font-label text-label-md">Allocations &amp; Deliveries</a>
+        </nav>
+      </div>
+      <div class="border-t border-light-border pt-base flex flex-col gap-xs">
+        <a href="../profile-settings-mobile/WarmBridgeProfileSettingsMobile.html" class="px-md py-sm rounded-btn bg-primary-blue text-on-primary-blue font-label text-label-md">My Profile</a>
+        <a href="../workspace-switcher-mobile/WarmBridgeSwitcherMobile.html" class="px-md py-sm font-label text-label-md text-light-on-surface-muted">Switch Workspace</a>
+        <a href="../auth-login-mobile/WarmBridgeLoginMobile.html" class="px-md py-sm font-label text-label-md text-raspberry-pink">Sign Out</a>
+      </div>
+    </div>
+    <div class="flex-1" onclick="document.getElementById('mobile-drawer').hidden=true"></div>
+  </div>
+
+  <script>
+    const suggestions = [
+      { full: '24 Gokhale Road South, Dadar West, Mumbai, Maharashtra 400028, India', city: 'Mumbai', state: 'Maharashtra', pin: '400028', coords: '19.0178Â° N, 72.8478Â° E', status: 'Provider Matched' },
+      { full: '14B Hill Road, Bandra West, Mumbai, Maharashtra 400050, India', city: 'Mumbai', state: 'Maharashtra', pin: '400050', coords: '19.0544Â° N, 72.8302Â° E', status: 'Provider Matched' },
+      { full: '100 Feet Road, Indiranagar, Bengaluru, Karnataka 560038, India', city: 'Bengaluru', state: 'Karnataka', pin: '560038', coords: '12.9784Â° N, 77.6408Â° E', status: 'Provider Matched' },
+      { full: 'Block B, Connaught Place, New Delhi, Delhi 110001, India', city: 'New Delhi', state: 'Delhi', pin: '110001', coords: '28.6315Â° N, 77.2167Â° E', status: 'Approximate' },
+      { full: 'Lane 6, Koregaon Park, Pune, Maharashtra 411001, India', city: 'Pune', state: 'Maharashtra', pin: '411001', coords: '18.5362Â° N, 73.8940Â° E', status: 'Provider Matched' }
+    ];
+
+    function setPageBanner(state) {
+      document.getElementById('banner-loading').hidden = (state !== 'loading');
+      document.getElementById('banner-success').hidden = (state !== 'success');
+      document.getElementById('banner-error').hidden = (state !== 'error');
+    }
+
+    function toggleEditMode(editing) {
+      document.getElementById('btn-edit-profile').hidden = editing;
+      document.getElementById('edit-actions-bar').hidden = !editing;
+    }
+
+    function saveProfile() {
+      const phone = document.getElementById('input-phone').value.trim();
+      const pin = document.getElementById('addr-pin').value.trim();
+      if (!/^\+91\d{10}$/.test(phone) || !/^\d{6}$/.test(pin)) {
+        setPageBanner('error');
+        return;
+      }
+      toggleEditMode(false);
+      setPageBanner('success');
+    }
+
+    function filterSuggestions(val) {
+      document.getElementById('addr-listbox').hidden = val.trim().length < 3;
+    }
+
+    function selectSuggestion(idx) {
+      const item = suggestions[idx];
+      document.getElementById('addr-search').value = item.full;
+      document.getElementById('std-address-text').textContent = item.full;
+      document.getElementById('addr-city').value = item.city;
+      document.getElementById('addr-state').value = item.state;
+      document.getElementById('addr-pin').value = item.pin;
+      document.getElementById('std-coords-text').textContent = item.coords;
+      document.getElementById('std-coords-text').hidden = false;
+      document.getElementById('manual-toggle').checked = false;
+
+      const pill = document.getElementById('std-status-pill');
+      pill.textContent = item.status;
+      pill.className = item.status === 'Approximate'
+        ? 'px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm'
+        : 'px-sm py-xs rounded-full bg-success-tint text-on-success-tint font-label text-label-sm';
+
+      document.getElementById('addr-listbox').hidden = true;
+      toggleEditMode(true);
+    }
+
+    function toggleManualAddress(isManual) {
+      const pill = document.getElementById('std-status-pill');
+      const coords = document.getElementById('std-coords-text');
+      if (isManual) {
+        pill.textContent = 'Manual / Unverified';
+        pill.className = 'px-sm py-xs rounded-full bg-light-surface border border-light-border text-light-on-surface-muted font-label text-label-sm';
+        coords.hidden = true;
+        document.getElementById('addr-listbox').hidden = true;
+      } else {
+        selectSuggestion(0);
+      }
+      toggleEditMode(true);
+    }
+  </script>
+</body>
+</html>

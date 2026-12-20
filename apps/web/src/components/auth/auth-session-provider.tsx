@@ -16,6 +16,8 @@ export type SharedAuthSessionState =
       accessToken: string;
       user: UserProfile;
       memberships: MembershipSummary[];
+      avatarUrl: string | null;
+      avatarExpiresAt: string | null;
       expiresAtMs: number;
     }
   | { status: "unauthenticated" }
@@ -44,6 +46,8 @@ function mapLoadResultToSharedState(
       accessToken: result.accessToken,
       user: result.user,
       memberships: result.memberships,
+      avatarUrl: result.avatarUrl ?? null,
+      avatarExpiresAt: result.avatarExpiresAt ?? null,
       expiresAtMs: result.expiresAtMs
     };
   }
@@ -152,6 +156,8 @@ export function AuthSessionProvider({
           accessToken: event.session.accessToken,
           user: event.session.user,
           memberships: event.session.memberships,
+          avatarUrl: event.session.avatarUrl ?? null,
+          avatarExpiresAt: event.session.avatarExpiresAt ?? null,
           expiresAtMs: event.session.expiresAtMs
         });
       }

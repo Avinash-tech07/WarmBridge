@@ -271,6 +271,8 @@ test("signInAndEstablishSession, restoreAndSyncSession, expired-session cleanup,
           createdAt: "2026-12-18T00:00:00.000Z",
           updatedAt: "2026-12-18T00:00:00.000Z"
         },
+        avatarUrl: null,
+        avatarExpiresAt: null,
         requestId: "req-1"
       }),
       fetchMembershipsFn: async () => ({
@@ -294,6 +296,8 @@ test("signInAndEstablishSession, restoreAndSyncSession, expired-session cleanup,
         createdAt: "2026-12-18T00:00:00.000Z",
         updatedAt: "2026-12-18T00:00:00.000Z"
       },
+      avatarUrl: null,
+      avatarExpiresAt: null,
       requestId: "req-3"
     }),
     fetchMembershipsFn: async () => ({
@@ -419,6 +423,8 @@ test("restoreAndSyncSession refreshes expired 401 tokens before logging out and 
           createdAt: "2026-12-18T00:00:00.000Z",
           updatedAt: "2026-12-18T00:00:00.000Z"
         },
+        avatarUrl: null,
+        avatarExpiresAt: null,
         requestId: "req-refresh-1"
       };
     },

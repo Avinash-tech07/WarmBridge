@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -6,10 +7,14 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { ApiEnv } from "../../config/env.js";
-import type { AllowedUploadContentType } from "../../domain/types.js";
+import type {
+  AllowedAvatarContentType,
+  AllowedUploadContentType
+} from "../../domain/types.js";
 import { AppError } from "../../middleware/errorHandler.js";
 
-export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB (NGO evidence)
+export const MAX_AVATAR_SIZE_BYTES = 3 * 1024 * 1024; // 3 MB (profile avatar)
 export const PRESIGN_PUT_TTL_SECONDS = 120;
 export const PRESIGN_GET_TTL_SECONDS = 120;
 
@@ -23,17 +28,18 @@ export interface ObjectStorageAdapter {
   isConfigured(): boolean;
   createPresignedUploadUrl(params: {
     s3Key: string;
-    contentType: AllowedUploadContentType;
+    contentType: AllowedUploadContentType | AllowedAvatarContentType;
     sizeBytes: number;
   }): Promise<{ uploadUrl: string; expiresAt: string }>;
   inspectUploadedObject(s3Key: string): Promise<VerifiedS3Object>;
   createPresignedDownloadUrl(params: {
     s3Key: string;
   }): Promise<{ downloadUrl: string; expiresAt: string }>;
+  deleteObject?(s3Key: string): Promise<void>;
 }
 
 export function matchesMagicBytes(
-  contentType: AllowedUploadContentType,
+  contentType: AllowedUploadContentType | AllowedAvatarContentType,
   bytes: Uint8Array
 ): boolean {
   if (contentType === "image/jpeg") {
@@ -55,6 +61,19 @@ export function matchesMagicBytes(
       bytes[5] === 0x0a &&
       bytes[6] === 0x1a &&
       bytes[7] === 0x0a
+    );
+  }
+  if (contentType === "image/webp") {
+    return (
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
     );
   }
   if (contentType === "application/pdf") {
@@ -85,7 +104,7 @@ export class AwsS3StorageAdapter implements ObjectStorageAdapter {
 
   async createPresignedUploadUrl(params: {
     s3Key: string;
-    contentType: AllowedUploadContentType;
+    contentType: AllowedUploadContentType | AllowedAvatarContentType;
     sizeBytes: number;
   }): Promise<{ uploadUrl: string; expiresAt: string }> {
     const command = new PutObjectCommand({
@@ -171,6 +190,15 @@ export class AwsS3StorageAdapter implements ObjectStorageAdapter {
 
     return { downloadUrl, expiresAt };
   }
+
+  async deleteObject(s3Key: string): Promise<void> {
+    await this.client.send(
+      new DeleteObjectCommand({
+        Bucket: this.bucketName,
+        Key: s3Key
+      })
+    );
+  }
 }
 
 export function createUnconfiguredStorageAdapter(): ObjectStorageAdapter {
@@ -185,7 +213,8 @@ export function createUnconfiguredStorageAdapter(): ObjectStorageAdapter {
     isConfigured: () => false,
     createPresignedUploadUrl: fail,
     inspectUploadedObject: fail,
-    createPresignedDownloadUrl: fail
+    createPresignedDownloadUrl: fail,
+    deleteObject: fail
   };
 }
 

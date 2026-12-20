@@ -9,6 +9,10 @@ import {
 } from "./modules/auth/cognito.js";
 import { createApiRouter } from "./modules/index.js";
 import {
+  createGeoPlacesProvider,
+  type GeoPlacesProvider
+} from "./modules/locations/geoPlacesProvider.js";
+import {
   createRazorpayClient,
   type RazorpayClient
 } from "./modules/payments/razorpayClient.js";
@@ -28,6 +32,7 @@ export interface CreateAppOptions {
   repositories?: ApiRepositories;
   storage?: ObjectStorageAdapter;
   razorpay?: RazorpayClient;
+  geoProvider?: GeoPlacesProvider;
   inviteHmacSecret?: string;
   otpHmacSecret?: string;
   now?: () => Date;
@@ -59,6 +64,7 @@ export function createApp(
   const repositories = options.repositories ?? resolveDefaultRepositories(env);
   const storage = options.storage ?? createStorageAdapter(env);
   const razorpay = options.razorpay ?? createRazorpayClient(env);
+  const geoProvider = options.geoProvider ?? createGeoPlacesProvider(env);
   const inviteHmacSecret =
     "inviteHmacSecret" in options
       ? options.inviteHmacSecret
@@ -83,6 +89,7 @@ export function createApp(
       repositories,
       storage,
       razorpay,
+      geoProvider,
       inviteHmacSecret,
       otpHmacSecret,
       now: options.now

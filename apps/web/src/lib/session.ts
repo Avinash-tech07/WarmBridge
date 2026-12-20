@@ -23,6 +23,8 @@ export type SessionLoadResult =
       accessToken: string;
       user: UserProfile;
       memberships: MembershipSummary[];
+      avatarUrl?: string | null;
+      avatarExpiresAt?: string | null;
       expiresAtMs: number;
       requestId: string | null;
     }
@@ -105,6 +107,27 @@ function notifySessionCleared(): void {
   }
 }
 
+export function updateCachedSessionProfile(params: {
+  accessToken: string;
+  expiresAtMs: number;
+  user: UserProfile;
+  memberships: MembershipSummary[];
+  avatarUrl?: string | null;
+  avatarExpiresAt?: string | null;
+  requestId?: string | null;
+}): void {
+  notifySessionAuthenticated({
+    status: "authenticated",
+    accessToken: params.accessToken,
+    user: params.user,
+    memberships: params.memberships,
+    avatarUrl: params.avatarUrl ?? null,
+    avatarExpiresAt: params.avatarExpiresAt ?? null,
+    expiresAtMs: params.expiresAtMs,
+    requestId: params.requestId ?? null
+  });
+}
+
 async function performBackendSync(
   accessToken: string,
   expiresAtMs: number,
@@ -113,7 +136,7 @@ async function performBackendSync(
   const syncProfile = deps.syncProfileFn ?? syncUserProfile;
   const loadMemberships = deps.fetchMembershipsFn ?? fetchMyMemberships;
 
-  const { user, requestId } = await syncProfile(
+  const { user, avatarUrl, avatarExpiresAt, requestId } = await syncProfile(
     accessToken,
     {},
     deps.apiOptions
@@ -126,6 +149,8 @@ async function performBackendSync(
     accessToken,
     user,
     memberships,
+    avatarUrl: avatarUrl ?? null,
+    avatarExpiresAt: avatarExpiresAt ?? null,
     expiresAtMs,
     requestId: membershipsReqId ?? requestId
   };

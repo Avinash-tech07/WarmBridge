@@ -2,9 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  ArrowLeftRight,
   Boxes,
   CheckCircle2,
   ClipboardCheck,
@@ -12,21 +10,19 @@ import {
   Inbox,
   IndianRupee,
   LayoutDashboard,
-  LogOut,
   PackagePlus,
   Truck,
   UserPlus,
   XCircle
 } from "lucide-react";
 import { WarmBridgeLogoMark } from "@/components/layout/public-header";
+import { SidebarFooterActions } from "@/components/layout/sidebar-footer-actions";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { StatusPill, type StatusTone } from "@/components/shared/status-pill";
-import { Button } from "@/components/ui/button";
 import {
   DONATION_STATUS_LABELS,
   type DonationStatus
 } from "@/lib/donations-api";
-import { clearSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONE_MAP: Record<DonationStatus, StatusTone> = {
@@ -53,39 +49,10 @@ export function DonationStatusPill({ status }: { status: DonationStatus }) {
   );
 }
 
-function SidebarFooterActions() {
-  const router = useRouter();
-  return (
-    <div className="flex flex-col gap-wb-xs">
-      <Link
-        href="/workspaces"
-        className="flex items-center gap-wb-md rounded-btn px-wb-md py-wb-sm text-label-md text-light-on-surface-muted transition-colors duration-150 ease-out hover:bg-light-surface-subtle hover:text-primary-blue"
-      >
-        <ArrowLeftRight size={ICON_SIZES.ui} aria-hidden="true" />
-        <span>Switch Workspace</span>
-      </Link>
-      <Button
-        type="button"
-        variant="ghost"
-        size="compact"
-        onClick={() => {
-          void clearSession().then(() => {
-            router.push("/login?signedOut=1");
-          });
-        }}
-        className="justify-start gap-wb-md px-wb-md py-wb-sm text-label-md text-raspberry-pink hover:bg-raspberry-tint"
-      >
-        <LogOut size={ICON_SIZES.ui} aria-hidden="true" />
-        <span>Sign Out</span>
-      </Button>
-    </div>
-  );
-}
-
 export function DonorSidebar({
   activeRoute
 }: {
-  activeRoute: "overview" | "pledge" | "donate-money" | "history";
+  activeRoute: "overview" | "pledge" | "donate-money" | "history" | "profile";
 }) {
   const navItems = [
     {
@@ -146,7 +113,7 @@ export function DonorSidebar({
         </nav>
       </div>
     ),
-    footer: <SidebarFooterActions />
+    footer: <SidebarFooterActions activeProfile={activeRoute === "profile"} />
   };
 }
 
@@ -161,7 +128,8 @@ export function CentreSidebar({
     | "walk-in"
     | "inspect"
     | "inventory"
-    | "pickups";
+    | "pickups"
+    | "profile";
   orgId?: string;
   centreId?: string;
 }) {
@@ -247,6 +215,6 @@ export function CentreSidebar({
         </nav>
       </div>
     ),
-    footer: <SidebarFooterActions />
+    footer: <SidebarFooterActions activeProfile={activeRoute === "profile"} />
   };
 }

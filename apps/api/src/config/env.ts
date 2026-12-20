@@ -10,6 +10,7 @@ export interface ApiEnv {
   dynamoDbTableName?: string;
   uploadBucketName?: string;
   ssmParamPrefix?: string;
+  locationPlacesEnabled?: boolean;
   inviteHmacSecret?: string;
   otpHmacSecret?: string;
   razorpayKeyId?: string;
@@ -75,6 +76,8 @@ export function loadEnv(): ApiEnv {
     dynamoDbTableName: parseConfiguredValue(process.env.DYNAMODB_TABLE_NAME),
     uploadBucketName: parseConfiguredValue(process.env.UPLOAD_BUCKET_NAME),
     ssmParamPrefix: parseConfiguredValue(process.env.SSM_PARAM_PREFIX),
+    locationPlacesEnabled:
+      process.env.LOCATION_PLACES_ENABLED?.trim().toLowerCase() === "true",
     inviteHmacSecret: parseConfiguredValue(process.env.INVITE_HMAC_SECRET),
     otpHmacSecret: parseConfiguredValue(process.env.OTP_HMAC_SECRET),
     razorpayKeyId: parseRazorpayKeyId(process.env.RAZORPAY_KEY_ID),

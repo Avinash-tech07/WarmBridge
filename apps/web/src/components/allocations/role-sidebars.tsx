@@ -2,9 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  ArrowLeftRight,
   Boxes,
   CheckCircle2,
   ClipboardCheck,
@@ -12,7 +10,6 @@ import {
   Home,
   IndianRupee,
   LayoutDashboard,
-  LogOut,
   PackageSearch,
   PlusCircle,
   Truck,
@@ -21,9 +18,9 @@ import {
   XCircle
 } from "lucide-react";
 import { WarmBridgeLogoMark } from "@/components/layout/public-header";
+import { SidebarFooterActions } from "@/components/layout/sidebar-footer-actions";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { StatusPill, type StatusTone } from "@/components/shared/status-pill";
-import { Button } from "@/components/ui/button";
 import {
   ALLOCATION_STATUS_LABELS,
   PICKUP_TASK_STATUS_LABELS,
@@ -32,7 +29,6 @@ import {
   type PickupTaskStatus,
   type ShelterRequestStatus
 } from "@/lib/allocations-api";
-import { clearSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const REQUEST_TONES: Record<ShelterRequestStatus, StatusTone> = {
@@ -99,41 +95,12 @@ export function PickupTaskStatusPill({
   );
 }
 
-function SidebarFooterActions() {
-  const router = useRouter();
-  return (
-    <div className="flex flex-col gap-wb-xs">
-      <Link
-        href="/workspaces"
-        className="flex items-center gap-wb-md rounded-btn px-wb-md py-wb-sm text-label-md text-light-on-surface-muted transition-colors duration-150 ease-out hover:bg-light-surface-subtle hover:text-primary-blue"
-      >
-        <ArrowLeftRight size={ICON_SIZES.ui} aria-hidden="true" />
-        <span>Switch Workspace</span>
-      </Link>
-      <Button
-        type="button"
-        variant="ghost"
-        size="compact"
-        onClick={() => {
-          void clearSession().then(() => {
-            router.push("/login?signedOut=1");
-          });
-        }}
-        className="justify-start gap-wb-md px-wb-md py-wb-sm text-label-md text-raspberry-pink hover:bg-raspberry-tint"
-      >
-        <LogOut size={ICON_SIZES.ui} aria-hidden="true" />
-        <span>Sign Out</span>
-      </Button>
-    </div>
-  );
-}
-
 export function ShelterSidebar({
   activeRoute,
   orgId,
   shelterId
 }: {
-  activeRoute: "overview" | "new" | "requests" | "deliveries" | "history";
+  activeRoute: "overview" | "new" | "requests" | "deliveries" | "history" | "profile";
   orgId?: string;
   shelterId?: string;
 }) {
@@ -213,7 +180,7 @@ export function ShelterSidebar({
         </nav>
       </div>
     ),
-    footer: <SidebarFooterActions />
+    footer: <SidebarFooterActions activeProfile={activeRoute === "profile"} />
   };
 }
 
@@ -229,7 +196,8 @@ export function NgoAdminSidebar({
     | "inventory"
     | "requests"
     | "allocations"
-    | "ledger";
+    | "ledger"
+    | "profile";
   orgId?: string;
 }) {
   const qs = orgId
@@ -322,7 +290,7 @@ export function NgoAdminSidebar({
         </nav>
       </div>
     ),
-    footer: <SidebarFooterActions />
+    footer: <SidebarFooterActions activeProfile={activeRoute === "profile"} />
   };
 }
 
@@ -330,7 +298,7 @@ export function VolunteerSidebar({
   activeRoute,
   orgId
 }: {
-  activeRoute: "overview" | "pickups" | "active" | "history";
+  activeRoute: "overview" | "pickups" | "active" | "history" | "profile";
   orgId?: string;
 }) {
   const qs = orgId
@@ -399,6 +367,6 @@ export function VolunteerSidebar({
         </nav>
       </div>
     ),
-    footer: <SidebarFooterActions />
+    footer: <SidebarFooterActions activeProfile={activeRoute === "profile"} />
   };
 }

@@ -6,6 +6,7 @@ import type {
   DonationCategory,
   DonationRecord,
   DonationStatus,
+  GeoAddress,
   IdempotencyRecord,
   InventoryBalanceRecord,
   InventoryMovementRecord,
@@ -43,9 +44,21 @@ export interface UpsertUserProfileInput {
   nowIso: string;
 }
 
+export interface UpdateUserProfileInput {
+  userId: string;
+  name?: string;
+  phone?: string | null;
+  phoneVerified?: boolean;
+  avatarKey?: string | null;
+  address?: GeoAddress | null;
+  expectedVersion?: number;
+  nowIso: string;
+}
+
 export interface UserRepository {
   getById(userId: string): Promise<UserProfile | null>;
   upsertFromCognito(input: UpsertUserProfileInput): Promise<UserProfile>;
+  updateProfile(input: UpdateUserProfileInput): Promise<UserProfile>;
 }
 
 export interface MembershipRepository {

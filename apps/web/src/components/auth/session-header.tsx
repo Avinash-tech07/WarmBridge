@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, ArrowLeftRight } from "lucide-react";
+import { LogOut, ArrowLeftRight, UserCircle } from "lucide-react";
 import { useOptionalAuthSession } from "@/components/auth/auth-session-provider";
 import { PublicPageContainer } from "@/components/layout/containers";
 import { WarmBridgeLogoMark } from "@/components/layout/public-header";
 import { ICON_SIZES } from "@/components/shared/icon";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   clearSession,
@@ -24,6 +25,9 @@ export interface AuthenticatedContextState {
     SessionLoadResult,
     { status: "authenticated" }
   >["memberships"];
+  avatarUrl?: string | null;
+  avatarExpiresAt?: string | null;
+  expiresAtMs?: number;
   errorMessage?: string;
 }
 
@@ -77,7 +81,10 @@ export function useAuthenticatedSession(): AuthenticatedContextState & {
       status: "authenticated",
       accessToken: sessionRes.accessToken,
       user: sessionRes.user,
-      memberships: sessionRes.memberships
+      memberships: sessionRes.memberships,
+      avatarUrl: sessionRes.avatarUrl ?? null,
+      avatarExpiresAt: sessionRes.avatarExpiresAt ?? null,
+      expiresAtMs: sessionRes.expiresAtMs
     });
   }, [buildLoginRedirectUrl, router]);
 
@@ -113,7 +120,10 @@ export function useAuthenticatedSession(): AuthenticatedContextState & {
         status: "authenticated",
         accessToken: sessionRes.accessToken,
         user: sessionRes.user,
-        memberships: sessionRes.memberships
+        memberships: sessionRes.memberships,
+        avatarUrl: sessionRes.avatarUrl ?? null,
+        avatarExpiresAt: sessionRes.avatarExpiresAt ?? null,
+        expiresAtMs: sessionRes.expiresAtMs
       });
     });
 
@@ -130,6 +140,9 @@ export function useAuthenticatedSession(): AuthenticatedContextState & {
         accessToken: shared.accessToken,
         user: shared.user,
         memberships: shared.memberships,
+        avatarUrl: shared.avatarUrl ?? null,
+        avatarExpiresAt: shared.avatarExpiresAt ?? null,
+        expiresAtMs: shared.expiresAtMs,
         reload: sharedAuth.reload
       };
     }
@@ -161,6 +174,15 @@ export function WorkspaceTopBar({
   rightLinkLabel?: string;
 }) {
   const router = useRouter();
+  const sharedAuth = useOptionalAuthSession();
+  const authUser =
+    sharedAuth?.state.status === "authenticated" ? sharedAuth.state.user : null;
+  const authAvatarUrl =
+    sharedAuth?.state.status === "authenticated"
+      ? sharedAuth.state.avatarUrl
+      : null;
+  const effectiveName = authUser?.name || userName;
+  const effectiveEmail = authUser?.email || userEmail;
 
   async function handleSignOut() {
     await clearSession();
@@ -181,16 +203,35 @@ export function WorkspaceTopBar({
         </Link>
 
         <div className="flex items-center gap-wb-sm lg:gap-wb-md">
-          {userName && userEmail ? (
-            <div className="hidden flex-col items-end sm:flex">
-              <span className="text-label-md text-light-on-surface">
-                {userName}
-              </span>
-              <span className="text-body-sm text-light-on-surface-muted">
-                {userEmail}
-              </span>
-            </div>
-          ) : null}
+          {effectiveName && effectiveEmail ? (
+            <Link
+              href="/profile"
+              className="flex items-center gap-wb-sm rounded-btn px-wb-xs py-wb-xs transition-colors hover:bg-primary-tint/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bright-blue"
+            >
+              <UserAvatar
+                size="sm"
+                name={effectiveName}
+                email={effectiveEmail}
+                avatarUrl={authAvatarUrl}
+              />
+              <div className="hidden flex-col items-start sm:flex">
+                <span className="text-label-md text-light-on-surface">
+                  {effectiveName}
+                </span>
+                <span className="text-body-sm text-light-on-surface-muted">
+                  {effectiveEmail}
+                </span>
+              </div>
+            </Link>
+          ) : (
+            <Link
+              href="/profile"
+              className={buttonVariants({ variant: "ghost", size: "compact" })}
+            >
+              <UserCircle size={ICON_SIZES.badge} aria-hidden="true" />
+              <span className="hidden sm:inline">My Profile</span>
+            </Link>
+          )}
 
           <Link
             href={rightLinkHref}

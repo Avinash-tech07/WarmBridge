@@ -9,9 +9,12 @@ import { createDeliveriesRouter } from "./deliveries/deliveries.routes.js";
 import { createDonationsRouter } from "./donations/donations.routes.js";
 import { healthRouter } from "./health/health.routes.js";
 import { createInventoryRouter } from "./inventory/inventory.routes.js";
+import type { GeoPlacesProvider } from "./locations/geoPlacesProvider.js";
+import { createLocationsRouter } from "./locations/locations.routes.js";
 import { createPaymentsRouter } from "./payments/payments.routes.js";
 import type { RazorpayClient } from "./payments/razorpayClient.js";
 import { createPickupsRouter } from "./pickups/pickups.routes.js";
+import { createProfileRouter } from "./profile/profile.routes.js";
 import { createShelterRequestsRouter } from "./requests/shelterRequests.routes.js";
 import { createMembershipsRouter } from "./memberships/memberships.routes.js";
 import { createOrganisationsRouter } from "./organisations/organisations.routes.js";
@@ -31,17 +34,39 @@ export function createApiRouter(deps: {
   repositories: ApiRepositories;
   storage: ObjectStorageAdapter;
   razorpay: RazorpayClient;
+  geoProvider: GeoPlacesProvider;
   inviteHmacSecret?: string;
   otpHmacSecret?: string;
   now?: () => Date;
 }): Router {
+  const placeProofSecret = deps.otpHmacSecret || deps.inviteHmacSecret;
   const router = Router();
   router.use(healthRouter);
   router.use(
     createAuthRouter({
       verifier: deps.auth.verifier,
       profileFetcher: deps.auth.profileFetcher,
-      userRepo: deps.repositories.users
+      userRepo: deps.repositories.users,
+      storage: deps.storage
+    })
+  );
+  router.use(
+    createProfileRouter({
+      verifier: deps.auth.verifier,
+      profileFetcher: deps.auth.profileFetcher,
+      userRepo: deps.repositories.users,
+      uploadsRepo: deps.repositories.uploads,
+      storage: deps.storage,
+      placeProofSecret,
+      now: deps.now
+    })
+  );
+  router.use(
+    createLocationsRouter({
+      verifier: deps.auth.verifier,
+      geoProvider: deps.geoProvider,
+      placeProofSecret,
+      now: deps.now
     })
   );
   router.use(

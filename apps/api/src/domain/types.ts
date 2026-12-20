@@ -58,7 +58,7 @@ export const REVIEW_DECISIONS = [
 
 export type OrganisationReviewDecision = (typeof REVIEW_DECISIONS)[number];
 
-export const UPLOAD_PURPOSES = ["NGO_EVIDENCE"] as const;
+export const UPLOAD_PURPOSES = ["NGO_EVIDENCE", "PROFILE_AVATAR"] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
 export const ALLOWED_UPLOAD_CONTENT_TYPES = [
@@ -69,7 +69,44 @@ export const ALLOWED_UPLOAD_CONTENT_TYPES = [
 export type AllowedUploadContentType =
   (typeof ALLOWED_UPLOAD_CONTENT_TYPES)[number];
 
+export const ALLOWED_AVATAR_CONTENT_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+] as const;
+export type AllowedAvatarContentType =
+  (typeof ALLOWED_AVATAR_CONTENT_TYPES)[number];
+
 export type UploadStatus = "PRESIGNED" | "VERIFIED" | "ATTACHED";
+
+export const ADDRESS_VALIDATION_STATUSES = [
+  "PROVIDER_MATCHED",
+  "APPROXIMATE",
+  "MANUAL_UNVERIFIED"
+] as const;
+export type AddressValidationStatus =
+  (typeof ADDRESS_VALIDATION_STATUSES)[number];
+
+export interface GeoAddress {
+  formattedAddress: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  landmark?: string;
+  locality?: string;
+  city?: string;
+  district?: string;
+  state?: string;
+  postalCode?: string;
+  countryCode: string;
+  latitude?: number;
+  longitude?: number;
+  provider?: "AWS_LOCATION_PLACES_V2";
+  providerPlaceId?: string;
+  accuracy?: string;
+  validationStatus: AddressValidationStatus;
+  confirmedByUserAt?: string;
+  geocodedAt?: string;
+}
 
 export type InvitationStatus = "INVITED" | "ACCEPTED" | "REVOKED";
 
@@ -81,6 +118,10 @@ export interface UserProfile {
   emailVerified: boolean;
   name: string;
   phone: string | null;
+  phoneVerified?: boolean;
+  avatarKey?: string | null;
+  address?: GeoAddress | null;
+  version?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -151,7 +192,7 @@ export interface UploadRecord {
   uploadId: string;
   userId: string;
   s3Key: string;
-  contentType: AllowedUploadContentType;
+  contentType: AllowedUploadContentType | AllowedAvatarContentType;
   sizeBytes: number;
   purpose: UploadPurpose;
   status: UploadStatus;

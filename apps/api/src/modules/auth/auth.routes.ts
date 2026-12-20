@@ -5,6 +5,8 @@ import {
 } from "../../middleware/auth.js";
 import { AppError } from "../../middleware/errorHandler.js";
 import type { UserRepository } from "../../repositories/contracts.js";
+import { buildProfileResponsePayload } from "../profile/profile.routes.js";
+import type { ObjectStorageAdapter } from "../uploads/s3Storage.js";
 import type { AccessTokenVerifier, CognitoProfileFetcher } from "./cognito.js";
 
 const REQUIRED_COGNITO_USER_SCOPE = "aws.cognito.signin.user.admin";
@@ -117,6 +119,7 @@ export function createAuthRouter(deps: {
   verifier: AccessTokenVerifier;
   profileFetcher: CognitoProfileFetcher;
   userRepo: UserRepository;
+  storage?: ObjectStorageAdapter;
 }): Router {
   const router = Router();
 
@@ -182,11 +185,27 @@ export function createAuthRouter(deps: {
           nowIso: new Date().toISOString()
         });
 
-        res.status(200).json({
-          data: {
-            user
-          }
-        });
+        const data = deps.storage
+          ? await buildProfileResponsePayload(user, deps.storage)
+          : {
+              user: {
+                userId: user.userId,
+                email: user.email,
+                emailVerified: user.emailVerified,
+                name: user.name,
+                phone: user.phone,
+                phoneVerified: user.phoneVerified ?? false,
+                hasAvatar: Boolean(user.avatarKey),
+                address: user.address ?? null,
+                version: user.version ?? 1,
+                createdAt: user.createdAt,
+                updatedAt: user.updatedAt
+              },
+              avatarUrl: null,
+              avatarExpiresAt: null
+            };
+
+        res.status(200).json({ data });
       } catch (error) {
         next(error);
       }

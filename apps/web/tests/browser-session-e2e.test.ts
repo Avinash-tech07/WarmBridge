@@ -158,6 +158,72 @@ test(
     let otpVerifiedAt: string | undefined;
     const expectedOtp = "583921";
 
+    const TINY_PNG_BASE64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+    const TINY_PNG_BUF = Buffer.from(TINY_PNG_BASE64, "base64");
+
+    interface MockProfileState {
+      userId: string;
+      email: string;
+      emailVerified: true;
+      name: string;
+      phone: string | null;
+      phoneVerified: boolean;
+      hasAvatar: boolean;
+      avatarUrl: string | null;
+      avatarExpiresAt: string | null;
+      address: Record<string, unknown> | null;
+      version: number;
+      createdAt: string;
+      updatedAt: string;
+    }
+
+    const mockProfiles = new Map<string, MockProfileState>();
+    const pendingAvatars = new Map<string, string>();
+    const getOrInitMockProfile = (u: {
+      userId: string;
+      email: string;
+      name: string;
+    }): MockProfileState => {
+      const existing = mockProfiles.get(u.userId);
+      if (existing) return existing;
+      const created: MockProfileState = {
+        userId: u.userId,
+        email: u.email,
+        emailVerified: true,
+        name: u.name,
+        phone: null,
+        phoneVerified: false,
+        hasAvatar: false,
+        avatarUrl: null,
+        avatarExpiresAt: null,
+        address: null,
+        version: 1,
+        createdAt: "2026-12-19T00:00:00.000Z",
+        updatedAt: "2026-12-19T00:00:00.000Z"
+      };
+      mockProfiles.set(u.userId, created);
+      return created;
+    };
+
+    const serializeProfilePayload = (p: MockProfileState) => ({
+      user: {
+        userId: p.userId,
+        email: p.email,
+        emailVerified: p.emailVerified,
+        name: p.name,
+        phone: p.phone,
+        phoneVerified: p.phoneVerified,
+        hasAvatar: p.hasAvatar,
+        address: p.address,
+        version: p.version,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt
+      },
+      avatarUrl: p.avatarUrl,
+      avatarExpiresAt: p.avatarExpiresAt
+    });
+
     const apiServer = http.createServer((req, res) => {
       res.setHeader(
         "Access-Control-Allow-Origin",
@@ -194,20 +260,142 @@ test(
           );
           return;
         }
+        if (url.startsWith("/mock-avatar.png")) {
+          res.writeHead(200, { "Content-Type": "image/png" });
+          res.end(TINY_PNG_BUF);
+          return;
+        }
+        if (url.startsWith("/avatar-put/") && req.method === "PUT") {
+          res.writeHead(200);
+          res.end();
+          return;
+        }
         if (url.startsWith("/auth/profile-sync")) {
+          const p = getOrInitMockProfile(currentUser);
+          res.writeHead(200);
+          res.end(JSON.stringify({ data: serializeProfilePayload(p) }));
+          return;
+        }
+        if (url === "/me/profile" && req.method === "GET") {
+          const p = getOrInitMockProfile(currentUser);
+          res.writeHead(200);
+          res.end(JSON.stringify({ data: serializeProfilePayload(p) }));
+          return;
+        }
+        if (url === "/me/profile" && req.method === "PATCH") {
+          const p = getOrInitMockProfile(currentUser);
+          const body = rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : {};
+          if (typeof body.name === "string" && body.name.trim()) {
+            p.name = body.name.trim();
+          }
+          if ("phone" in body) {
+            p.phone = typeof body.phone === "string" ? body.phone : null;
+            p.phoneVerified = false;
+          }
+          if ("address" in body) {
+            p.address =
+              body.address && typeof body.address === "object"
+                ? (body.address as Record<string, unknown>)
+                : null;
+          }
+          p.version += 1;
+          p.updatedAt = new Date().toISOString();
+          res.writeHead(200);
+          res.end(JSON.stringify({ data: serializeProfilePayload(p) }));
+          return;
+        }
+        if (url === "/me/avatar/presign" && req.method === "POST") {
+          const uploadId = `up_e2e_${Date.now()}`;
+          pendingAvatars.set(uploadId, currentUser.userId);
           res.writeHead(200);
           res.end(
             JSON.stringify({
               data: {
-                user: {
-                  userId: currentUser.userId,
-                  email: currentUser.email,
-                  emailVerified: true,
-                  name: currentUser.name,
-                  phone: null,
-                  createdAt: "2026-12-19T00:00:00.000Z",
-                  updatedAt: "2026-12-19T00:00:00.000Z"
-                }
+                uploadId,
+                s3Key: `profile-avatars/${currentUser.userId}/${uploadId}.png`,
+                uploadUrl: `http://127.0.0.1:${API_PORT}/avatar-put/${uploadId}`,
+                expiresAt: new Date(Date.now() + 120_000).toISOString()
+              }
+            })
+          );
+          return;
+        }
+        if (url === "/me/avatar/confirm" && req.method === "POST") {
+          const body = rawBody ? (JSON.parse(rawBody) as { uploadId?: string }) : {};
+          const p = getOrInitMockProfile(currentUser);
+          if (!body.uploadId || !pendingAvatars.has(body.uploadId)) {
+            res.writeHead(400);
+            res.end(
+              JSON.stringify({
+                error: { code: "VALIDATION_ERROR", message: "Unknown uploadId" }
+              })
+            );
+            return;
+          }
+          p.hasAvatar = true;
+          p.version += 1;
+          p.avatarUrl = `http://127.0.0.1:${API_PORT}/mock-avatar.png?v=${p.version}`;
+          p.avatarExpiresAt = new Date(Date.now() + 120_000).toISOString();
+          p.updatedAt = new Date().toISOString();
+          res.writeHead(200);
+          res.end(JSON.stringify({ data: serializeProfilePayload(p) }));
+          return;
+        }
+        if (url === "/me/avatar" && req.method === "DELETE") {
+          const p = getOrInitMockProfile(currentUser);
+          p.hasAvatar = false;
+          p.avatarUrl = null;
+          p.avatarExpiresAt = null;
+          p.version += 1;
+          p.updatedAt = new Date().toISOString();
+          res.writeHead(200);
+          res.end(JSON.stringify({ data: serializeProfilePayload(p) }));
+          return;
+        }
+        if (url.startsWith("/locations/suggestions")) {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              data: {
+                items: [
+                  {
+                    placeId: "place_e2e_bandra",
+                    label: "14 Pali Hill, Bandra West, Mumbai 400050, Maharashtra, India",
+                    secondaryText: "Bandra West, Mumbai, Maharashtra, 400050",
+                    placeType: "PointAddress",
+                    validationPreview: "PROVIDER_MATCHED"
+                  }
+                ]
+              }
+            })
+          );
+          return;
+        }
+        if (url === "/locations/resolve" && req.method === "POST") {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              data: {
+                address: {
+                  formattedAddress:
+                    "14 Pali Hill, Bandra West, Mumbai 400050, Maharashtra, India",
+                  addressLine1: "14 Pali Hill",
+                  locality: "Bandra West",
+                  city: "Mumbai",
+                  district: "Mumbai Suburban",
+                  state: "Maharashtra",
+                  postalCode: "400050",
+                  countryCode: "IN",
+                  latitude: 19.0644,
+                  longitude: 72.8271,
+                  provider: "AWS_LOCATION_PLACES_V2",
+                  providerPlaceId: "place_e2e_bandra",
+                  validationStatus: "PROVIDER_MATCHED",
+                  accuracy: "EXACT_OR_STREET",
+                  geocodedAt: "2026-12-20T10:00:00.000Z"
+                },
+                placeType: "PointAddress",
+                placeProofToken: "e2e-place-proof-token"
               }
             })
           );
@@ -1039,6 +1227,304 @@ test(
 
       await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/invitations/accept` });
       view = await cdp.waitForText("Role Invitation Acceptance Restricted");
+
+      // Six-Role My Profile E2E: /profile link visibility, 6-role rendering, keyboard autocomplete, manual toggle, avatar upload/reload/remove, 1440px + 390px
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false
+      });
+
+      const sixRoleProfiles = [
+        {
+          label: "DONOR",
+          sub: "user-donor-prof",
+          email: "donor-prof@example.org",
+          name: "Diya Donor",
+          roleBadge: "Donor",
+          specialized: false,
+          memberships: [] as Array<Record<string, string>>
+        },
+        {
+          label: "SUPER_ADMIN",
+          sub: "user-super-prof",
+          email: "super-prof@warmbridge.org",
+          name: "Platform Admin",
+          roleBadge: "Super Admin",
+          specialized: true,
+          memberships: [
+            {
+              membershipId: "m_super_prof",
+              organisationId: "PLATFORM",
+              userId: "user-super-prof",
+              role: "SUPER_ADMIN",
+              scopeType: "PLATFORM",
+              scopeId: "PLATFORM",
+              status: "ACTIVE",
+              createdAt: "2026-12-20T00:00:00.000Z",
+              updatedAt: "2026-12-20T00:00:00.000Z"
+            }
+          ]
+        },
+        {
+          label: "NGO_ADMIN",
+          sub: "user-ngo-prof",
+          email: "ngo-prof@example.org",
+          name: "Meera NGO",
+          roleBadge: "NGO Admin",
+          specialized: true,
+          memberships: [
+            {
+              membershipId: "m_ngo_prof",
+              organisationId: "org_pet_1",
+              userId: "user-ngo-prof",
+              role: "NGO_ADMIN",
+              scopeType: "ORGANISATION",
+              scopeId: "ORGANISATION",
+              status: "ACTIVE",
+              createdAt: "2026-12-20T00:00:00.000Z",
+              updatedAt: "2026-12-20T00:00:00.000Z"
+            }
+          ]
+        },
+        {
+          label: "CENTRE_MANAGER",
+          sub: "user-cm-prof",
+          email: "cm-prof@example.org",
+          name: "Rohan Centre",
+          roleBadge: "Centre Manager",
+          specialized: true,
+          memberships: [
+            {
+              membershipId: "m_cm_prof",
+              organisationId: "org_pet_1",
+              userId: "user-cm-prof",
+              role: "CENTRE_MANAGER",
+              scopeType: "CENTRE",
+              scopeId: "centre-1",
+              status: "ACTIVE",
+              createdAt: "2026-12-20T00:00:00.000Z",
+              updatedAt: "2026-12-20T00:00:00.000Z"
+            }
+          ]
+        },
+        {
+          label: "SHELTER_MANAGER",
+          sub: "user-sm-prof",
+          email: "sm-prof@example.org",
+          name: "Sana Shelter",
+          roleBadge: "Shelter Manager",
+          specialized: true,
+          memberships: [
+            {
+              membershipId: "m_sm_prof",
+              organisationId: "org_pet_1",
+              userId: "user-sm-prof",
+              role: "SHELTER_MANAGER",
+              scopeType: "SHELTER",
+              scopeId: "shelter-1",
+              status: "ACTIVE",
+              createdAt: "2026-12-20T00:00:00.000Z",
+              updatedAt: "2026-12-20T00:00:00.000Z"
+            }
+          ]
+        },
+        {
+          label: "VOLUNTEER",
+          sub: "user-vol-prof",
+          email: "vol-prof@example.org",
+          name: "Vikram Volunteer",
+          roleBadge: "Volunteer",
+          specialized: true,
+          memberships: [
+            {
+              membershipId: "m_vol_prof",
+              organisationId: "org_pet_1",
+              userId: "user-vol-prof",
+              role: "VOLUNTEER",
+              scopeType: "ORGANISATION",
+              scopeId: "ORGANISATION",
+              status: "ACTIVE",
+              createdAt: "2026-12-20T00:00:00.000Z",
+              updatedAt: "2026-12-20T00:00:00.000Z"
+            }
+          ]
+        }
+      ];
+
+      await waitForHttp(`http://localhost:${WEB_PORT}/profile`, 60_000);
+
+      for (const r of sixRoleProfiles) {
+        await setRoleSession(r);
+        await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/workspaces` });
+        await cdp.waitForText("My Profile");
+        assert.ok(
+          await cdp.evalExpr<boolean>(
+            `Array.from(document.querySelectorAll('a')).some((a) => (a.getAttribute('href') || '') === '/profile')`
+          ),
+          `${r.label} missing /profile link on /workspaces`
+        );
+
+        await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/profile` });
+        await cdp.waitForText("Verified Email Lock Active");
+        view = await cdp.waitForText(r.name);
+        assert.equal(
+          await cdp.evalExpr<string>(
+            `(document.getElementById('profile-email')?.value || '')`
+          ),
+          r.email,
+          `${r.label} email mismatch on /profile`
+        );
+        assert.ok(view.body.includes(r.roleBadge), `${r.label} role badge missing on /profile`);
+        assert.ok(
+          await cdp.evalExpr<boolean>(
+            `Array.from(document.querySelectorAll('aside a')).some((a) => (a.getAttribute('href') || '') === '/profile')`
+          ),
+          `${r.label} missing My Profile link in sidebar on /profile`
+        );
+        if (r.specialized) {
+          await assertNoDonorOnboardingCtas(`${r.label} /profile`);
+        }
+        assert.equal(
+          await cdp.evalExpr<boolean>(`document.documentElement.scrollWidth > window.innerWidth`),
+          false,
+          `${r.label} /profile overflow on 1440px`
+        );
+      }
+
+      // Interactive E2E on NGO_ADMIN /profile: avatar upload, edit name/phone, manual toggle + keyboard autocomplete, Save, reload, remove avatar, and 390px mobile check
+      await setRoleSession(sixRoleProfiles[2]!);
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/profile` });
+      await cdp.waitForText("Verified Email Lock Active");
+      await cdp.waitForText("Meera NGO");
+
+      // Upload profile avatar via CDP DOM.setFileInputFiles
+      const tempPngPath = path.join(userDataDir, "e2e-avatar.png");
+      fs.writeFileSync(tempPngPath, TINY_PNG_BUF);
+      const doc = (await cdp.send("DOM.getDocument", { depth: -1 })) as {
+        root: { nodeId: number };
+      };
+      const fileInputNode = (await cdp.send("DOM.querySelector", {
+        nodeId: doc.root.nodeId,
+        selector: 'input[type="file"][aria-label="Upload profile photo"]'
+      })) as { nodeId: number };
+      assert.ok(fileInputNode.nodeId > 0);
+      await cdp.send("DOM.setFileInputFiles", {
+        nodeId: fileInputNode.nodeId,
+        files: [tempPngPath]
+      });
+      await cdp.waitForText("Remove Photo");
+
+      const headerAvatarLoaded = await cdp.evalExpr<boolean>(`
+        Array.from(document.querySelectorAll('header img')).some((img) => img.complete && img.naturalWidth > 0)
+      `);
+      assert.equal(headerAvatarLoaded, true);
+
+      // Enter edit mode
+      await cdp.evalExpr(`(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('Edit Profile'));
+        if (!btn) throw new Error('Edit Profile button missing');
+        btn.click();
+      })()`);
+      await cdp.waitForText("Save Changes");
+
+      // Update name and phone
+      await cdp.evalExpr(`(() => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        const nameEl = document.getElementById('profile-fullname');
+        const phoneEl = document.getElementById('profile-phone');
+        setter.call(nameEl, 'Meera NGO Updated');
+        nameEl.dispatchEvent(new Event('input', { bubbles: true }));
+        setter.call(phoneEl, '+919820455190');
+        phoneEl.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+
+      // Toggle Manual / Unverified Address on and off
+      await cdp.evalExpr(`(() => {
+        const label = Array.from(document.querySelectorAll('label')).find((l) => (l.textContent || '').includes('Use Manual / Unverified Address'));
+        const cb = label?.querySelector('input[type="checkbox"]');
+        if (!cb) throw new Error('Manual address toggle missing');
+        cb.click();
+      })()`);
+      await cdp.waitForText("Street / Village / Full Address Line");
+
+      await cdp.evalExpr(`(() => {
+        const label = Array.from(document.querySelectorAll('label')).find((l) => (l.textContent || '').includes('Use Manual / Unverified Address'));
+        const cb = label?.querySelector('input[type="checkbox"]');
+        if (!cb) throw new Error('Manual address toggle missing');
+        cb.click();
+      })()`);
+      await cdp.waitForText("Smart Address Search");
+
+      // Keyboard-navigable address autocomplete (type "Bandra", ArrowDown, Enter)
+      await cdp.evalExpr(`(() => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        const input = document.getElementById('wb-address-autocomplete');
+        input.focus();
+        setter.call(input, 'Bandra');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await cdp.waitForText("14 Pali Hill, Bandra West");
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: "ArrowDown",
+        code: "ArrowDown",
+        windowsVirtualKeyCode: 40
+      });
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 13
+      });
+      await cdp.waitForText("Provider Matched");
+
+      // Save profile and verify live update in header + persistence across Page.reload
+      await cdp.evalExpr(`(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('Save Changes'));
+        if (!btn) throw new Error('Save Changes button missing');
+        btn.click();
+      })()`);
+      await cdp.waitForText("Profile and address saved.");
+      assert.ok(
+        await cdp.evalExpr<boolean>(
+          `(document.querySelector('header')?.textContent || '').includes('Meera NGO Updated')`
+        )
+      );
+
+      await cdp.send("Page.reload", {});
+      await cdp.waitForText("Verified Email Lock Active");
+      view = await cdp.waitForText("Meera NGO Updated");
+      assert.equal(
+        await cdp.evalExpr<string>(
+          `(document.getElementById('profile-phone')?.value || '')`
+        ),
+        "+919820455190"
+      );
+      assert.ok(view.body.includes("Provider Matched"));
+
+      // Verify 390px mobile layout has zero overflow
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 2,
+        mobile: true
+      });
+      await cdp.waitForText("Meera NGO Updated");
+      assert.equal(
+        await cdp.evalExpr<boolean>(`document.documentElement.scrollWidth > window.innerWidth`),
+        false,
+        "/profile horizontal overflow on 390px mobile"
+      );
+
+      // Remove avatar cleans up header image and returns to Upload Photo
+      await cdp.evalExpr(`(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('Remove Photo'));
+        if (!btn) throw new Error('Remove Photo button missing');
+        btn.click();
+      })()`);
+      await cdp.waitForText("Upload Photo");
 
       cdp.close();
     } finally {
