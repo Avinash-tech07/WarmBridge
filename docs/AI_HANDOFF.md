@@ -1,5 +1,10 @@
 # AI HANDOFF - WarmBridge
 
+## Final Team page
+
+Added the public /team route and Team navigation after Trust, using both supplied portraits converted to WebP. Shared credit, complete biographies and social links are included. Desktop navigation uses the expanded header at xl and the existing menu at narrower widths. Frontend typecheck, lint, production build (59 routes), and git diff check PASS. Landing tests PASS. The test runner also ran the broader frontend suite (40 passed, 1 existing long browser journey timed out at 240 seconds). Focused production browser verification at 1440px and 390px PASS for photos, layout, navigation order and mobile menu interaction. No backend, infrastructure, environment, README or decision record changes. No deployment or push performed.
+
+
 ## Improvement 03 deployment hotfix
 
 CloudFormation MapKey creation failed with AccessDenied and rolled back. Removed the AWS map API key resource/output and switched the shared MapLibre style to OpenFreeMap Liberty. The existing AWS Places V2 geocoding and realtime infrastructure are retained. Local QA PASS: focused infrastructure tests 6/6, typecheck, lint, full tests 129/129 (41 web, 88 API), production build, diff check, SAM validation and SAM build for all three Lambda functions. Browser checks at 1440px and 390px passed with external map requests blocked. Live tile rendering and deployment verification NOT RUN. No decision record change.

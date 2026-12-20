@@ -22,9 +22,10 @@ import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/#top", label: "Home" },
-  { href: "/centres", label: "Centres Directory" },
+  { href: "/centres", label: "Centres Discovery" },
   { href: "/#how-it-works", label: "How It Works" },
-  { href: "/#trust", label: "Trust" }
+  { href: "/#trust", label: "Trust" },
+  { href: "/team", label: "Team" }
 ] as const;
 
 export function WarmBridgeLogoMark({
@@ -125,7 +126,7 @@ export function PublicHeader() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-wb-xl md:flex"
+          className="hidden items-center gap-wb-md xl:flex"
         >
           {navItems.map((item) => (
             <Link
@@ -139,7 +140,7 @@ export function PublicHeader() {
         </nav>
           <NotificationBell/>
 
-        <div className="hidden items-center gap-wb-md md:flex">
+        <div className="hidden items-center gap-wb-md xl:flex">
           {isLoadingSession ? (
             <span
               aria-hidden="true"
@@ -229,7 +230,7 @@ export function PublicHeader() {
           )}
         </div>
 
-        <div className="flex items-center gap-wb-sm md:hidden">
+        <div className="flex items-center gap-wb-sm xl:hidden">
           {isLoadingSession ? null : isAuthenticated ? (
             <Link
               href={dashboardHref}
@@ -274,7 +275,7 @@ export function PublicHeader() {
         <nav
           id="mobile-public-nav"
           aria-label="Mobile navigation"
-          className="absolute inset-x-0 top-full z-40 flex flex-col gap-wb-md border-b border-light-border bg-light-surface px-wb-base py-wb-base shadow-card md:hidden"
+          className="absolute inset-x-0 top-full z-40 flex flex-col gap-wb-md border-b border-light-border bg-light-surface px-wb-base py-wb-base shadow-card xl:hidden"
         >
           {navItems.map((item) => (
             <Link
