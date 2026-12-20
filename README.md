@@ -5,7 +5,7 @@
 
 <br />
 
-<img src="assets/warmbridge-hero.gif" width="100%" alt="Animated WarmBridge winter-relief banner: Every Blanket Counts, with the project emblem and gentle snowfall" />
+<img src="assets/warmbridge-hero1.gif" width="100%" alt="Animated WarmBridge winter-relief banner: Every Blanket Counts, with the project emblem and gentle snowfall" />
 
 <br />
 
