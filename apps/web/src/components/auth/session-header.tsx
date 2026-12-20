@@ -1,4 +1,5 @@
 "use client";
+import {NotificationBell} from "@/components/live/realtime";
 
 import * as React from "react";
 import Link from "next/link";
@@ -203,6 +204,7 @@ export function WorkspaceTopBar({
         </Link>
 
         <div className="flex items-center gap-wb-sm lg:gap-wb-md">
+          <NotificationBell/>
           {effectiveName && effectiveEmail ? (
             <Link
               href="/profile"

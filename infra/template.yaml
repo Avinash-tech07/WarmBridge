@@ -104,6 +104,8 @@ Resources:
     Properties:
       TableName: !Sub "${AppPrefix}-${EnvironmentName}-table"
       BillingMode: PAY_PER_REQUEST
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
       DeletionProtectionEnabled: true
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: false
@@ -247,6 +249,7 @@ Resources:
           UPLOAD_BUCKET_NAME: !Ref WarmBridgeEvidenceBucket
           SSM_PARAM_PREFIX: !Sub "/${AppPrefix}/${EnvironmentName}"
           LOCATION_PLACES_ENABLED: "true"
+          GPS_MIN_INTERVAL_SECONDS: "10"
       Policies:
         - Statement:
             - Sid: WriteToWarmBridgeApiLogGroup
@@ -321,7 +324,161 @@ Resources:
         EntryPoints:
           - src/lambda.ts
 
+  MapKey:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: !Sub "${AppPrefix}-${EnvironmentName}-map"
+      NoExpiry: true
+      Restrictions:
+        AllowActions: ["geo-maps:Get*"]
+        AllowResources:
+          - !Sub "arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default"
+        AllowReferers:
+          - "https://warmbridge-weld.vercel.app/*"
+          - "http://localhost:3000/*"
+  LiveApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "${AppPrefix}-${EnvironmentName}-live"
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: "$request.body.action"
+  LiveIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref LiveApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${SocketFunction.Arn}/invocations"
+  ConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref LiveApi
+      RouteKey: "$connect"
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${LiveIntegration}"
+  DisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref LiveApi
+      RouteKey: "$disconnect"
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${LiveIntegration}"
+  DefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref LiveApi
+      RouteKey: "$default"
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${LiveIntegration}"
+  LiveStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [ConnectRoute, DisconnectRoute, DefaultRoute]
+    Properties:
+      ApiId: !Ref LiveApi
+      StageName: live
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+  LivePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SocketFunction
+      Principal: apigateway.amazonaws.com
+      Action: lambda:InvokeFunction
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${LiveApi}/live/*"
+  SocketLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AppPrefix}-${EnvironmentName}-Socket"
+      RetentionInDays: 7
+  SocketFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref SocketLogGroup
+      CodeUri: ../apps/api
+      Handler: socket.handler
+      Runtime: nodejs22.x
+      Timeout: 10
+      MemorySize: 256
+      Environment:
+        Variables:
+          DYNAMODB_TABLE_NAME: !Ref WarmBridgeTable
+          APP_ORIGIN: !Ref AllowedOrigins
+
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem]
+              Resource:
+                - !GetAtt WarmBridgeTable.Arn
+                - !Sub "${WarmBridgeTable.Arn}/index/*"
+
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: node22
+        Format: cjs
+        EntryPoints: [src/modules/realtime/socket.ts]
+  EventsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AppPrefix}-${EnvironmentName}-Events"
+      RetentionInDays: 7
+  EventsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref EventsLogGroup
+      CodeUri: ../apps/api
+      Handler: events.handler
+      Runtime: nodejs22.x
+      Timeout: 60
+      MemorySize: 256
+      Environment:
+        Variables:
+          DYNAMODB_TABLE_NAME: !Ref WarmBridgeTable
+          APP_ORIGIN: !Ref AllowedOrigins
+          WS_ENDPOINT: !Sub "https://${LiveApi}.execute-api.${AWS::Region}.amazonaws.com/live"
+      Events:
+        Changes:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt WarmBridgeTable.StreamArn
+            StartingPosition: TRIM_HORIZON
+            BatchSize: 5
+            MaximumRetryAttempts: 3
+            BisectBatchOnFunctionError: true
+            FilterCriteria:
+              Filters:
+                - Pattern: '{"eventName":["INSERT","MODIFY"],"dynamodb":{"Keys":{"PK":{"S":[{"prefix":"ORG#"}]},"SK":{"S":["META",{"prefix":"VOLAPP#"},{"prefix":"INVITE#"},{"prefix":"MEMBER#"},{"prefix":"TASK#"},{"prefix":"DONATION#"},{"prefix":"REQUEST#"},{"prefix":"ALLOCATION#"},{"prefix":"VERIFY#"},{"prefix":"PAYMENT#"},{"prefix":"GPS#"}]}}}}'
+                - Pattern: '{"eventName":["INSERT","MODIFY"],"dynamodb":{"Keys":{"PK":{"S":[{"prefix":"USER#"}]},"SK":{"S":["READ",{"prefix":"NOTICE#"}]}}}}'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem]
+              Resource:
+                - !GetAtt WarmBridgeTable.Arn
+                - !Sub "${WarmBridgeTable.Arn}/index/*"
+            - Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${LiveApi}/live/POST/@connections/*"
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: node22
+        Format: cjs
+        EntryPoints: [src/modules/realtime/events.ts]
 Outputs:
+  WebSocketUrl:
+    Value: !Sub "wss://${LiveApi}.execute-api.${AWS::Region}.amazonaws.com/live"
+  BrowserMapKeyName:
+    Value: !Ref MapKey
   ApiBaseUrl:
     Description: Base URL for the WarmBridge HTTP API ($default stage)
     Value: !Sub "https://${WarmBridgeHttpApi}.execute-api.${AWS::Region}.amazonaws.com"

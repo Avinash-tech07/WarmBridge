@@ -1,3 +1,5 @@
+import {createHash} from "node:crypto";
+import {cells,geoIndex,type Point} from "../modules/realtime/geo.js";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
   BatchGetCommand,
@@ -318,6 +320,7 @@ function mapCentreItem(item: Record<string, unknown>): CentreRecord {
     name: String(item.name),
     address: String(item.address),
     city: String(item.city),
+    location: item.location as CentreRecord["location"],
     status: String(item.status) as "ACTIVE" | "INACTIVE",
     createdAt: String(item.createdAt),
     updatedAt: String(item.updatedAt)
@@ -331,6 +334,7 @@ function mapShelterItem(item: Record<string, unknown>): ShelterRecord {
     name: String(item.name),
     address: String(item.address),
     city: String(item.city),
+    location: item.location as CentreRecord["location"],
     status: String(item.status) as "ACTIVE" | "INACTIVE",
     createdAt: String(item.createdAt),
     updatedAt: String(item.updatedAt)
@@ -439,7 +443,7 @@ export class DynamoUserRepository implements UserRepository {
         TableName: this.tableName,
         Key: userProfileKey(input.userId),
         UpdateExpression:
-          "SET #userId = :userId, #email = :email, #emailVerified = :emailVerified, #name = if_not_exists(#name, :name), #phone = if_not_exists(#phone, :phone), #version = if_not_exists(#version, :one), #updatedAt = :now, #createdAt = if_not_exists(#createdAt, :now)",
+          "SET GSI1PK = :lookup, GSI1SK = :owner, #userId = :userId, #email = :email, #emailVerified = :emailVerified, #name = if_not_exists(#name, :name), #phone = if_not_exists(#phone, :phone), #version = if_not_exists(#version, :one), #updatedAt = :now, #createdAt = if_not_exists(#createdAt, :now)",
         ExpressionAttributeNames: {
           "#userId": "userId",
           "#email": "email",
@@ -454,6 +458,7 @@ export class DynamoUserRepository implements UserRepository {
           ":userId": input.userId,
           ":email": input.email,
           ":emailVerified": input.emailVerified,
+          ":lookup":"EMAIL#"+createHash("sha256").update(input.email.trim().toLowerCase()).digest("hex"), ":owner":"USER#"+input.userId,
           ":name": input.name,
           ":phone": input.phone,
           ":one": 1,
@@ -1464,6 +1469,20 @@ export class DynamoOrganisationRepository implements OrganisationRepository {
 }
 
 export class DynamoCentreRepository implements CentreRepository {
+  async saveLocation(record: CentreRecord, expected:string){
+    const index=geoIndex(record.centreId,record.location);
+    const fields:Record<string,unknown>={address:record.address,city:record.city,location:record.location,updatedAt:record.updatedAt,...index};
+    const keys=Object.keys(fields);
+    try{
+      await this.docClient.send(new UpdateCommand({
+        TableName:this.tableName,Key:centreKey(record.organisationId,record.centreId),
+        ConditionExpression:"updatedAt = :expected",
+        UpdateExpression:"SET "+keys.map(f=>"#"+f+" = :"+f).join(", ")+("GSI1PK" in index?"":" REMOVE GSI1PK, GSI1SK"),
+        ExpressionAttributeNames:Object.fromEntries(keys.map(f=>["#"+f,f])),
+        ExpressionAttributeValues:{":expected":expected,...Object.fromEntries(keys.map(f=>[":"+f,fields[f]]))}
+      }));
+    }catch(e){if(e instanceof Error && e.name==="ConditionalCheckFailedException")throw new AppError(409,"CONFLICT","Reload the facility."); throw e}
+  }
   constructor(
     private readonly docClient: DynamoDBDocumentClient,
     private readonly tableName: string,
@@ -1482,6 +1501,7 @@ export class DynamoCentreRepository implements CentreRepository {
               TableName: this.tableName,
               Item: {
                 ...centreKey(centre.organisationId, centre.centreId),
+                ...geoIndex(centre.centreId,centre.location),
                 GSI2PK: `SCOPE#${centre.organisationId}#ORGANISATION#CENTRE`,
                 GSI2SK: `${centre.status}#${centre.createdAt}#${centre.centreId}`,
                 GSI3PK: "PUBLIC#CENTRE#ACTIVE",
@@ -1529,6 +1549,14 @@ export class DynamoCentreRepository implements CentreRepository {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  async candidates(origin:Point){
+    const groups=await Promise.all(cells(origin,true).map(async cell=>{
+      const res=await this.docClient.send(new QueryCommand({TableName:this.tableName,IndexName:"GSI1",
+        KeyConditionExpression:"GSI1PK = :cell",ExpressionAttributeValues:{":cell":cell},Limit:100}));
+      return (res.Items??[]).map(mapCentreItem);
+    }));
+    return groups.flat();
+  }
   async listPublicActive(): Promise<CentreRecord[]> {
     const res = await this.docClient.send(
       new QueryCommand({
@@ -1554,6 +1582,20 @@ export class DynamoCentreRepository implements CentreRepository {
 }
 
 export class DynamoShelterRepository implements ShelterRepository {
+  async saveLocation(record: ShelterRecord, expected:string){
+    const index={};
+    const fields:Record<string,unknown>={address:record.address,city:record.city,location:record.location,updatedAt:record.updatedAt,...index};
+    const keys=Object.keys(fields);
+    try{
+      await this.docClient.send(new UpdateCommand({
+        TableName:this.tableName,Key:shelterKey(record.organisationId,record.shelterId),
+        ConditionExpression:"updatedAt = :expected",
+        UpdateExpression:"SET "+keys.map(f=>"#"+f+" = :"+f).join(", "),
+        ExpressionAttributeNames:Object.fromEntries(keys.map(f=>["#"+f,f])),
+        ExpressionAttributeValues:{":expected":expected,...Object.fromEntries(keys.map(f=>[":"+f,fields[f]]))}
+      }));
+    }catch(e){if(e instanceof Error && e.name==="ConditionalCheckFailedException")throw new AppError(409,"CONFLICT","Reload the facility."); throw e}
+  }
   constructor(
     private readonly docClient: DynamoDBDocumentClient,
     private readonly tableName: string
@@ -2415,6 +2457,20 @@ export class DynamoInventoryRepository implements InventoryRepository {
   }
 }
 
+// Prevent a facility edit or suspension racing a distance-checked transaction.
+function eligibilityConditions(TableName:string,organisationId:string,centreId:string,updatedAt:string){
+  return [
+    {ConditionCheck:{TableName,Key:centreKey(organisationId,centreId),
+      ConditionExpression:"#status = :active AND updatedAt = :version",
+      ExpressionAttributeNames:{"#status":"status"},
+      ExpressionAttributeValues:{":active":"ACTIVE",":version":updatedAt}}},
+    {ConditionCheck:{TableName,Key:organisationMetaKey(organisationId),
+      ConditionExpression:"#status = :approved",
+      ExpressionAttributeNames:{"#status":"status"},
+      ExpressionAttributeValues:{":approved":"APPROVED"}}}
+  ];
+}
+
 export class DynamoDonationRepository implements DonationRepository {
   constructor(
     private readonly docClient: DynamoDBDocumentClient,
@@ -2579,6 +2635,7 @@ export class DynamoDonationRepository implements DonationRepository {
   }
 
   async createPledgeAtomic(params: {
+    centreUpdatedAt: string;
     donation: DonationRecord;
     auditEvent: AuditEventRecord;
     idempotency: IdempotencyRecord;
@@ -2608,6 +2665,7 @@ export class DynamoDonationRepository implements DonationRepository {
       await this.docClient.send(
         new TransactWriteCommand({
           TransactItems: [
+            ...eligibilityConditions(this.tableName,donation.organisationId,donation.centreId,params.centreUpdatedAt),
             {
               Put: {
                 TableName: this.tableName,
@@ -3753,6 +3811,7 @@ export class DynamoPickupTaskRepository implements PickupTaskRepository {
   }
 
   async claimAtomic(params: {
+    centreUpdatedAt: string;
     organisationId: string;
     taskId: string;
     volunteerId: string;
@@ -3818,6 +3877,13 @@ export class DynamoPickupTaskRepository implements PickupTaskRepository {
       await this.docClient.send(
         new TransactWriteCommand({
           TransactItems: [
+            ...eligibilityConditions(this.tableName,current.organisationId,current.centreId,params.centreUpdatedAt),
+            {ConditionCheck:{
+              TableName:this.tableName,
+              Key:membershipBaseKey(current.organisationId,params.volunteerId,"VOLUNTEER","ORGANISATION"),
+              ConditionExpression:"#status = :active",ExpressionAttributeNames:{"#status":"status"},
+              ExpressionAttributeValues:{":active":"ACTIVE"}
+            }},
             {
               Update: {
                 TableName: this.tableName,
@@ -6326,9 +6392,9 @@ export function createUnconfiguredRepositories(): ApiRepositories {
       create: fail,
       getById: fail,
       listByOrganisation: fail,
-      listPublicActive: fail
+      saveLocation: fail, candidates: fail, listPublicActive: fail
     },
-    shelters: { create: fail, getById: fail, listByOrganisation: fail },
+    shelters: { saveLocation: fail, create: fail, getById: fail, listByOrganisation: fail },
     invitations: {
       createAtomic: fail,
       listByOrganisation: fail,

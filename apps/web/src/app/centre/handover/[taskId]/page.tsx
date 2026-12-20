@@ -141,7 +141,7 @@ function CentreHandoverContent() {
       setTask(result.task);
       setBalance(result.balance);
       setSuccessMsg(
-        `Physical handover confirmed. ${result.task.quantity} blankets are now In Transit; destination shelter must verify final delivery via OTP.`
+        `Physical handover confirmed. ${result.task.quantity} blankets are now In Transit; the shelter issues the code for the volunteer to verify.`
       );
     } catch (err) {
       setError(

@@ -94,12 +94,13 @@ export function formatRoleDisplayName(role: string): string {
 export function resolveEffectiveAccountCapabilities(
   memberships: readonly MembershipSummary[] = []
 ): EffectiveAccountCapabilities {
-  const activeSpecializedMemberships = memberships.filter(
+  const specialized = memberships.filter(
     (m) => m.status === "ACTIVE" && isSpecializedRole(m.role)
   );
 
+  const activeSpecializedMemberships=specialized.filter(m=>!m.organisationSuspended);
   const roleSet = new Set<SpecializedRole>();
-  for (const m of activeSpecializedMemberships) {
+  for (const m of specialized) {
     if (isSpecializedRole(m.role)) {
       roleSet.add(m.role);
     }
@@ -108,7 +109,7 @@ export function resolveEffectiveAccountCapabilities(
   const activeSpecializedRoles = [...roleSet].sort(
     (a, b) => ROLE_PRECEDENCE_ORDER[a] - ROLE_PRECEDENCE_ORDER[b]
   );
-  const hasSpecializedRole = activeSpecializedMemberships.length > 0;
+  const hasSpecializedRole = specialized.length > 0;
   const effectiveAccountRole: EffectiveAccountRole = hasSpecializedRole
     ? activeSpecializedRoles[0]!
     : "DONOR";

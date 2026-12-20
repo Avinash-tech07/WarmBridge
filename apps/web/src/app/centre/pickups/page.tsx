@@ -1,4 +1,6 @@
 "use client";
+import {useLive} from "@/components/live/realtime";
+import {Tracking} from "@/components/live/tracking";
 
 import * as React from "react";
 import Link from "next/link";
@@ -32,6 +34,7 @@ import {
 } from "@/lib/deliveries-api";
 
 function CentrePickupsContent() {
+  const update=useLive()?.version;
   const session = useAuthenticatedSession();
   const scope = useCentreMembershipScope(session);
 
@@ -72,7 +75,7 @@ function CentrePickupsContent() {
       return;
     }
     void loadTasks(session.accessToken, scope.orgId);
-  }, [session.status, session.accessToken, scope.authorized, scope.orgId, loadTasks]);
+  }, [update, session.status, session.accessToken, scope.authorized, scope.orgId, loadTasks]);
 
   const qs =
     scope.orgId || scope.centreId
@@ -142,6 +145,7 @@ function CentrePickupsContent() {
           </Link>
         </div>
 
+        {scope.authorized && <Tracking org={scope.orgId} tasks={tasks} phase="CLAIMED"/>}
         {session.status === "loading" || loading ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2

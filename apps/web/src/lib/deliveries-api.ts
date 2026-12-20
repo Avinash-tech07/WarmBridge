@@ -95,6 +95,7 @@ export async function fetchPickups(
   organisationId: string,
   params: {
     status?: PickupTaskStatus;
+    origin?:{latitude:number;longitude:number};
     mine?: boolean;
     limit?: number;
     cursor?: string;
@@ -103,6 +104,7 @@ export async function fetchPickups(
 ): Promise<PaginatedResult<PickupTaskRecord>> {
   assertAccessTokenJwt(accessToken);
   const search = new URLSearchParams();
+  if(params.origin){search.set("lat",String(params.origin.latitude));search.set("lng",String(params.origin.longitude))}
   if (params.status) search.set("status", params.status);
   if (params.mine) search.set("mine", "true");
   if (params.limit) search.set("limit", String(params.limit));
@@ -151,7 +153,8 @@ export async function claimPickupTask(
   organisationId: string,
   taskId: string,
   idempotencyKey = createClientIdempotencyKey(),
-  options: ApiRequestOptions = {}
+  options: ApiRequestOptions = {},
+  origin?:{latitude:number;longitude:number}
 ): Promise<PickupTaskRecord> {
   assertAccessTokenJwt(accessToken);
   const res = await apiRequest<{ task: PickupTaskRecord }>(
@@ -165,7 +168,7 @@ export async function claimPickupTask(
         "Idempotency-Key": idempotencyKey,
         ...(options.headers ?? {})
       },
-      body: JSON.stringify({})
+      body: JSON.stringify({origin})
     }
   );
   return res.data.task;

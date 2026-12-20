@@ -131,13 +131,16 @@ export interface UploadRepository {
 }
 
 export interface CentreRepository {
+  saveLocation(record: CentreRecord, expected:string): Promise<void>;
   create(centre: CentreRecord, auditEvent: AuditEventRecord): Promise<CentreRecord>;
   getById(organisationId: string, centreId: string): Promise<CentreRecord | null>;
   listByOrganisation(organisationId: string): Promise<CentreRecord[]>;
+  candidates(origin: import("../modules/realtime/geo.js").Point): Promise<CentreRecord[]>;
   listPublicActive(): Promise<CentreRecord[]>;
 }
 
 export interface ShelterRepository {
+  saveLocation(record: ShelterRecord, expected:string): Promise<void>;
   create(shelter: ShelterRecord, auditEvent: AuditEventRecord): Promise<ShelterRecord>;
   getById(organisationId: string, shelterId: string): Promise<ShelterRecord | null>;
   listByOrganisation(organisationId: string): Promise<ShelterRecord[]>;
@@ -241,6 +244,7 @@ export interface DonationRepository {
     filters?: { centreId?: string; status?: DonationStatus }
   ): Promise<DonationRecord[]>;
   createPledgeAtomic(params: {
+    centreUpdatedAt: string;
     donation: DonationRecord;
     auditEvent: AuditEventRecord;
     idempotency: IdempotencyRecord;
@@ -420,6 +424,7 @@ export interface PickupTaskRepository {
     }
   ): Promise<PickupTaskRecord[]>;
   claimAtomic(params: {
+    centreUpdatedAt: string;
     organisationId: string;
     taskId: string;
     volunteerId: string;

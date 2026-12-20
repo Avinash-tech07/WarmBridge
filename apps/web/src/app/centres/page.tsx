@@ -1,4 +1,5 @@
 "use client";
+import DonorPledgePage from "../donor/pledge/page";
 
 import * as React from "react";
 import Link from "next/link";
@@ -43,7 +44,8 @@ export default function PublicCentresDirectoryPage() {
   const showDonorOnboardingCtas =
     authStatus !== "loading" &&
     !(authStatus === "authenticated" && caps.hasSpecializedRole);
-  const apiConfigured = Boolean(publicEnv.isApiConfigured);
+  const localDonor=authStatus==="authenticated"&&!caps.hasSpecializedRole;
+  const apiConfigured = !localDonor && Boolean(publicEnv.isApiConfigured);
   const [centres, setCentres] = React.useState<PublicCentreSummary[]>([]);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [cityFilter, setCityFilter] = React.useState("");
@@ -113,6 +115,7 @@ export default function PublicCentresDirectoryPage() {
     };
   }, [apiConfigured]);
 
+  if(localDonor)return <DonorPledgePage/>;
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     void loadDirectory(searchQuery, cityFilter);

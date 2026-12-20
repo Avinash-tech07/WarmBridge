@@ -596,6 +596,7 @@ export class InMemoryOrganisationRepository implements OrganisationRepository {
 }
 
 export class InMemoryCentreRepository implements CentreRepository {
+  async saveLocation(record: CentreRecord, expected:string){const key="ORG#"+record.organisationId+"#CENTRE#"+record.centreId; if(this.items.get(key)?.updatedAt!==expected)throw new AppError(409,"CONFLICT","Reload the facility.");this.items.set(key,record)}
   private readonly items = new Map<string, CentreRecord>();
 
   constructor(
@@ -632,6 +633,7 @@ export class InMemoryCentreRepository implements CentreRepository {
     return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  candidates(){return this.listPublicActive()}
   async listPublicActive(): Promise<CentreRecord[]> {
     const result: CentreRecord[] = [];
     for (const item of this.items.values()) {
@@ -648,6 +650,7 @@ export class InMemoryCentreRepository implements CentreRepository {
 }
 
 export class InMemoryShelterRepository implements ShelterRepository {
+  async saveLocation(record: ShelterRecord, expected:string){const key="ORG#"+record.organisationId+"#SHELTER#"+record.shelterId; if(this.items.get(key)?.updatedAt!==expected)throw new AppError(409,"CONFLICT","Reload the facility.");this.items.set(key,record)}
   private readonly items = new Map<string, ShelterRecord>();
 
   constructor(private readonly auditRepo: InMemoryAuditRepository) {}

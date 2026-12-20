@@ -87,6 +87,7 @@ export type MembershipStatus =
   | "REJECTED";
 
 export interface MembershipSummary {
+  organisationSuspended?:boolean;
   membershipId: string;
   organisationId: string;
   userId: string;

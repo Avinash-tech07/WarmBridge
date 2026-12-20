@@ -1,4 +1,5 @@
 "use client";
+import {useLive} from "@/components/live/realtime";
 
 import * as React from "react";
 import Link from "next/link";
@@ -43,6 +44,7 @@ import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 import { cn } from "@/lib/utils";
 
 function VolunteerDashboardContent() {
+  const update=useLive()?.version;
   const session = useAuthenticatedSession();
   const caps = resolveEffectiveAccountCapabilities(session.memberships);
   const scope = useVolunteerScope(session);
@@ -82,7 +84,7 @@ function VolunteerDashboardContent() {
       return;
     }
     void loadTasks(session.accessToken, scope.orgId);
-  }, [session.status, session.accessToken, scope.authorized, scope.orgId, loadTasks]);
+  }, [update, session.status, session.accessToken, scope.authorized, scope.orgId, loadTasks]);
 
   const qs = scope.orgId
     ? `?${new URLSearchParams({ orgId: scope.orgId }).toString()}`
@@ -92,9 +94,7 @@ function VolunteerDashboardContent() {
     session.status === "authenticated" && scope.authorized && !loaded;
 
   const userId = session.user?.userId;
-  const availableCount = tasks.filter(
-    (t) => t.status === "AVAILABLE" || isPickupClaimExpired(t, nowMs)
-  ).length;
+  const availableCount = "10 km";
   const myActiveTasks = tasks.filter(
     (t) =>
       t.volunteerId === userId &&
@@ -236,7 +236,7 @@ function VolunteerDashboardContent() {
 
             <MetricCardGrid className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
               <MetricCard
-                label="Available Pickups"
+                label="Pickup search radius"
                 value={availableCount}
                 tone="primary"
               />

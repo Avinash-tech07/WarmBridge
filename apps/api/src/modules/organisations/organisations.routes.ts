@@ -1,3 +1,4 @@
+import {facility} from "../realtime/geo.js";
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import {
@@ -222,6 +223,7 @@ function buildAuditEvent(params: {
 }
 
 export function createOrganisationsRouter(deps: {
+  placeProofSecret?:string;
   verifier: AccessTokenVerifier;
   organisationsRepo: OrganisationRepository;
   membershipRepo: MembershipRepository;
@@ -907,12 +909,14 @@ export function createOrganisationsRouter(deps: {
         }
 
         const nowIso = new Date().toISOString();
+        const location=body.location?facility(body,auth.userId,deps.placeProofSecret):undefined;
         const centre: CentreRecord = {
+          ...(location?{location}:{}),
           centreId: `ctr_${randomUUID()}`,
           organisationId: orgIdParam,
           name: requireNonEmptyString(body.name, "name", 160),
-          address: requireNonEmptyString(body.address, "address", 300),
-          city: requireNonEmptyString(body.city, "city", 100),
+          address: location?.formattedAddress ?? requireNonEmptyString(body.address, "address", 300),
+          city: location?.city ?? requireNonEmptyString(body.city, "city", 100),
           status: "ACTIVE",
           createdAt: nowIso,
           updatedAt: nowIso
@@ -1002,12 +1006,14 @@ export function createOrganisationsRouter(deps: {
         }
 
         const nowIso = new Date().toISOString();
+        const location=body.location?facility(body,auth.userId,deps.placeProofSecret):undefined;
         const shelter: ShelterRecord = {
+          ...(location?{location}:{}),
           shelterId: `shl_${randomUUID()}`,
           organisationId: orgIdParam,
           name: requireNonEmptyString(body.name, "name", 160),
-          address: requireNonEmptyString(body.address, "address", 300),
-          city: requireNonEmptyString(body.city, "city", 100),
+          address: location?.formattedAddress ?? requireNonEmptyString(body.address, "address", 300),
+          city: location?.city ?? requireNonEmptyString(body.city, "city", 100),
           status: "ACTIVE",
           createdAt: nowIso,
           updatedAt: nowIso

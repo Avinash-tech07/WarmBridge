@@ -1,4 +1,5 @@
 "use client";
+import {NotificationBell} from "@/components/live/realtime";
 
 import type * as React from "react";
 import Link from "next/link";
@@ -76,6 +77,7 @@ export function AppHeader({
         </div>
         <div className="flex items-center gap-wb-md">
           {rightSlot}
+          <NotificationBell/>
           {authenticatedUser ? (
             <Link
               href="/profile"

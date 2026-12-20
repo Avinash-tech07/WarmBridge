@@ -60,6 +60,10 @@ function AcceptInvitationContent() {
     try {
       const membership = await acceptInvitation(session.accessToken, trimmed);
       setAcceptedMembership(membership);
+      await session.reload();
+      // Recheck after the membership index catches up.
+      window.dispatchEvent(new Event("wb-membership-changed"));
+      if(typeof BroadcastChannel!=="undefined"){const channel=new BroadcastChannel("wb-access");channel.postMessage("invalidate");channel.close()}
     } catch (error) {
       if (error instanceof ApiError) {
         setSubmitError(error.message);

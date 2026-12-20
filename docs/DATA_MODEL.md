@@ -42,7 +42,7 @@ To keep P0 flows clean without redundant endpoints, these combined transitions o
   - Walk-in flow: created directly as `ACCEPTED | PARTIALLY_ACCEPTED | REJECTED` (combines `AT_CENTRE → INSPECTED → outcome` atomically).
 - **`ShelterRequest`:** `SUBMITTED → APPROVED | PARTIALLY_APPROVED | REJECTED` (admin review combines `UNDER_REVIEW` directly into decision). Reservations update `allocatedQty`; shelter deliveries update `fulfilledQty` and transition `APPROVED | PARTIALLY_APPROVED → FULFILLED` when `fulfilledQty === approvedQty`. Cancellation (`SUBMITTED | APPROVED | PARTIALLY_APPROVED → CANCELLED`) applies only to unallocated remaining quantity (`approvedQty - allocatedQty`, or full `requestedQty` while `SUBMITTED`); quantities already `IN_TRANSIT` or `DELIVERED` cannot be cancelled.
 - **`Allocation`:** `POST /allocations` combines `PROPOSED → APPROVED → RESERVED` atomically and creates `PickupTask` (`AVAILABLE`). Handover transitions `RESERVED → PICKUP_IN_PROGRESS`; volunteer submission of the shelter-generated OTP transitions `PICKUP_IN_PROGRESS → DELIVERED`. `RESERVED → CANCELLED` is permitted only before handover (`PickupTask` in `AVAILABLE` or `CLAIMED`).
-- **`PickupTask`:** `AVAILABLE → CLAIMED` (`claimExpiresAt = now + 2h`). Handover confirmation combines `PICKED_UP → IN_TRANSIT` atomically (`claimExpiresAt` cleared). Assigned volunteer verification of the shelter-generated OTP transitions `IN_TRANSIT → DELIVERED`. Explicit release or expired pre-pickup reclaim transitions `CLAIMED → AVAILABLE` (clearing `volunteerId`, `claimedAt`, `claimExpiresAt`).
+- **`PickupTask`:** `AVAILABLE → CLAIMED` (`claimExpiresAt = now + 2h`). Handover confirmation moves `CLAIMED → IN_TRANSIT` atomically (`claimExpiresAt` cleared). Assigned volunteer verification of the shelter-generated OTP transitions `IN_TRANSIT → DELIVERED`. Explicit release or expired pre-pickup reclaim transitions `CLAIMED → AVAILABLE` (clearing `volunteerId`, `claimedAt`, `claimExpiresAt`).
 - **`Payment`:** `CREATED → SUCCESS | FAILED | REFUNDED` (`PENDING` optional during client verify). Duplicate verify/webhook events for an already-settled `SUCCESS` payment are no-ops.
 
 ## Transactional Operations, Reconciliation & Safety Rules
@@ -54,3 +54,19 @@ To keep P0 flows clean without redundant endpoints, these combined transitions o
   - On mismatch: atomic increment `attemptCount + 1` (setting `status = "LOCKED"` if `attemptCount + 1 >= 5`) and return `400`/`429` without modifying stock.
   - On match: single `TransactWriteItems` updates `DeliveryVerification` (`status = "VERIFIED"`, `verifiedBy`, `verifiedAt`), `PickupTask` (`DELIVERED`), `Allocation` (`DELIVERED`), `ShelterRequest` (`fulfilledQty + qty`, setting `FULFILLED` if `fulfilledQty + qty === approvedQty`), `InventoryBalance` (`inTransit - qty`, `delivered + qty`), `InventoryMovement` (`DELIVER`), `AuditEvent`, and `IdempotencyRecord`. Any replay sees `DELIVERED`/`VERIFIED` or matching `IdempotencyRecord` and never decrements `inTransit` or increments `delivered` twice.
 - **Payment isolation:** `Payment` transactions and webhook deduplication (`PAY_WEBHOOK#<providerEventId>`) never read or modify `InventoryBalance`, `InventoryMovement`, or `Donation`.
+
+## Improvement 03/11 records
+
+The existing PK/SK, three GSIs and expiresAtEpochSec remain in use. Stream processing uses NEW_AND_OLD_IMAGES. Internal revision values implement conditional writes.
+
+| PK / SK | Purpose |
+|---|---|
+| TICKET#digest / ONCE | Random ticket digest, owner, used flag and 45-second TTL |
+| WS#connection / SESSION | Owner and connection ID, 2-hour TTL, GSI1 USER#id / WS#connection and optional GSI2 LIVE#org#task / WS#connection |
+| USER#id / NOTICE#time#eventDigest | Recipient, source type, org, resource, safe text, href, optional membership scope, readAt, createdAt and 30-day expiry |
+| USER#id / READ | Mark-all through timestamp |
+| USER#id / DISCOVERY | Selected alert origin for 15 minutes |
+| ORG#org / GPS#task | Latest fix only, session, claimedAt, volunteer, phase, sharing and last receipt. Expires after 30 minutes of inactivity. |
+| USER#id / PROFILE | GSI1 EMAIL#normalizedEmailDigest / USER#id on Cognito sync. Recheck verified email before sending invitation notices. |
+
+Centres and shelters keep their existing address and city fields. An optional location embeds the normalized GeoAddress, provider precision, coordinates, updatedAt and, for an explicitly adjusted pin, pinConfirmedAt and pinConfirmedBy. Operational point matches include PointAddress, SecondaryAddress and PointOfInterest. Streets and areas need an explicit pin within 10 km of the signed provider result. Legacy strings and unconfirmed areas stay off operational maps. Only eligible centres are indexed in GSI1 GEO#longitudeCell#latitudeCell / CENTRE#id. Confirm facilities individually without overwriting existing rows. Queries recheck status and coordinates, and pledge and claim transactions guard centre updatedAt.

@@ -1,4 +1,5 @@
 "use client";
+import {useLive} from "@/components/live/realtime";
 
 import * as React from "react";
 import Link from "next/link";
@@ -45,6 +46,7 @@ import { cn } from "@/lib/utils";
 function ShelterVerifyContent() {
   const params = useParams<{ taskId: string }>();
   const taskId = params?.taskId ?? "";
+  const update=useLive()?.version;
   const session = useAuthenticatedSession();
   const scope = useShelterMembershipScope(session);
 
@@ -149,38 +151,14 @@ function ShelterVerifyContent() {
     return () => {
       cancelled = true;
     };
-  }, [
-    session.status,
+  }, [update, session.status,
     session.accessToken,
     scope.authorized,
     scope.orgId,
     taskId
   ]);
 
-  React.useEffect(() => {
-    if (
-      session.status !== "authenticated" ||
-      !session.accessToken ||
-      !scope.authorized ||
-      !scope.orgId ||
-      !taskId ||
-      task?.status !== "IN_TRANSIT"
-    ) {
-      return;
-    }
-    const poll = window.setInterval(() => {
-      void loadDeliveryState(session.accessToken!, scope.orgId, true);
-    }, 5000);
-    return () => window.clearInterval(poll);
-  }, [
-    session.status,
-    session.accessToken,
-    scope.authorized,
-    scope.orgId,
-    taskId,
-    task?.status,
-    loadDeliveryState
-  ]);
+  // RealtimeProvider revalidates on events, reconnect and offline fallback.
 
   const activeOtpExpired = Boolean(
     otpSummary?.otpStatus === "ACTIVE" &&

@@ -150,6 +150,8 @@ test(
       email: "ngo@example.org",
       name: "Pet Foundation Admin"
     };
+    let journey="AVAILABLE", activated=false;
+    let gps:unknown;
     let otpTaskStatus: "IN_TRANSIT" | "DELIVERED" = "IN_TRANSIT";
     let otpFlowStatus: "NONE" | "REQUESTED" | "ACTIVE" | "VERIFIED" = "NONE";
     let otpRequestedAt: string | undefined;
@@ -401,6 +403,25 @@ test(
           );
           return;
         }
+        const ok=(data:unknown)=>{res.writeHead(200);res.end(JSON.stringify({data}))};
+        const location={latitude:19.07,longitude:72.87,validationStatus:"PROVIDER_MATCHED",formattedAddress:"Synthetic hub"};
+        const centre={name:"Nearby Test Hub",address:"Synthetic hub",location,centreId:"centre-1",organisationId:"org_pet_1",organisationName:"Test NGO",distanceKm:0.42};
+        const task={taskId:"task-otp-1",quantity:5,category:"blankets",requestId:"request",allocationId:"alloc",organisationId:"org_pet_1",centreId:"centre-1",centreName:centre.name,shelterName:"North Shelter",shelterId:"shelter-1",volunteerId:"user-vol-1",status:journey,centreLocation:location,distanceKm:0.42,createdAt:new Date().toISOString(),claimExpiresAt:new Date(Date.now()+7200000).toISOString()};
+        if(url==="/realtime/ticket")return ok({ticket:"cdp-only"});
+        if(url==="/notifications")return ok({unread:activated?1:0,items:activated?[{noticeId:"sample",href:"/workspaces",title:"Workspace access",message:"Volunteer active",createdAt:new Date().toISOString()}]:[]});
+        if(url==="/centres/nearby")return ok({items:[centre]});
+        if(url==="/pickups/discovery")return ok({});
+        if(url.startsWith("/pickups?"))return ok({items:[task]});
+        if(url==="/pickups/task-otp-1/claim"){journey="CLAIMED";return ok({task:{...task,status:journey}})}
+        if(url.startsWith("/inventory?"))return ok({items:[]});
+        if(url==="/pickups/task-otp-1/confirm-handover"){
+          journey="IN_TRANSIT";return ok({task:{...task,status:journey},balance:{reserved:0,inTransit:5,available:4,delivered:0}});
+        }
+        if(url==="/tracking/tasks/task-otp-1/start")return ok({sessionId:"test"});
+        if(url==="/tracking/tasks/task-otp-1/location"){gps=JSON.parse(rawBody);return ok({})}
+        if(url==="/tracking/tasks/task-otp-1/stop"){gps=undefined;return ok({})}
+        if(url==="/tracking/tasks/task-otp-1")return ok({task,centre,shelter:{name:"North Shelter",address:"Test shelter",location:{...location,latitude:19.08}},role:currentMemberships[0]?.role,sharing:!!gps,position:gps,volunteerName:"Test driver"});
+        if(url==="/pickups/task-otp-1"&&journey==="CLAIMED")return ok({task});
         if (url.startsWith("/me/memberships")) {
           res.writeHead(200);
           res.end(JSON.stringify({ data: { items: currentMemberships } }));
@@ -501,6 +522,7 @@ test(
             return;
           }
           otpFlowStatus = "VERIFIED";
+          journey="DELIVERED";gps=undefined;
           otpTaskStatus = "DELIVERED";
           otpVerifiedAt = new Date().toISOString();
           res.writeHead(200);
@@ -566,6 +588,8 @@ test(
         cwd: webRoot,
         env: {
           ...process.env,
+          NEXT_PUBLIC_WEBSOCKET_URL:"ws://localhost:4029/realtime",
+          NEXT_PUBLIC_MAP_API_KEY:"",
           NEXT_PUBLIC_API_BASE_URL: `http://localhost:${API_PORT}`,
           NEXT_PUBLIC_AWS_REGION: "ap-south-1",
           NEXT_PUBLIC_COGNITO_USER_POOL_ID: POOL_ID,
@@ -601,6 +625,30 @@ test(
         targets.find((target) => target.type === "page") ?? targets[0]!;
       const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
       await cdp.send("Page.enable");
+      // Simulated socket and GPS only in the isolated CDP test browser.
+      await cdp.send("Page.addScriptToEvaluateOnNewDocument",{source:`
+        const NativeSocket=window.WebSocket;
+        window.WebSocket=class {
+          constructor(url,...args){
+            if(!String(url).startsWith("ws://localhost:4029/realtime"))return new NativeSocket(url,...args);
+            window.testSocket=this;this.readyState=1;setTimeout(()=>this.onopen?.(),5);
+          }
+          send(){} close(){this.readyState=3;this.onclose?.()}
+        };
+        const pos=()=>({coords:{latitude:19.07,longitude:72.87,accuracy:8},timestamp:Date.now()});
+        Object.defineProperty(navigator,"geolocation",{value:{
+          getCurrentPosition(cb){cb(pos())},watchPosition(cb){cb(pos());return 1},clearWatch(){}
+        }});
+      `});
+      const emit=async (type:string)=>cdp.evalExpr(`window.testSocket.onmessage({data:JSON.stringify({type:${JSON.stringify(type)}})})`);
+      const click=async(text:string)=>cdp.evalExpr(`Array.from(document.querySelectorAll("button")).find(b=>b.innerText.includes(${JSON.stringify(text)})).click()`);
+      const responsive=async()=>{
+        for(const width of [390,1440]){
+          await cdp.send("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:width===390});
+          await new Promise(resolve=>setTimeout(resolve,120));
+          assert.equal(await cdp.evalExpr<boolean>("document.documentElement.scrollWidth>window.innerWidth"),false,"Overflow at "+width+" on "+await cdp.evalExpr("location.pathname"));
+        }
+      };
       await cdp.send("Runtime.enable");
 
       // Seed authenticated Cognito localStorage state on origin
@@ -746,6 +794,30 @@ test(
         localStorage.setItem(prefix + ".user-vol-1.refreshToken", "dummy-refresh-token");
       })()`);
 
+      const volMembership=currentMemberships;
+      const go=async(path:string)=>cdp.send("Page.navigate",{url:"http://localhost:"+WEB_PORT+path});
+      await go("/volunteer/pickups?orgId=org_pet_1");
+      await cdp.waitForText("Use current location");await click("Use current location");
+      await cdp.waitForText("Claim Pickup");await responsive();await click("Claim Pickup");
+      await cdp.waitForText("Start live location sharing");await click("Start live location sharing");
+      await cdp.waitForText("Live · volunteer");await responsive();
+      assert.equal(journey,"CLAIMED");
+      currentMemberships=[{...volMembership[0]!,role:"CENTRE_MANAGER",scopeId:"centre-1",scopeType:"CENTRE"}];
+      await go("/centre/pickups?orgId=org_pet_1&centreId=centre-1");
+      await cdp.waitForText("Live pickup");
+      gps={latitude:19.07,longitude:72.87,accuracyMeters:11,observedAt:new Date().toISOString()};
+      await emit("tracking.changed");await cdp.waitForText("±11 m");await responsive();
+      await go("/centre/handover/task-otp-1?orgId=org_pet_1&centreId=centre-1");
+      await cdp.waitForText("Confirm Physical Handover");
+      await cdp.evalExpr('document.querySelector("input[type=checkbox]").click()');
+      await new Promise(resolve=>setTimeout(resolve,150));
+      await click("Confirm Physical Handover");await cdp.waitForText("Handover Recorded");
+      assert.equal(journey,"IN_TRANSIT");
+      currentMemberships=[{...volMembership[0]!,role:"SHELTER_MANAGER",scopeId:"shelter-1",scopeType:"SHELTER"}];
+      gps={latitude:19.08,longitude:72.87,accuracyMeters:12,observedAt:new Date().toISOString()};
+      await go("/shelter/deliveries?orgId=org_pet_1&shelterId=shelter-1");
+      await cdp.waitForText("±12 m");await responsive();
+      currentMemberships=volMembership;
       await cdp.send("Page.navigate", {
         url: `http://localhost:${WEB_PORT}/volunteer/otp/task-otp-1?orgId=org_pet_1`
       });
@@ -1043,6 +1115,19 @@ test(
       assert.ok(view.body.includes("Donate Blankets"));
       assert.ok(view.body.includes("Register Your NGO"));
 
+      activated=true;
+      currentMemberships=[{...volMembership[0]!,userId:currentUser.userId}];
+      await emit("membership.changed");
+      await cdp.waitForText("Volunteer");
+      await cdp.evalExpr('document.querySelector("button[aria-label^=Notifications]").click()');
+      view=await cdp.waitForText("Volunteer active");
+      assert.equal(view.body.includes("Donate Blankets"),false);
+      assert.equal(await cdp.evalExpr('document.querySelector("button[aria-label^=Notifications]").getAttribute("aria-label")'),"Notifications, 1 unread");
+      activated=false;currentMemberships=[];
+      await emit("membership.changed");await cdp.waitForText("Donate Blankets");
+      await go("/donor/pledge");
+      await cdp.waitForText("Use current location");await click("Use current location");
+      await cdp.waitForText("0.42 km");await responsive();
       // Role 2: SUPER_ADMIN -> zero Donor/Volunteer/NGO registration CTAs; direct /donor/pledge & /ngo/apply blocked
       await setRoleSession({
         sub: "user-super-e2e",

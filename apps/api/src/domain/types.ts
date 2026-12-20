@@ -166,6 +166,7 @@ export interface OrganisationRecord {
 }
 
 export interface CentreRecord {
+  location?: import("../modules/realtime/geo.js").FacilityLocation;
   centreId: string;
   organisationId: string;
   organisationName?: string;
@@ -178,6 +179,7 @@ export interface CentreRecord {
 }
 
 export interface ShelterRecord {
+  location?: import("../modules/realtime/geo.js").FacilityLocation;
   shelterId: string;
   organisationId: string;
   name: string;

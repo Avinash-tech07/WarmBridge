@@ -1,3 +1,5 @@
+import {requireNearby,nearby,point,km} from "../realtime/geo.js";
+import type {CentreRepository,ShelterRepository} from "../../repositories/contracts.js";
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import {
@@ -166,6 +168,7 @@ function buildIdempotencyRecord(params: {
 }
 
 export function createPickupsRouter(deps: {
+  centres:CentreRepository; shelters:ShelterRepository;
   verifier: AccessTokenVerifier;
   pickupTaskRepo: PickupTaskRepository;
   organisationRepo: OrganisationRepository;
@@ -214,24 +217,22 @@ export function createPickupsRouter(deps: {
           }
 
           const orgTasks = await deps.pickupTaskRepo.listByOrganisation(orgId);
-          const filtered = orgTasks.filter((task) => {
-            const reclaimable = isExpiredClaim(task, nowIso);
-            if (status === "AVAILABLE") {
-              return task.status === "AVAILABLE" || reclaimable;
-            }
-            if (status) {
-              return (
-                task.status === status && task.volunteerId === rbac.auth!.userId
-              );
-            }
-            return (
-              task.status === "AVAILABLE" ||
-              reclaimable ||
-              task.volunteerId === rbac.auth!.userId
-            );
-          });
-
-          res.status(200).json({ data: paginateItems(filtered, pagination) });
+          if(status!=="AVAILABLE"){
+            const assigned=orgTasks.filter(t=>t.volunteerId===rbac.auth!.userId && !isExpiredClaim(t,nowIso) && (!status||t.status===status));
+            res.status(200).json({data:paginateItems(assigned,pagination)});return;
+          }
+          const filtered=orgTasks.filter(t=>t.status==="AVAILABLE"||isExpiredClaim(t,nowIso));
+          const origin=point({latitude:req.query.lat?Number(req.query.lat):NaN,longitude:req.query.lng?Number(req.query.lng):NaN});
+          const centres=await deps.centres.listByOrganisation(orgId);
+          const shelters=await deps.shelters.listByOrganisation(orgId);
+          const opportunities=filtered.flatMap(task=>{
+            const c=centres.find(c=>c.centreId===task.centreId && c.status==="ACTIVE");
+            if(!c?.location || !nearby(origin,c.location))return [];
+            const s=shelters.find(s=>s.shelterId===task.shelterId);
+            return [{...task,status:"AVAILABLE",volunteerId:undefined,claimedAt:undefined,claimExpiresAt:undefined,
+              distanceKm:km(origin,c.location),centreLocation:c.location,shelterLocation:s?.location}];
+          }).sort((a,b)=>a.distanceKm-b.distanceKm);
+          res.status(200).json({ data: paginateItems(opportunities, pagination) });
           return;
         }
 
@@ -284,8 +285,6 @@ export function createPickupsRouter(deps: {
 
         const role = rbac.orgContext.membership.role;
         const scopeId = rbac.orgContext.membership.scopeId;
-        const nowIso = getNow().toISOString();
-
         if (role === "CENTRE_MANAGER" && task.centreId !== scopeId) {
           throw new AppError(
             403,
@@ -302,14 +301,12 @@ export function createPickupsRouter(deps: {
         }
         if (
           role === "VOLUNTEER" &&
-          task.volunteerId !== rbac.auth.userId &&
-          task.status !== "AVAILABLE" &&
-          !isExpiredClaim(task, nowIso)
+          task.volunteerId !== rbac.auth.userId
         ) {
           throw new AppError(
             403,
             "FORBIDDEN",
-            "Volunteers can only view available tasks or their own assignments."
+            "Use nearby discovery or open your own assignment."
           );
         }
 
@@ -347,6 +344,11 @@ export function createPickupsRouter(deps: {
             ? (req.body as Record<string, unknown>)
             : {};
         assertNoForbiddenFields(body, "pickup claim");
+        const current=await deps.pickupTaskRepo.getById(orgId,taskId);
+        const centre=current?await deps.centres.getById(orgId,current.centreId):null;
+        if(current && (current.status==="AVAILABLE" || isExpiredClaim(current,getNow().toISOString()))){
+          requireNearby(body.origin,centre?.status==="ACTIVE"?centre.location:undefined);
+        }
 
         const now = getNow();
         const nowIso = now.toISOString();
@@ -379,6 +381,7 @@ export function createPickupsRouter(deps: {
         });
 
         const result = await deps.pickupTaskRepo.claimAtomic({
+          centreUpdatedAt:centre?.updatedAt??"",
           organisationId: orgId,
           taskId,
           volunteerId: rbac.auth.userId,

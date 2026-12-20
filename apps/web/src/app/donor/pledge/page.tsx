@@ -1,4 +1,7 @@
 "use client";
+import {LocationPrompt,LiveMap,Directions,type Point} from "@/components/live/map";
+import {request} from "@/components/live/realtime";
+type Nearby=PublicCentreItem&{location:Point;distanceKm:number};
 
 import * as React from "react";
 import Link from "next/link";
@@ -33,7 +36,7 @@ import {
 import {
   createBlanketPledge,
   createClientIdempotencyKey,
-  fetchApprovedPublicCentres,
+
   validateBlanketPledgeInput
 } from "@/lib/donations-api";
 import type { PublicCentreItem } from "@/lib/onboarding-api";
@@ -45,7 +48,8 @@ export default function DonorPledgePage() {
   const session = useAuthenticatedSession();
   const caps = resolveEffectiveAccountCapabilities(session.memberships);
 
-  const [centres, setCentres] = React.useState<PublicCentreItem[]>([]);
+  const [centres, setCentres] = React.useState<Nearby[]>([]);
+  const [origin,choose]=React.useState<Point>();
   const [centresLoaded, setCentresLoaded] = React.useState(false);
   const [centresError, setCentresError] = React.useState<string | null>(null);
 
@@ -63,7 +67,8 @@ export default function DonorPledgePage() {
 
   React.useEffect(() => {
     let active = true;
-    void fetchApprovedPublicCentres().then(
+    if(!origin||!session.accessToken||caps.hasSpecializedRole)return;
+    void request<{items:Nearby[]}>(session.accessToken,"/centres/nearby",undefined,origin).then(x=>x.items).then(
       (items) => {
         if (!active) return;
         setCentres(items);
@@ -89,7 +94,7 @@ export default function DonorPledgePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [origin,session.accessToken,caps.hasSpecializedRole]);
 
   const organisations = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -156,7 +161,7 @@ export default function DonorPledgePage() {
           organisationId: selectedOrgId,
           centreId: selectedCentreId,
           category: "blankets",
-          pledgedQty
+          origin,pledgedQty
         },
         idempotencyKeyRef.current
       );
@@ -196,7 +201,16 @@ export default function DonorPledgePage() {
       }
     >
       <DashboardContent>
-        {!centresLoaded ? (
+        <LocationPrompt choose={p=>{choose(p);setCentres([]);setCentresLoaded(false);setSelectedCentreId("");setSelectedOrgId("");idempotencyKeyRef.current=null}}/>
+        {origin&&centres.length>0&&<section className="space-y-3">
+          <h2 className="text-title-lg">Nearby collection centres</h2>
+          <LiveMap selected={selectedCentreId} points={[{...origin,id:"me",label:"Selected location",kind:"user"},...centres.map(c=>({...c.location,id:c.centreId,label:c.name,kind:"centre" as const}))]} select={id=>{const c=centres.find(c=>c.centreId===id);if(c){handleOrgChange(c.organisationId);setSelectedCentreId(id)}}}/>
+          {centres.map(c=><div key={c.centreId} className={"flex flex-wrap items-center justify-between gap-2 rounded-card border border-light-border p-3 "+(c.centreId===selectedCentreId?"bg-primary-tint":"bg-light-surface")}>
+            <button className="flex-1 text-left text-body-sm" onClick={()=>{handleOrgChange(c.organisationId);setSelectedCentreId(c.centreId)}}><strong className="block text-primary-blue">{c.name} · {c.distanceKm.toFixed(2)} km</strong>{c.address}</button>
+            <Directions to={c.location} label="Directions"/>
+          </div>)}
+        </section>}
+        {!origin?null:!centresLoaded ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2
               size={ICON_SIZES.header}
@@ -257,12 +271,10 @@ export default function DonorPledgePage() {
                 {centres.length === 0 ? (
                   <div className="flex flex-col items-start gap-wb-sm">
                     <h2 className="text-title-lg text-light-on-surface">
-                      No Active Collection Centres Found
+                      No confirmed collection centres within 10 km
                     </h2>
                     <p className="text-body-sm text-light-on-surface-muted">
-                      Pledges can only target approved NGOs with at least one
-                      active collection centre. Once an NGO is approved and adds
-                      a centre, it appears here automatically.
+                      Try another current location or check back after a nearby centre confirms its address.
                     </p>
                     <Link
                       href="/donor"

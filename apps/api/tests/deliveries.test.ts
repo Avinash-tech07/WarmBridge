@@ -264,6 +264,7 @@ async function createHarness(options?: { otpSecret?: string | undefined; initial
 
   await repos.centres.create(
     {
+        location:{latitude:28.6,longitude:77.2,validationStatus:"PROVIDER_MATCHED" as const,formattedAddress:"Test hub",countryCode:"IN",updatedAt:new Date().toISOString()},
       centreId: "centre-1",
       organisationId: "org-hope",
       organisationName: "Hope Foundation",
@@ -278,6 +279,7 @@ async function createHarness(options?: { otpSecret?: string | undefined; initial
   );
   await repos.centres.create(
     {
+        location:{latitude:28.6,longitude:77.2,validationStatus:"PROVIDER_MATCHED" as const,formattedAddress:"Test hub",countryCode:"IN",updatedAt:new Date().toISOString()},
       centreId: "centre-2",
       organisationId: "org-hope",
       organisationName: "Hope Foundation",
@@ -480,7 +482,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${h.tokenFor("vol-pending")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "claim-pending")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(403);
 
     await request(h.app)
@@ -488,7 +490,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${h.tokenFor("vol-other-org")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "claim-wrong-org")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(403);
 
     // Two volunteers race concurrently to claim the same task
@@ -498,13 +500,13 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
         .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
         .set("X-Organisation-Id", "org-hope")
         .set("Idempotency-Key", "claim-race-1")
-        .send({}),
+        .send({origin:{latitude:28.6,longitude:77.2}}),
       request(h.app)
         .post(`/pickups/${taskId}/claim`)
         .set("Authorization", `Bearer ${h.tokenFor("vol-2")}`)
         .set("X-Organisation-Id", "org-hope")
         .set("Idempotency-Key", "claim-race-2")
-        .send({})
+        .send({origin:{latitude:28.6,longitude:77.2}})
     ]);
     expect([r1.status, r2.status].sort((a, b) => a - b)).toEqual([200, 409]);
 
@@ -556,7 +558,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "claim-v1-a")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(200);
 
     // Advance 1h 59m: vol-2 cannot reclaim yet
@@ -566,7 +568,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${h.tokenFor("vol-2")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "claim-v2-early")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(409);
 
     // Advance another 2m (total 2h 01m): claim expired! Handover refused while expired, and vol-2 can reclaim
@@ -581,7 +583,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
 
     // Expired task appears in vol-2's AVAILABLE feed and can be reclaimed
     const availFeed = await request(h.app)
-      .get("/pickups?status=AVAILABLE")
+      .get("/pickups?status=AVAILABLE&lat=28.6&lng=77.2")
       .set("Authorization", `Bearer ${h.tokenFor("vol-2")}`)
       .set("X-Organisation-Id", "org-hope")
       .expect(200);
@@ -594,7 +596,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${h.tokenFor("vol-2")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "claim-v2-reclaim")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(200);
     expect(reclaimRes.body.data.task.volunteerId).toBe("vol-2");
 
@@ -658,7 +660,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "claim-after-transit")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(409);
     await request(h.app)
       .post(`/pickups/${taskId}/release`)
@@ -685,7 +687,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "c1")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(200);
     await request(h.app)
       .post(`/pickups/${taskId}/confirm-handover`)
@@ -940,7 +942,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${h.tokenFor("vol-2")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "reclaim-done")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(409);
     await request(h.app)
       .post(`/pickups/${taskId}/confirm-handover`)
@@ -967,7 +969,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${h.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "lock-c1")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(200);
     await request(h.app)
       .post(`/pickups/${taskId}/confirm-handover`)
@@ -1052,7 +1054,7 @@ describe("WarmBridge Phase 7 WB-P7-T01 — Volunteer Pickups, Handover & OTP Del
       .set("Authorization", `Bearer ${noSecretHarness.tokenFor("vol-1")}`)
       .set("X-Organisation-Id", "org-hope")
       .set("Idempotency-Key", "ns-c")
-      .send({})
+      .send({origin:{latitude:28.6,longitude:77.2}})
       .expect(200);
     await request(noSecretHarness.app)
       .post(`/pickups/${unconfTask.taskId}/confirm-handover`)

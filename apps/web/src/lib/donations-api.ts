@@ -174,6 +174,7 @@ export async function fetchApprovedPublicCentres(
 export async function createBlanketPledge(
   accessToken: string,
   payload: {
+    origin?:{latitude:number;longitude:number};
     organisationId: string;
     centreId: string;
     category: "blankets";

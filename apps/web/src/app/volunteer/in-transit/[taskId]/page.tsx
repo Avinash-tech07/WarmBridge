@@ -1,4 +1,6 @@
 "use client";
+import {useLive} from "@/components/live/realtime";
+import {Tracking} from "@/components/live/tracking";
 
 import * as React from "react";
 import Link from "next/link";
@@ -32,6 +34,7 @@ import { fetchPickupDetail } from "@/lib/deliveries-api";
 function VolunteerInTransitContent() {
   const params = useParams<{ taskId: string }>();
   const taskId = params?.taskId ?? "";
+  const update=useLive()?.version;
   const session = useAuthenticatedSession();
   const scope = useVolunteerScope(session);
 
@@ -68,7 +71,7 @@ function VolunteerInTransitContent() {
       return;
     }
     void loadTask(session.accessToken, scope.orgId);
-  }, [session.status, session.accessToken, scope.authorized, scope.orgId, loadTask]);
+  }, [update, session.status, session.accessToken, scope.authorized, scope.orgId, loadTask]);
 
   const qs = scope.orgId
     ? `?${new URLSearchParams({ orgId: scope.orgId }).toString()}`
@@ -110,6 +113,7 @@ function VolunteerInTransitContent() {
           </Link>
         </div>
 
+        {scope.authorized && <Tracking org={scope.orgId} tasks={task?[task]:[]} />}
         {session.status === "loading" || loading ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2

@@ -182,6 +182,7 @@ function createHarness() {
 
     await repos.centres.create(
       {
+        location:{latitude:28.6,longitude:77.2,validationStatus:"PROVIDER_MATCHED" as const,formattedAddress:"Test hub",countryCode:"IN",updatedAt:new Date().toISOString()},
         centreId: "centre-1",
         organisationId: "org-approved",
         organisationName: "Hope Foundation",
@@ -196,6 +197,7 @@ function createHarness() {
     );
     await repos.centres.create(
       {
+        location:{latitude:28.6,longitude:77.2,validationStatus:"PROVIDER_MATCHED" as const,formattedAddress:"Test hub",countryCode:"IN",updatedAt:new Date().toISOString()},
         centreId: "centre-2",
         organisationId: "org-approved",
         organisationName: "Hope Foundation",
@@ -210,6 +212,7 @@ function createHarness() {
     );
     await repos.centres.create(
       {
+        location:{latitude:28.6,longitude:77.2,validationStatus:"PROVIDER_MATCHED" as const,formattedAddress:"Test hub",countryCode:"IN",updatedAt:new Date().toISOString()},
         centreId: "centre-inactive",
         organisationId: "org-approved",
         organisationName: "Hope Foundation",
@@ -224,6 +227,7 @@ function createHarness() {
     );
     await repos.centres.create(
       {
+        location:{latitude:28.6,longitude:77.2,validationStatus:"PROVIDER_MATCHED" as const,formattedAddress:"Test hub",countryCode:"IN",updatedAt:new Date().toISOString()},
         centreId: "centre-pending",
         organisationId: "org-pending",
         organisationName: "Pending Trust",
@@ -297,7 +301,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-1",
         category: "jackets",
-        pledgedQty: 5
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 5
       });
     expect(nonBlanket.status).toBe(400);
     expect(nonBlanket.body.error.code).toBe("VALIDATION_ERROR");
@@ -311,7 +315,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-1",
         category: "blankets",
-        pledgedQty: 0
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 0
       });
     expect(badQty.status).toBe(400);
 
@@ -324,7 +328,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-pending",
         centreId: "centre-pending",
         category: "blankets",
-        pledgedQty: 4
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 4
       });
     expect(unapprovedOrg.status).toBe(403);
 
@@ -336,7 +340,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-inactive",
         category: "blankets",
-        pledgedQty: 4
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 4
       });
     expect(inactiveCentre.status).toBe(409);
 
@@ -349,7 +353,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-1",
         category: "blankets",
-        pledgedQty: 10,
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 10,
         status: "ACCEPTED"
       });
     expect(forgedPledge.status).toBe(403);
@@ -363,7 +367,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-1",
         category: "blankets",
-        pledgedQty: 10
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 10
       });
     expect(created.status).toBe(201);
     const donationId = created.body.data.donation.donationId as string;
@@ -380,7 +384,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-1",
         category: "blankets",
-        pledgedQty: 10
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 10
       });
     expect(replay.status).toBe(201);
     expect(replay.body.data.donation.donationId).toBe(donationId);
@@ -395,7 +399,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-1",
         category: "blankets",
-        pledgedQty: 12
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 12
       });
     expect(conflict.status).toBe(409);
     expect(conflict.body.error.code).toBe("IDEMPOTENCY_CONFLICT");
@@ -457,7 +461,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-1",
         category: "blankets",
-        pledgedQty: 10
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 10
       });
     expect(pledge.status).toBe(201);
     const donationId = pledge.body.data.donation.donationId as string;
@@ -653,7 +657,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-1",
         category: "blankets",
-        pledgedQty: 5
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 5
       });
     const d2Id = p2.body.data.donation.donationId as string;
 
@@ -726,7 +730,7 @@ describe("WarmBridge Phase 5 WB-P5-T01 — Blanket Pledges, Walk-Ins & Inventory
         organisationId: "org-approved",
         centreId: "centre-1",
         category: "blankets",
-        pledgedQty: 5
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 5
       });
     expect(res.status).toBe(500);
     expect(res.body.error.code).toBe("INTERNAL_ERROR");

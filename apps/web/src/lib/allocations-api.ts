@@ -78,6 +78,7 @@ export type PickupTaskStatus =
   | "CANCELLED";
 
 export interface PickupTaskRecord {
+  distanceKm?:number; centreLocation?:import("@/components/live/map").Place; shelterLocation?:import("@/components/live/map").Place;
   taskId: string;
   organisationId: string;
   allocationId: string;

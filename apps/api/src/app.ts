@@ -1,3 +1,5 @@
+import {Table,type Store} from "./modules/realtime/store.js";
+import {realtimeRoutes} from "./modules/realtime/routes.js";
 import express, { type Express } from "express";
 import { loadEnv, type ApiEnv } from "./config/env.js";
 import { createCorsMiddleware } from "./middleware/cors.js";
@@ -27,6 +29,7 @@ import {
 } from "./repositories/dynamodb.repositories.js";
 
 export interface CreateAppOptions {
+  realtime?:Store;
   env?: ApiEnv;
   auth?: AuthDependencies;
   repositories?: ApiRepositories;
@@ -83,6 +86,7 @@ export function createApp(
   );
   app.use(express.json({ limit: "64kb" }));
 
+  if(options.realtime||env.dynamoDbTableName) app.use(realtimeRoutes(options.realtime??new Table(env.dynamoDbTableName!),repositories,auth.verifier,otpHmacSecret||inviteHmacSecret));
   app.use(
     createApiRouter({
       auth,

@@ -151,6 +151,7 @@ export function createLocationsRouter(deps: {
 
         const secret = requireProofSecret();
         const nowDate = nowFn();
+        enforceRateLimit(auth.userId,nowDate.getTime());
         const nowIso = nowDate.toISOString();
         const resolved = await deps.geoProvider.resolvePlace(placeId, nowIso);
         const placeProofToken = signPlaceProofToken({

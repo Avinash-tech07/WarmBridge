@@ -1,4 +1,6 @@
 "use client";
+import {useLive} from "@/components/live/realtime";
+import {Tracking} from "@/components/live/tracking";
 
 import * as React from "react";
 import Link from "next/link";
@@ -37,6 +39,7 @@ import {
 import { cn } from "@/lib/utils";
 
 function NgoAllocationsContent() {
+  const update=useLive()?.version;
   const session = useAuthenticatedSession();
   const scope = useNgoAdminScope(session);
 
@@ -94,7 +97,7 @@ function NgoAllocationsContent() {
     return () => {
       active = false;
     };
-  }, [session.status, session.accessToken, scope.authorized, scope.orgId]);
+  }, [update, session.status, session.accessToken, scope.authorized, scope.orgId]);
 
   const selectedAlloc = allocations.find(
     (a) => a.allocationId === selectedAllocId
@@ -204,6 +207,7 @@ function NgoAllocationsContent() {
           </AlertBanner>
         ) : null}
 
+        {scope.authorized && <Tracking org={scope.orgId} tasks={Object.values(tasksById)} />}
         {session.status === "loading" || loading ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2

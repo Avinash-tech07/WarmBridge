@@ -79,6 +79,7 @@ export function createApiRouter(deps: {
   );
   router.use(
     createOrganisationsRouter({
+      placeProofSecret,
       verifier: deps.auth.verifier,
       organisationsRepo: deps.repositories.organisations,
       membershipRepo: deps.repositories.memberships,
@@ -152,6 +153,7 @@ export function createApiRouter(deps: {
   );
   router.use(
     createPickupsRouter({
+      centres:deps.repositories.centres, shelters:deps.repositories.shelters,
       verifier: deps.auth.verifier,
       pickupTaskRepo: deps.repositories.pickupTasks,
       organisationRepo: deps.repositories.organisations,

@@ -1,4 +1,6 @@
 "use client";
+import {LocationPrompt,LiveMap,precise,type Point} from "@/components/live/map";
+import {useLive,request} from "@/components/live/realtime";
 
 import * as React from "react";
 import Link from "next/link";
@@ -48,14 +50,22 @@ function VolunteerAvailablePickupsContent() {
     return () => window.clearInterval(id);
   }, []);
 
+  const [origin,choose]=React.useState<Point>();
+  const [selected,select]=React.useState("");
+  const version=useLive()?.version;
+  const seq=React.useRef(0);
   const loadAvailable = React.useCallback((token: string, orgId: string) => {
-    return fetchPickups(token, orgId, { status: "AVAILABLE", limit: 100 }).then(
+    if(!origin)return;const n=++seq.current;
+    return fetchPickups(token, orgId, { origin,status: "AVAILABLE", limit: 100 }).then(
       (res) => {
+        if(n!==seq.current)return;
         setTasks(res.items);
         setError(null);
         setLoaded(true);
       },
       (err: unknown) => {
+        if(n!==seq.current)return;
+        setTasks([]);
         setError(
           err instanceof Error
             ? err.message
@@ -64,7 +74,7 @@ function VolunteerAvailablePickupsContent() {
         setLoaded(true);
       }
     );
-  }, []);
+  }, [origin]);
 
   React.useEffect(() => {
     if (
@@ -80,7 +90,7 @@ function VolunteerAvailablePickupsContent() {
     session.accessToken,
     scope.authorized,
     scope.orgId,
-    loadAvailable
+    version,loadAvailable
   ]);
 
   const qs = scope.orgId
@@ -88,14 +98,14 @@ function VolunteerAvailablePickupsContent() {
     : "";
   const nav = VolunteerSidebar({ activeRoute: "pickups", orgId: scope.orgId });
   const loading =
-    session.status === "authenticated" && scope.authorized && !loaded;
+    session.status === "authenticated" && scope.authorized && !!origin && !loaded;
 
   async function handleClaim(taskId: string) {
     if (!session.accessToken || !scope.orgId) return;
     setClaimingId(taskId);
     setError(null);
     try {
-      await claimPickupTask(session.accessToken, scope.orgId, taskId);
+      await claimPickupTask(session.accessToken, scope.orgId, taskId,undefined,{},origin);
       router.push(`/volunteer/active/${encodeURIComponent(taskId)}${qs}`);
     } catch (err) {
       setError(
@@ -187,11 +197,13 @@ function VolunteerAvailablePickupsContent() {
               </AlertBanner>
             ) : null}
 
-            {tasks.length === 0 ? (
+            <p className="text-body-sm">Use your selected area for nearby pickup alerts for 15 minutes.</p><LocationPrompt choose={p=>{void request(session.accessToken!,"/pickups/discovery",scope.orgId,p).catch(()=>setError("Could not save your alert area."));seq.current++;choose(p);setTasks([]);select("")}}/>
+            {origin&&tasks.length>0&&<LiveMap selected={selected} select={id=>{select(id);document.getElementById("pickup-"+id)?.scrollIntoView({block:"nearest"})}} points={[{...origin,id:"me",kind:"user",label:"Selected location"},...tasks.flatMap(t=>precise(t.centreLocation)?[{...t.centreLocation,id:t.taskId,label:t.centreName??"Pickup",kind:"centre" as const}]:[])]}/>}
+            {!origin?null:tasks.length === 0 ? (
               <Card padding="feature">
                 <EmptyState
                   icon={PackageSearch}
-                  title="No pickups currently awaiting a volunteer"
+                  title="No available pickups within 10 km"
                   description="Check back after your NGO allocates additional blanket requests to collection centres."
                 />
               </Card>
@@ -202,9 +214,9 @@ function VolunteerAvailablePickupsContent() {
                   const isClaiming = claimingId === task.taskId;
                   return (
                     <Card
-                      key={task.taskId}
+                      key={task.taskId} id={"pickup-"+task.taskId} onClick={()=>select(task.taskId)}
                       padding="standard"
-                      className="flex flex-col justify-between gap-wb-md"
+                      className={"flex flex-col justify-between gap-wb-md "+(selected===task.taskId?"ring-2 ring-primary-blue":"")}
                     >
                       <div className="flex flex-col gap-wb-sm">
                         <div className="flex flex-wrap items-center justify-between gap-wb-sm">
@@ -226,11 +238,11 @@ function VolunteerAvailablePickupsContent() {
                         <div className="rounded-md border border-light-border bg-light-surface-subtle p-wb-md text-body-sm">
                           <p>
                             <span className="font-semibold">Pickup:</span>{" "}
-                            {task.centreName ?? task.centreId}
+                            {task.centreName ?? task.centreId} · {task.distanceKm?.toFixed(2)} km
                           </p>
                           <p className="mt-wb-xs">
                             <span className="font-semibold">Deliver to:</span>{" "}
-                            {task.shelterName ?? task.shelterId}
+                            {task.shelterName ?? task.shelterId}{task.shelterLocation?.formattedAddress?" · "+task.shelterLocation.formattedAddress:" · Location needs confirmation"}
                           </p>
                         </div>
                       </div>

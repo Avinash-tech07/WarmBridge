@@ -76,6 +76,7 @@ export interface PublicCentreItem {
 }
 
 export interface CentreSummary {
+  location?: import("@/components/live/map").Place;
   centreId: string;
   organisationId: string;
   name: string;
@@ -87,6 +88,7 @@ export interface CentreSummary {
 }
 
 export interface ShelterSummary {
+  location?: import("@/components/live/map").Place;
   shelterId: string;
   organisationId: string;
   name: string;
@@ -371,7 +373,7 @@ export async function fetchPublicCentres(
 export async function createOrganisationCentre(
   accessToken: string,
   orgId: string,
-  input: { name: string; address: string; city: string },
+  input: { name: string; address: string; city: string; location?:import("./api-client").GeoAddress; placeProofToken?:string; pin?:{latitude:number;longitude:number} },
   options: ApiRequestOptions = {}
 ): Promise<CentreSummary> {
   const res = await apiRequest<{ centre: CentreSummary }>(
@@ -408,7 +410,7 @@ export async function listOrganisationCentres(
 export async function createOrganisationShelter(
   accessToken: string,
   orgId: string,
-  input: { name: string; address: string; city: string },
+  input: { name: string; address: string; city: string; location?:import("./api-client").GeoAddress; placeProofToken?:string; pin?:{latitude:number;longitude:number} },
   options: ApiRequestOptions = {}
 ): Promise<ShelterSummary> {
   const res = await apiRequest<{ shelter: ShelterSummary }>(

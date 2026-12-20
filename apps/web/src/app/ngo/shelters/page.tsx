@@ -1,4 +1,5 @@
 "use client";
+import {EditFacility,FacilityEditor,emptyFacility,payload} from "@/components/live/map";
 
 import * as React from "react";
 import Link from "next/link";
@@ -38,8 +39,7 @@ function NgoSheltersContent() {
   const [notice, setNotice] = React.useState<string | null>(null);
 
   const [name, setName] = React.useState("");
-  const [address, setAddress] = React.useState("");
-  const [city, setCity] = React.useState("");
+  const [draft,setDraft]=React.useState(emptyFacility);
   const [saving, setSaving] = React.useState(false);
 
   const [inviteShelterId, setInviteShelterId] = React.useState("");
@@ -83,6 +83,7 @@ function NgoSheltersContent() {
   async function handleCreateShelter(e: React.FormEvent) {
     e.preventDefault();
     if (!session.accessToken || !scope.orgId) return;
+    if (!draft.address.placeProofToken) {setError("Select the facility address from the verified suggestions.");return;}
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -92,13 +93,11 @@ function NgoSheltersContent() {
         scope.orgId,
         {
           name: name.trim(),
-          address: address.trim(),
-          city: city.trim()
+          address:draft.address.formattedAddress,city:draft.address.city||draft.address.locality||draft.address.district, ...payload(draft)
         }
       );
       setName("");
-      setAddress("");
-      setCity("");
+      setDraft(emptyFacility());
       setNotice(`Partner shelter "${created.name}" created (private to org).`);
       await loadShelters(session.accessToken, scope.orgId);
     } catch (err) {
@@ -245,26 +244,7 @@ function NgoSheltersContent() {
                       className="rounded-default border border-light-border bg-light-surface px-wb-md py-wb-sm text-body-md"
                     />
                   </label>
-                  <label className="flex flex-col gap-wb-xs">
-                    <span className="text-label-sm">Address</span>
-                    <input
-                      required
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="e.g., 44 Station Approach"
-                      className="rounded-default border border-light-border bg-light-surface px-wb-md py-wb-sm text-body-md"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-wb-xs">
-                    <span className="text-label-sm">City</span>
-                    <input
-                      required
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder="e.g., Mumbai"
-                      className="rounded-default border border-light-border bg-light-surface px-wb-md py-wb-sm text-body-md"
-                    />
-                  </label>
+                  <FacilityEditor key={shelters.length} token={session.accessToken!} draft={draft} set={setDraft}/>
                   <Button
                     type="submit"
                     variant="default"
@@ -356,7 +336,7 @@ function NgoSheltersContent() {
                               {s.shelterId}
                             </p>
                           </td>
-                          <td className="px-wb-lg py-wb-md">{s.address}</td>
+                          <td className="px-wb-lg py-wb-md">{s.address}<EditFacility token={session.accessToken!} org={scope.orgId} path={"shelters/"+s.shelterId} location={s.location} updatedAt={s.updatedAt} reload={()=>void loadShelters(session.accessToken!,scope.orgId)}/></td>
                           <td className="px-wb-lg py-wb-md">{s.city}</td>
                           <td className="px-wb-lg py-wb-md">
                             <StatusPill tone="success" label={s.status} />

@@ -433,6 +433,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
       });
     expect(createCentre.status).toBe(201);
     const centreId = createCentre.body.data.centre.centreId as string;
+    await h.repos.centres.saveLocation({...createCentre.body.data.centre,location:{latitude:28.6,longitude:77.2,validationStatus:"PROVIDER_MATCHED" as const,formattedAddress:"Test hub",countryCode:"IN",updatedAt:new Date().toISOString()}},createCentre.body.data.centre.updatedAt);
 
     const createShelter = await request(h.app)
       .post(`/organisations/${orgId}/shelters`)
@@ -540,7 +541,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
         organisationId: orgId,
         centreId,
         category: "blankets",
-        pledgedQty: 10
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 10
       });
     expect(pledgeRes.status).toBe(201);
     const donationId = pledgeRes.body.data.donation.donationId as string;
@@ -647,7 +648,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
       .set("Authorization", `Bearer ${h.tokens["vol-hope-1"]}`)
       .set("X-Organisation-Id", orgId)
       .set("Idempotency-Key", "e2e-claim-v1")
-      .send({});
+      .send({origin:{latitude:28.6,longitude:77.2}});
     expect(claim1.status).toBe(200);
     expect(claim1.body.data.task.status).toBe("CLAIMED");
 
@@ -663,7 +664,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
       .set("Authorization", `Bearer ${h.tokens["vol-hope-2"]}`)
       .set("X-Organisation-Id", orgId)
       .set("Idempotency-Key", "e2e-claim-v2")
-      .send({});
+      .send({origin:{latitude:28.6,longitude:77.2}});
     expect(claim2.status).toBe(200);
     expect(claim2.body.data.task.volunteerId).toBe("vol-hope-2");
 
@@ -995,6 +996,7 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
 
     await h.repos.centres.create(
       {
+        location:{latitude:28.6,longitude:77.2,validationStatus:"PROVIDER_MATCHED" as const,formattedAddress:"Test hub",countryCode:"IN",updatedAt:new Date().toISOString()},
         centreId: "centre-a",
         organisationId: "org-a",
         organisationName: "Org A",
@@ -1115,13 +1117,13 @@ describe("WarmBridge Phase 9 WB-P9-T01 — Cross-Feature End-to-End Integration"
         .set("Authorization", `Bearer ${h.tokens["vol-hope-1"]}`)
         .set("X-Organisation-Id", "org-a")
         .set("Idempotency-Key", "race-claim-1")
-        .send({}),
+        .send({origin:{latitude:28.6,longitude:77.2}}),
       request(h.app)
         .post(`/pickups/${taskId}/claim`)
         .set("Authorization", `Bearer ${h.tokens["vol-hope-2"]}`)
         .set("X-Organisation-Id", "org-a")
         .set("Idempotency-Key", "race-claim-2")
-        .send({})
+        .send({origin:{latitude:28.6,longitude:77.2}})
     ]);
     expect([c1.status, c2.status].sort((x, y) => x - y)).toEqual([200, 409]);
     const winningVolId =

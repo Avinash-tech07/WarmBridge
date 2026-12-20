@@ -167,7 +167,7 @@ function sameProviderCore(a: GeoAddress, b: GeoAddress): boolean {
   );
 }
 
-function validateAndNormalizeAddressInput(params: {
+export function validateAndNormalizeAddressInput(params: {
   rawAddress: unknown;
   placeProofToken: unknown;
   existingAddress: GeoAddress | null | undefined;

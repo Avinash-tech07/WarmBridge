@@ -266,6 +266,7 @@ async function createRoleMatrixHarness() {
   });
   await repositories.centres.create(
     {
+        location:{latitude:28.6,longitude:77.2,validationStatus:"PROVIDER_MATCHED" as const,formattedAddress:"Test hub",countryCode:"IN",updatedAt:new Date().toISOString()},
       centreId: "centre-seed-1",
       organisationId: "org-seed-1",
       name: "Seed Hub",
@@ -433,7 +434,7 @@ describe("Effective Role Capabilities & One-NGO-Per-Account Enforcement", () => 
         organisationId: "org-seed-1",
         centreId: "centre-seed-1",
         category: "blankets",
-        pledgedQty: 5
+        origin:{latitude:28.6,longitude:77.2}, pledgedQty: 5
       });
     expect(pledgeRes.status).toBe(201);
 
@@ -602,7 +603,7 @@ describe("Effective Role Capabilities & One-NGO-Per-Account Enforcement", () => 
             organisationId: "org-seed-1",
             centreId: "centre-seed-1",
             category: "blankets",
-            pledgedQty: 2
+            origin:{latitude:28.6,longitude:77.2}, pledgedQty: 2
           }),
         request(app)
           .post("/donations/don-nonexistent/cancel")

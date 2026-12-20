@@ -107,10 +107,15 @@ export function createMembershipsRouter(deps: {
             )
           )
           .map(toMembershipSummary);
+        const orgs=new Set(items.filter(m=>m.scopeType!=="PLATFORM").map(m=>m.organisationId));
+        const suspended=new Set<string>();
+        await Promise.all([...orgs].map(async id=>{
+          if((await deps.organisationRepo.getById(id))?.status==="SUSPENDED")suspended.add(id);
+        }));
 
         res.status(200).json({
           data: {
-            items
+            items:items.map(m=>suspended.has(m.organisationId)?{...m,organisationSuspended:true}:m)
           }
         });
       } catch (error) {

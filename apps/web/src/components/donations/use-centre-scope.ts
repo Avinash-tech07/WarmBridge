@@ -21,7 +21,7 @@ export function useCentreMembershipScope(
   return React.useMemo(() => {
     const memberships = (session.memberships ?? []).filter(
       (m) =>
-        m.status === "ACTIVE" &&
+        !m.organisationSuspended && m.status === "ACTIVE" &&
         (m.role === "CENTRE_MANAGER" || m.role === "NGO_ADMIN")
     );
 

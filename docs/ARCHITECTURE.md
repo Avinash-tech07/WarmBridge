@@ -17,3 +17,7 @@
 ## Exclusions & Verification Gates
 - Excluded: CloudFront (prior account restriction), NAT Gateway, EC2, RDS, Redis, VPC complexity, Kubernetes, microservices, or other unapproved paid services.
 - Verify Node.js 22 Lambda/Express adapter, SAM CLI, AWS account permissions/credits in `ap-south-1`, and Vercel limits before scaffolding or provisioning.
+
+## Improvement 03/11
+
+The HTTP Lambda serves authenticated tickets, nearby searches, notification state and tracking snapshots and writes. API Gateway WebSockets use SocketFunction for lifecycle and validated subscriptions, with no persistent application server. EventsFunction consumes filtered DynamoDB Streams, creates deterministic recipient records and posts invalidations through the Management API. The existing table retains its indexes and TTL. The client shell owns one socket per tab. MapLibre GL JS renders Maps V2 vector tiles and Places V2 resolves facility addresses. See [operating guide](REALTIME.md) for dependencies, recovery, usage limits and deployment.

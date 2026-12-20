@@ -1,4 +1,6 @@
 "use client";
+import {useLive} from "@/components/live/realtime";
+import {Tracking} from "@/components/live/tracking";
 
 import * as React from "react";
 import Link from "next/link";
@@ -28,6 +30,7 @@ import type { PickupTaskRecord } from "@/lib/allocations-api";
 import { fetchPickups } from "@/lib/deliveries-api";
 
 function ShelterDeliveriesContent() {
+  const update=useLive()?.version;
   const session = useAuthenticatedSession();
   const scope = useShelterMembershipScope(session);
 
@@ -62,8 +65,7 @@ function ShelterDeliveriesContent() {
       return;
     }
     void loadDeliveries(session.accessToken, scope.orgId);
-  }, [
-    session.status,
+  }, [update, session.status,
     session.accessToken,
     scope.authorized,
     scope.orgId,
@@ -136,6 +138,7 @@ function ShelterDeliveriesContent() {
           </Link>
         </div>
 
+        {scope.authorized && <Tracking org={scope.orgId} tasks={tasks} phase="IN_TRANSIT"/>}
         {session.status === "loading" || loading ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2

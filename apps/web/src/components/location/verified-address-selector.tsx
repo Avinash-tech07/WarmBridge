@@ -37,11 +37,13 @@ export function VerifiedAddressSelector({
   accessToken,
   value,
   onChange,
+  allowManual = true,
   disabled = false
 }: {
   accessToken?: string;
   value: AddressDraftState;
   onChange: (next: AddressDraftState) => void;
+  allowManual?:boolean;
   disabled?: boolean;
 }) {
   const listboxId = React.useId();
@@ -239,7 +241,7 @@ export function VerifiedAddressSelector({
         <span className="text-body-sm text-light-on-surface-muted">
           Private address used only for your profile and authorized map coordination.
         </span>
-        <label className="inline-flex cursor-pointer items-center gap-wb-sm">
+        {allowManual && <label className="inline-flex cursor-pointer items-center gap-wb-sm">
           <input
             type="checkbox"
             checked={manualEntryOpen}
@@ -250,7 +252,7 @@ export function VerifiedAddressSelector({
           <span className="text-label-sm text-light-on-surface">
             Use Manual / Unverified Address
           </span>
-        </label>
+        </label>}
       </div>
 
       {!manualEntryOpen ? (
@@ -355,8 +357,7 @@ export function VerifiedAddressSelector({
 
           {noMatches ? (
             <p className="text-body-sm text-light-on-surface-muted">
-              No matching address found. Try another town/PIN code or check &ldquo;Use
-              Manual / Unverified Address&rdquo; above.
+              No matching address found. Try another town or PIN code.
             </p>
           ) : null}
 

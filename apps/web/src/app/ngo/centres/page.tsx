@@ -1,4 +1,5 @@
 "use client";
+import {EditFacility,FacilityEditor,emptyFacility,payload} from "@/components/live/map";
 
 import * as React from "react";
 import Link from "next/link";
@@ -38,8 +39,7 @@ function NgoCentresContent() {
   const [notice, setNotice] = React.useState<string | null>(null);
 
   const [name, setName] = React.useState("");
-  const [address, setAddress] = React.useState("");
-  const [city, setCity] = React.useState("");
+  const [draft,setDraft]=React.useState(emptyFacility);
   const [saving, setSaving] = React.useState(false);
 
   const [inviteCentreId, setInviteCentreId] = React.useState("");
@@ -85,6 +85,7 @@ function NgoCentresContent() {
   async function handleCreateCentre(e: React.FormEvent) {
     e.preventDefault();
     if (!session.accessToken || !scope.orgId) return;
+    if (!draft.address.placeProofToken) {setError("Select the facility address from the verified suggestions.");return;}
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -94,13 +95,11 @@ function NgoCentresContent() {
         scope.orgId,
         {
           name: name.trim(),
-          address: address.trim(),
-          city: city.trim()
+          address:draft.address.formattedAddress,city:draft.address.city||draft.address.locality||draft.address.district, ...payload(draft)
         }
       );
       setName("");
-      setAddress("");
-      setCity("");
+      setDraft(emptyFacility());
       setNotice(`Collection centre "${created.name}" created.`);
       await loadCentres(session.accessToken, scope.orgId);
     } catch (err) {
@@ -250,26 +249,7 @@ function NgoCentresContent() {
                       className="rounded-default border border-light-border bg-light-surface px-wb-md py-wb-sm text-body-md"
                     />
                   </label>
-                  <label className="flex flex-col gap-wb-xs">
-                    <span className="text-label-sm">Street Address</span>
-                    <input
-                      required
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="e.g., 24 Dadar West"
-                      className="rounded-default border border-light-border bg-light-surface px-wb-md py-wb-sm text-body-md"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-wb-xs">
-                    <span className="text-label-sm">City</span>
-                    <input
-                      required
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder="e.g., Mumbai"
-                      className="rounded-default border border-light-border bg-light-surface px-wb-md py-wb-sm text-body-md"
-                    />
-                  </label>
+                  <FacilityEditor key={centres.length} token={session.accessToken!} draft={draft} set={setDraft}/>
                   <Button
                     type="submit"
                     variant="default"
@@ -361,7 +341,7 @@ function NgoCentresContent() {
                               {c.centreId}
                             </p>
                           </td>
-                          <td className="px-wb-lg py-wb-md">{c.address}</td>
+                          <td className="px-wb-lg py-wb-md">{c.address}<EditFacility token={session.accessToken!} org={scope.orgId} path={"centres/"+c.centreId} location={c.location} updatedAt={c.updatedAt} reload={()=>void loadCentres(session.accessToken!,scope.orgId)}/></td>
                           <td className="px-wb-lg py-wb-md">{c.city}</td>
                           <td className="px-wb-lg py-wb-md">
                             <StatusPill tone="success" label={c.status} />

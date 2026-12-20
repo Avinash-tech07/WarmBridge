@@ -1,4 +1,13 @@
 # Progress
+
+## Improvement 03/11 · 20 December 2026
+
+Built a shared authenticated realtime provider, durable scoped inbox, role refresh, confirmed facility locations, MapLibre maps, 10 km donor/volunteer discovery and consent-based tracking. Added three runtime libraries and used the existing DynamoDB table, TTL and indexes. API Gateway WebSocket, stream event mapping, map-only browser key and separate connection/event Lambdas are defined in SAM. No live resources changed.
+
+Local gates on Windows — PASS typecheck, lint, 129 tests (41 web including Chrome CDP, 88 API across 13 suites), production build (58 web routes plus API), diff check and SAM validation. SAM build PASS for HTTP, socket and stream handlers. Initial WebSocket header typing and React effect lint findings were corrected before the final run. The Chrome test runner emitted a Node DEP0190 child process warning. Live WebSocket delivery, map tiles, field GPS and production UAT NOT RUN. Browser fixtures simulate socket, GPS and REST. No new design exports or decision record. See [operating limits](REALTIME.md).
+
+## Historical snapshot · Improvement 02/11
+
 Updated: 20 Dec 2026 ~15:05 IST.
 Current: **`WB-PROFILE-ADDRESS-01` (Improvement 02/11) LOCAL IMPLEMENTATION COMPLETE (Awaiting Human Review, Push & Backend-First SAM Deploy)** — Built Stitch-designed editable **My Profile** (`/profile`) across all six roles (`DONOR`, `SUPER_ADMIN`, `NGO_ADMIN`, `CENTRE_MANAGER`, `SHELTER_MANAGER`, `VOLUNTEER`), live top-bar/sidebar circular `UserAvatar` & role-specific navigation links (`My Profile`), private S3 avatar pipeline (`profile-avatars/<userId>/*`, <=3 MB, JPEG/PNG/WebP magic-byte checked, owner-only cleanup), `libphonenumber-js` E.164 phone & Unicode name editing, optimistic-locked DynamoDB updates preserving edits across Cognito re-syncs, and reusable **Amazon Location Service Places V2** (`ap-south-1`, `IntendedUse: "Storage"`) India address autocomplete (`PROVIDER_MATCHED` | `APPROXIMATE` | `MANUAL_UNVERIFIED`) ready for Improvement #3 maps.
 **Boundary Status:** **All local automated checks passed (`npm run typecheck`, `npm run lint` with zero warnings, `npm run test` `98/98` = `41/41` web incl. 6-role Chrome CDP E2E + `57/57` API across `12` Vitest suites, `npm run build` 57 routes + API, `sam validate --lint`, `sam build` with workspace `node_modules/.bin` on `PATH`).** **AWS Lambda & IAM SAM stack update IS REQUIRED before Vercel frontend rollout**, to grant `ProfileAvatarBucketPrefixAccess`, `GeoPlacesAddressAccess` (`geo-places:Autocomplete` + `geo-places:GetPlace`), and `LOCATION_PLACES_ENABLED=true`. No AWS resources, DynamoDB items, or SSM secrets were modified.

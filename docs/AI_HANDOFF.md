@@ -1,4 +1,15 @@
 # AI HANDOFF - WarmBridge
+
+## Improvement 03/11 · 20 December 2026
+
+Codex implemented Improvement 03 on main from a0aae71. Review [the operating guide](REALTIME.md) and current API, data, security and test contracts before rollout. Stream signals carry no GPS or privileges. The browser must revalidate REST state after reconnect. An assignment change or handover invalidates old fixes. Volunteers start a new sharing session for the shelter leg. The recipient issues the code and the volunteer verifies it. GPS cannot complete a transaction.
+
+Human next step is a backend-first changeset review for warmbridge-dev, ap-south-1, production. Preserve storage, user pool, HTTP endpoint and all existing records. Coordinate the client cutover since old clients lack the required origin. Configure NEXT_PUBLIC_WEBSOCKET_URL and NEXT_PUBLIC_MAP_API_KEY from the deployed stack and restricted key in the console, then release the frontend. Have NGO admins confirm legacy facilities. Follow the live acceptance checklist in [REALTIME.md](REALTIME.md). No push, changeset execution, production writes or deployment by Codex. Improvements 04–11 remain unspecified.
+
+Local gates on Windows — PASS typecheck, lint, 129 tests (41 web including Chrome CDP, 88 API across 13 suites), production build (58 web routes plus API), diff check and SAM validation. SAM build PASS for HTTP, socket and stream handlers. Initial WebSocket header typing and React effect lint findings were corrected before the final run. The Chrome test runner emitted a Node DEP0190 child process warning. Live WebSocket delivery, map tiles, field GPS and production UAT NOT RUN. Browser fixtures simulate socket, GPS and REST. No new design exports or decision record. See [operating limits](REALTIME.md).
+
+## Historical snapshot · Improvement 02/11
+
 Updated: 20 Dec 2026 ~15:05 IST; Agent: Antigravity; Phase/task: WB-PROFILE-ADDRESS-01 (Improvement 02/11); status: LOCAL COMMIT COMPLETE (awaiting human review before push, manual SAM backend deploy, and Vercel rollout).
 
 ## Goal / acceptance

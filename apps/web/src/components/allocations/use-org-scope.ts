@@ -20,7 +20,7 @@ export function useShelterMembershipScope(
   return React.useMemo(() => {
     const memberships = (session.memberships ?? []).filter(
       (m) =>
-        m.status === "ACTIVE" &&
+        !m.organisationSuspended && m.status === "ACTIVE" &&
         (m.role === "SHELTER_MANAGER" || m.role === "NGO_ADMIN")
     );
     const exact = memberships.find(
@@ -66,7 +66,7 @@ export function useNgoAdminScope(session: AuthenticatedContextState): {
 
   return React.useMemo(() => {
     const adminMemberships = (session.memberships ?? []).filter(
-      (m) => m.status === "ACTIVE" && m.role === "NGO_ADMIN"
+      (m) => !m.organisationSuspended && m.status === "ACTIVE" && m.role === "NGO_ADMIN"
     );
     const chosen =
       (queryOrgId
@@ -91,7 +91,7 @@ export function useVolunteerScope(session: AuthenticatedContextState): {
 
   return React.useMemo(() => {
     const volMemberships = (session.memberships ?? []).filter(
-      (m) => m.status === "ACTIVE" && m.role === "VOLUNTEER"
+      (m) => !m.organisationSuspended && m.status === "ACTIVE" && m.role === "VOLUNTEER"
     );
     const chosen =
       (queryOrgId

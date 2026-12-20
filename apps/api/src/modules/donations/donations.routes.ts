@@ -1,3 +1,4 @@
+import {requireNearby} from "../realtime/geo.js";
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import {
@@ -276,6 +277,7 @@ export function createDonationsRouter(deps: {
         }
 
         const nowIso = new Date().toISOString();
+        requireNearby(body.origin, centre.location);
         const donationId = randomUUID();
         const donation: DonationRecord = {
           donationId,
@@ -321,6 +323,7 @@ export function createDonationsRouter(deps: {
         });
 
         const result = await deps.donationsRepo.createPledgeAtomic({
+          centreUpdatedAt: centre.updatedAt,
           donation,
           auditEvent,
           idempotency

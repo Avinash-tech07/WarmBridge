@@ -1,4 +1,5 @@
 "use client";
+import {fetchMyMemberships} from "@/lib/api-client";
 
 import * as React from "react";
 import type { MembershipSummary, UserProfile } from "@/lib/api-client";
@@ -25,6 +26,7 @@ export type SharedAuthSessionState =
   | { status: "error"; message: string };
 
 interface AuthSessionContextValue {
+  refreshRoles:()=>Promise<void>;
   state: SharedAuthSessionState;
   ensureSession: (options?: { force?: boolean }) => Promise<void>;
   reload: () => Promise<void>;
@@ -132,6 +134,20 @@ export function AuthSessionProvider({
     [commitState]
   );
 
+  const roleSequence=React.useRef(0);
+  const refreshRoles=React.useCallback(async()=>{
+    const current=stateRef.current;
+    if(current.status!=="authenticated")return;
+    const seq=++roleSequence.current;
+    try{
+      const {items}=await fetchMyMemberships(current.accessToken);
+      const latest=stateRef.current;
+      if(mountedRef.current && seq===roleSequence.current && latest.status==="authenticated" && current.accessToken===latest.accessToken && JSON.stringify(items)!==JSON.stringify(latest.memberships)){
+        commitState({...latest,memberships:items});
+      }
+    }catch{/* Revalidate on reconnect or focus. */}
+  },[commitState]);
+
   const reload = React.useCallback(async () => {
     await ensureSession({ force: true });
   }, [ensureSession]);
@@ -182,11 +198,11 @@ export function AuthSessionProvider({
   const value = React.useMemo<AuthSessionContextValue>(
     () => ({
       state,
-      ensureSession,
+      refreshRoles,ensureSession,
       reload,
       signOut
     }),
-    [state, ensureSession, reload, signOut]
+    [state, ensureSession, reload, signOut,refreshRoles]
   );
 
   return (

@@ -1,4 +1,5 @@
 "use client";
+import {NotificationBell} from "@/components/live/realtime";
 
 import * as React from "react";
 import Link from "next/link";
@@ -136,6 +137,7 @@ export function PublicHeader() {
             </Link>
           ))}
         </nav>
+          <NotificationBell/>
 
         <div className="hidden items-center gap-wb-md md:flex">
           {isLoadingSession ? (

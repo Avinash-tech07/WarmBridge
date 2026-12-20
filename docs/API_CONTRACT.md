@@ -5,7 +5,7 @@
 - **Protocol & Format:** HTTPS, JSON (`application/json`). Webhook route (`POST /payments/webhook`) validates raw request body before JSON parsing.
 - **Authentication:** `Authorization: Bearer <CognitoAccessToken>` (`token_use === "access"`, validated against Cognito JWKS, `iss`, `exp`, `client_id`). Server calls Cognito `GetUser` (requires `aws.cognito.signin.user.admin` scope) on `/auth/profile-sync` and `/memberships/invitations/accept` to verify `email` (`email_verified === true`) and profile attributes.
 - **Tenant Context:** Protected organisation operations read `X-Organisation-Id` as an untrusted candidate context selector. Backend verifies active membership and entity ownership against DynamoDB base records; cross-tenant access returns `403` or `404` (avoiding existence leaks).
-- **Idempotency:** State-changing `POST` routes require `Idempotency-Key` header (UUID/opaque string <= 128 chars), bound to `(actorId, orgScope, operation, requestHash)`. Replays with matching `requestHash` return the stored response without re-executing mutations; same key with different payload returns `409 IDEMPOTENCY_CONFLICT`.
+- **Idempotency:** Inventory and payment client mutations require `Idempotency-Key` header (UUID/opaque string <= 128 chars), bound to `(actorId, orgScope, operation, requestHash)`. Replays with matching `requestHash` return the stored response without re-executing mutations; same key with different payload returns `409 IDEMPOTENCY_CONFLICT`.
 - **Pagination:** List endpoints accept `?limit=20&cursor=<opaqueBase64>` (`1 <= limit <= 100`, default `20`) and optional `?status=...` filter; return `{ data: { items: [...], nextCursor: string | null } }`.
 - **Success Envelope:** `200 OK` (reads/actions) or `201 Created` (creates): `{ data: ... }`.
 - **Error Envelope:** `{ error: { code, message, requestId, details? } }`.
@@ -61,7 +61,7 @@
 ### Donations & Inventory
 | Method & Path | Input → Response `data` | Authorization |
 |---|---|---|
-| `POST /donations/pledges` | `{ organisationId, centreId, category, pledgedQty }` → `{ donation }` (`201`) | Effective `DONOR` only (`403 FORBIDDEN` for active specialized roles); target org `APPROVED` & centre `ACTIVE` |
+| `POST /donations/pledges` | `{ organisationId, centreId, category, pledgedQty, origin }` → `{ donation }` (`201`) | Effective `DONOR` only (`403 FORBIDDEN` for active specialized roles); target org `APPROVED` & centre `ACTIVE` |
 | `POST /donations/:donationId/cancel` | `{ reason? }` → `{ donation }` | Effective `DONOR` owning pledge in `PLEDGED` status (`403 FORBIDDEN` for active specialized roles) |
 | `GET /donations` | `?centreId&status&mine&limit&cursor` → `{ items, nextCursor }` | `DONOR` (`mine=true`), `NGO_ADMIN` (`X-Organisation-Id`), `CENTRE_MANAGER` (assigned centre) |
 | `POST /centres/:centreId/donations/walk-in` | `{ category, receivedQty, acceptedQty, rejectedQty, donorNote? }` → `{ donation, balance }` (`201`) | Assigned `CENTRE_MANAGER` (`X-Organisation-Id`) |
@@ -85,7 +85,7 @@
 | Method & Path | Input → Response `data` | Authorization |
 |---|---|---|
 | `GET /pickups` | `?status&mine&limit&cursor` → `{ items: PickupTask[], nextCursor }` | Active `VOLUNTEER`, `NGO_ADMIN`, `CENTRE_MANAGER` (centre-scoped), or `SHELTER_MANAGER` (shelter-scoped) in `X-Organisation-Id` |
-| `POST /pickups/:taskId/claim` | none → `{ task }` | Active `VOLUNTEER` (`X-Organisation-Id`); sets 2h `claimExpiresAt` |
+| `POST /pickups/:taskId/claim` | `{ origin }` → `{ task }` | Active `VOLUNTEER` (`X-Organisation-Id`); sets 2h `claimExpiresAt` |
 | `POST /pickups/:taskId/release` | `{ reason? }` → `{ task }` | Claiming `VOLUNTEER` or `NGO_ADMIN` (`X-Organisation-Id`); only while `CLAIMED` (never `IN_TRANSIT`) |
 | `POST /pickups/:taskId/confirm-handover` | none → `{ task, allocation, balance }` | Assigned `CENTRE_MANAGER` (`X-Organisation-Id`; transitions `CLAIMED → IN_TRANSIT`) |
 | `GET /deliveries/:taskId/otp-status` | none → `{ taskId, otpStatus, requestedBy?, requestedAt?, issuedAt?, expiresAt?, attemptCount, maxAttempts, verifiedAt? }` | Assigned `VOLUNTEER`, destination `SHELTER_MANAGER`, or `NGO_ADMIN` (`X-Organisation-Id`); returns non-secret OTP workflow state only (never returns plaintext OTP or `otpHash`) |
@@ -102,3 +102,27 @@
 | `GET /payments` | `?mine&limit&cursor` → `{ items, nextCursor }` | `DONOR` (`mine=true`) or `NGO_ADMIN` (`X-Organisation-Id`) |
 | `GET /analytics/overview` | `?centreId&shelterId` → `{ counts }` (pledges, stock buckets, requests, tasks, test payment totals) | `NGO_ADMIN`, `CENTRE_MANAGER`, or `SHELTER_MANAGER` (`X-Organisation-Id`, scoped) |
 | `GET /audit-events` | `?limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`) or `SUPER_ADMIN` (`PLATFORM`) |
+
+## Improvement 03/11 HTTP and WebSocket additions
+
+All new HTTP endpoints require a Cognito bearer access token. Responses use the existing data envelope with no-store caching. Organisation actions require X-Organisation-Id. Financial and inventory actions retain Idempotency-Key semantics. Ephemeral ticket issuance, receipt updates, location operations and subscription control use their own single-use, version or ordering checks.
+
+| Operation | Input and response |
+|---|---|
+| POST /realtime/ticket | Empty object returns a 45-second single-use ticket. |
+| GET /notifications | Optional limit (default 20, maximum 50) and encoded cursor return items, unread over latest 100 and nextCursor. |
+| GET /notifications/unread-count | Returns unread for the same bounded window. |
+| POST /notifications/:id/read and POST /notifications/read-all | Encode noticeId as one path segment. Owner-only read state. |
+| POST /centres/nearby | Donor submits numeric latitude and longitude in JSON. Fixed 10 km radius. Returns verified active facilities, location and distanceKm in ascending order. |
+| PATCH /organisations/:orgId/centres/:id/location or /organisations/:orgId/shelters/:id/location | Own approved NGO admin sends location, placeProofToken, expectedUpdatedAt and optional pin. Creation accepts the same geodata without expectedUpdatedAt. |
+| POST /pickups/discovery | Volunteer selects a temporary alert origin as latitude and longitude. |
+| GET /pickups?status=AVAILABLE&lat=…&lng=… | Volunteer receives nearby tasks including reclaimable expired claims, distanceKm and available facility locations. Default volunteer list returns assigned tasks. |
+| GET /pickups/:taskId | Assigned volunteer, own NGO admin or matching centre/shelter manager. |
+| GET /tracking/tasks/:taskId | Phase-authorized task, facility and volunteer display details, sharing and latest position or null. |
+| POST /tracking/tasks/:taskId/start | Assigned volunteer obtains sessionId for the current phase. |
+| POST /tracking/tasks/:taskId/location | sessionId, latitude, longitude, accuracyMeters and ISO observedAt. Server adds receivedAt. |
+| POST /tracking/tasks/:taskId/stop | sessionId stops the publishing session and removes the fix. |
+
+The origin field is an object containing latitude and longitude. It is required for new pledges and eligible claims. Monetary donations are unchanged. Suspended organisations are flagged with organisationSuspended in GET /me/memberships.
+
+Connect to the stack WebSocketUrl with ?ticket= followed by the encoded ticket. No bearer tokens in URLs. The authenticated connection implicitly receives its user invalidations. Send JSON with action subscribe plus orgId and taskId to follow one active assignment. Unsubscribe or ping with just the lowercase action. The server sends a type field only, one of membership.changed, notification.created, notification.read, pickup.changed or tracking.changed. Refetch current REST data. See [REALTIME](REALTIME.md) for retries and limits.
