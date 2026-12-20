@@ -34,6 +34,16 @@
 </div>
 
 ---
+## 🎬 Live Demo & Project Presentation
+
+🚀 **Live Website:** https://warmbridge-weld.vercel.app/
+
+🎥 **YouTube Demo:** [Watch WarmBridge — Winter Hacks 2026 Presentation](YOUR_YOUTUBE_VIDEO_URL)
+
+💻 **Source Code:** https://github.com/Avinash-tech07/WarmBridge
+
+👥 **Meet the Team:** https://warmbridge-weld.vercel.app/team
+---
 
 ## 🧭 Explore this README
 
