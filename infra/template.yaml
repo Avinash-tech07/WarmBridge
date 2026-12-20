@@ -324,18 +324,6 @@ Resources:
         EntryPoints:
           - src/lambda.ts
 
-  MapKey:
-    Type: AWS::Location::APIKey
-    Properties:
-      KeyName: !Sub "${AppPrefix}-${EnvironmentName}-map"
-      NoExpiry: true
-      Restrictions:
-        AllowActions: ["geo-maps:Get*"]
-        AllowResources:
-          - !Sub "arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default"
-        AllowReferers:
-          - "https://warmbridge-weld.vercel.app/*"
-          - "http://localhost:3000/*"
   LiveApi:
     Type: AWS::ApiGatewayV2::Api
     Properties:
@@ -477,8 +465,6 @@ Resources:
 Outputs:
   WebSocketUrl:
     Value: !Sub "wss://${LiveApi}.execute-api.${AWS::Region}.amazonaws.com/live"
-  BrowserMapKeyName:
-    Value: !Ref MapKey
   ApiBaseUrl:
     Description: Base URL for the WarmBridge HTTP API ($default stage)
     Value: !Sub "https://${WarmBridgeHttpApi}.execute-api.${AWS::Region}.amazonaws.com"

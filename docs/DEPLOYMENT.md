@@ -13,7 +13,7 @@
 - **Standard SSM Secrets (`SSM_PARAM_PREFIX`):** `apps/api/src/config/ssmSecrets.ts` retrieves `/warmbridge/<env>/{invite-hmac-secret,otp-hmac-secret,razorpay-key-id,razorpay-key-secret,razorpay-webhook-secret}` once on Lambda cold start at `$0/month` SSM tier cost, keeping plaintext secrets out of templates, outputs, and logs.
 
 ## 2. Frontend & Vercel Alignment
-- Frontend env vars (`NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_AWS_REGION`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, `NEXT_PUBLIC_COGNITO_CLIENT_ID`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`) match backend Lambda outputs/SSM values 1:1.
+- Frontend env vars (`NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_AWS_REGION`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, `NEXT_PUBLIC_COGNITO_CLIENT_ID`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `NEXT_PUBLIC_WEBSOCKET_URL`) match the existing backend configuration and WebSocket stack output. OpenFreeMap Liberty requires no map API key.
 - Production builds never fall back silently to `http://localhost:4000` when `NEXT_PUBLIC_API_BASE_URL` is absent (`apps/web/src/lib/env.ts`), surfacing `"Backend not connected yet"` cleanly until Phase 3 outputs are wired into Vercel.
 
 ## 3. Pending Phase 3 & Phase 4+ Execution

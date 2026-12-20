@@ -15,7 +15,6 @@ export function precise(p?: Place): p is Place & Point {
   return !!p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && (p.validationStatus === "PROVIDER_MATCHED" || !!p.pinConfirmedAt);
 }
 export const action = "inline-flex min-h-10 items-center justify-center gap-2 rounded-btn border border-light-border bg-light-surface px-3 py-2 text-label-md text-primary-blue hover:bg-primary-tint";
-const key = process.env.NEXT_PUBLIC_MAP_API_KEY;
 export function Directions({ to, label }: { to: Point; label: string; }) {
   return <a
     target="_blank"
@@ -34,7 +33,7 @@ export function LiveMap({ points, selected, select, pin }: { points: Marker[]; s
   const onPin = React.useEffectEvent((p: Point) => pin?.(p));
   const onSelect = React.useEffectEvent((id: string) => select?.(id));
   React.useEffect(() => {
-    if (!key || !active) return;
+    if (!active) return;
     let disposed = false, instance: VectorMap | undefined;
     const timer = setTimeout(() => setError(true), 15000);
     void import("maplibre-gl").then(lib => {
@@ -42,7 +41,7 @@ export function LiveMap({ points, selected, select, pin }: { points: Marker[]; s
       const p = initial.current;
       instance = new lib.Map({
         container: host.current,
-        style: "https://maps.geo.ap-south-1.amazonaws.com/v2/styles/Standard/descriptor?key=" + encodeURIComponent(key),
+        style: "https://tiles.openfreemap.org/styles/liberty",
         center: p ? [p.longitude, p.latitude] : undefined,
         zoom: 14,
         attributionControl: { compact: true }
@@ -97,13 +96,13 @@ export function LiveMap({ points, selected, select, pin }: { points: Marker[]; s
   }, [map, serialized, selected, active]);
   if (!first) return null;
   return <div className="relative overflow-hidden rounded-card border border-light-border bg-light-surface-subtle">
-    {error && key && <button type="button" className={action} onClick={() => {
+    {error && <button type="button" className={action} onClick={() => {
       setError(false);
       setMap(undefined);
       retry();
     }}>Retry map</button>}
-    {key && <div ref={host} className="h-72 w-full lg:h-96" aria-label="Interactive map" />}
-    {(!key || error || !map) && <p role="status" className="absolute inset-x-0 top-0 bg-light-surface p-3 text-body-sm first:static">{!key ? "Map key not configured. Location details are available below." : error ? "Map unavailable. Check connectivity or map access." : "Loading map…"}</p>}
+    <div ref={host} className="h-72 w-full lg:h-96" aria-label="Interactive map" />
+    {(error || !map) && <p role="status" className="absolute inset-x-0 top-0 bg-light-surface p-3 text-body-sm first:static">{error ? "Map unavailable. Check connectivity or map access." : "Loading map…"}</p>}
   </div>;
 }
 export function LocationPrompt({ choose }: { choose: (p: Point) => void; }) {

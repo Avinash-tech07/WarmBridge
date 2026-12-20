@@ -589,7 +589,6 @@ test(
         env: {
           ...process.env,
           NEXT_PUBLIC_WEBSOCKET_URL:"ws://localhost:4029/realtime",
-          NEXT_PUBLIC_MAP_API_KEY:"",
           NEXT_PUBLIC_API_BASE_URL: `http://localhost:${API_PORT}`,
           NEXT_PUBLIC_AWS_REGION: "ap-south-1",
           NEXT_PUBLIC_COGNITO_USER_POOL_ID: POOL_ID,
@@ -625,6 +624,9 @@ test(
         targets.find((target) => target.type === "page") ?? targets[0]!;
       const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
       await cdp.send("Page.enable");
+      // Keep the browser regression deterministic without requesting public tiles.
+      await cdp.send("Network.enable");
+      await cdp.send("Network.setBlockedURLs", { urls: ["https://tiles.openfreemap.org/*"] });
       // Simulated socket and GPS only in the isolated CDP test browser.
       await cdp.send("Page.addScriptToEvaluateOnNewDocument",{source:`
         const NativeSocket=window.WebSocket;
@@ -1127,7 +1129,9 @@ test(
       await emit("membership.changed");await cdp.waitForText("Donate Blankets");
       await go("/donor/pledge");
       await cdp.waitForText("Use current location");await click("Use current location");
-      await cdp.waitForText("0.42 km");await responsive();
+      await cdp.waitForText("0.42 km");
+      assert.ok(await cdp.evalExpr<boolean>(`Boolean(document.querySelector('[aria-label="Interactive map"]'))`));
+      await responsive();
       // Role 2: SUPER_ADMIN -> zero Donor/Volunteer/NGO registration CTAs; direct /donor/pledge & /ngo/apply blocked
       await setRoleSession({
         sub: "user-super-e2e",

@@ -1,8 +1,12 @@
 # Progress
 
+## Improvement 03 deployment hotfix
+
+MapKey creation failed with AccessDenied and the stack rolled back. The local hotfix removes the AWS Location API key resource/output and uses the keyless OpenFreeMap Liberty style. Local QA PASS: focused infrastructure tests 6/6, typecheck, lint, full tests 129/129 (41 web, 88 API), production build, diff check, SAM validation and SAM build for all three Lambda functions. Browser checks at 1440px and 390px passed with external map requests blocked. Live tile rendering and deployment verification NOT RUN. No decision record change.
+
 ## Improvement 03/11 · 20 December 2026
 
-Built a shared authenticated realtime provider, durable scoped inbox, role refresh, confirmed facility locations, MapLibre maps, 10 km donor/volunteer discovery and consent-based tracking. Added three runtime libraries and used the existing DynamoDB table, TTL and indexes. API Gateway WebSocket, stream event mapping, map-only browser key and separate connection/event Lambdas are defined in SAM. No live resources changed.
+Built a shared authenticated realtime provider, durable scoped inbox, role refresh, confirmed facility locations, MapLibre maps, 10 km donor/volunteer discovery and consent-based tracking. Added three runtime libraries and used the existing DynamoDB table, TTL and indexes. API Gateway WebSocket, stream event mapping and separate connection/event Lambdas are defined in SAM. No live resources changed.
 
 Local gates on Windows — PASS typecheck, lint, 129 tests (41 web including Chrome CDP, 88 API across 13 suites), production build (58 web routes plus API), diff check and SAM validation. SAM build PASS for HTTP, socket and stream handlers. Initial WebSocket header typing and React effect lint findings were corrected before the final run. The Chrome test runner emitted a Node DEP0190 child process warning. Live WebSocket delivery, map tiles, field GPS and production UAT NOT RUN. Browser fixtures simulate socket, GPS and REST. No new design exports or decision record. See [operating limits](REALTIME.md).
 

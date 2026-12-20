@@ -21,6 +21,10 @@ describe("WarmBridge AWS SAM infrastructure & secrets readiness (WB-CLOUD-P2)", 
     expect(template).toContain("Handler: lambda.handler");
     expect(template).toContain("RetentionInDays: 7");
 
+    expect(template).not.toContain("AWS::Location::APIKey");
+    expect(template).not.toContain("BrowserMapKeyName:");
+    expect(template).toContain("WebSocketUrl:");
+
     // Required backend env vars
     for (const key of [
       "NODE_ENV",

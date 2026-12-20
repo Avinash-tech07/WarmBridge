@@ -20,9 +20,9 @@ WarmBridge enforces one auditable flow for **blankets** (primary MVP category):
 ---
 
 ## Monorepo Architecture & Stack
-- **`apps/web`** — Next.js `16.5.3` (App Router, TypeScript), React `19.3.1`, Tailwind CSS `4.3.3`, shadcn/ui `4.24.1`, `lucide-react` `0.511.0`, `amazon-cognito-identity-js` `10.0.3` (port `3000`). Includes MapLibre GL JS and routes rebuilt natively from the Google Stitch design system (`#006BA6`, `#0496FF`, `#FFBC42`, `#D81159`, `#8F2D56`; `Plus Jakarta Sans` + `Inter`).
+- **`apps/web`** — Next.js `16.5.3` (App Router, TypeScript), React `19.3.1`, Tailwind CSS `4.3.3`, shadcn/ui `4.24.1`, `lucide-react` `0.511.0`, `amazon-cognito-identity-js` `10.0.3` (port `3000`). Includes MapLibre GL JS with OpenFreeMap Liberty and routes rebuilt natively from the Google Stitch design system (`#006BA6`, `#0496FF`, `#FFBC42`, `#D81159`, `#8F2D56`; `Plus Jakarta Sans` + `Inter`).
 - **`apps/api`** — Express `4.22.3` modular monolith (TypeScript, Node.js `>=22` compatible ESM/NodeNext, Vitest `3.2.7`, Supertest `7.3.2`, `@codegenie/serverless-express` `4.17.1`, `aws-jwt-verify` `5.2.1`, AWS SDK v3 for Cognito/DynamoDB/S3) on port `4000`.
-- **`infra`** — SAM in Mumbai with HTTP and WebSocket APIs, Cognito, private S3, single-table DynamoDB, stream processing and map access. See [REALTIME.md](docs/REALTIME.md).
+- **`infra`** — SAM in Mumbai with HTTP and WebSocket APIs, Cognito, private S3, single-table DynamoDB, and stream processing. See [REALTIME.md](docs/REALTIME.md).
 - **`design-references`** — 53 desktop/mobile HTML screen pairs (`106` HTMLs), WarmBridge design system Markdown, and [INDEX.md](design-references/INDEX.md).
 
 ---
@@ -44,7 +44,7 @@ WarmBridge enforces one auditable flow for **blankets** (primary MVP category):
    ```
 2. Copy placeholder env files into gitignored `.env.local` / `.env` when running local integration against configured services (never commit real secrets):
    - Root reference: [`.env.example`](.env.example)
-   - Frontend: [`apps/web/.env.example`](apps/web/.env.example) (`NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_AWS_REGION`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, `NEXT_PUBLIC_COGNITO_CLIENT_ID`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`)
+   - Frontend: [`apps/web/.env.example`](apps/web/.env.example) (`NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_AWS_REGION`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, `NEXT_PUBLIC_COGNITO_CLIENT_ID`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `NEXT_PUBLIC_WEBSOCKET_URL`)
    - Backend: [`apps/api/.env.example`](apps/api/.env.example) (`PORT`, `NODE_ENV`, `APP_ORIGIN`, `AWS_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `DYNAMODB_TABLE_NAME`, `UPLOAD_BUCKET_NAME`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `OTP_HMAC_SECRET`, `INVITE_HMAC_SECRET`)
 3. Run development servers or quality checks:
    ```bash

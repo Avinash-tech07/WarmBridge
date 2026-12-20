@@ -164,6 +164,10 @@ In **Vercel Dashboard → Project Settings → Environment Variables (Production
 - `NEXT_PUBLIC_COGNITO_USER_POOL_ID` = `<CognitoUserPoolId>`
 - `NEXT_PUBLIC_COGNITO_CLIENT_ID` = `<CognitoClientId>`
 - `NEXT_PUBLIC_RAZORPAY_KEY_ID` = `<rzp_test_...>`
+- `NEXT_PUBLIC_WEBSOCKET_URL` = `<WebSocketUrl>` (full wss URL including /live for Improvement 03)
+
+OpenFreeMap Liberty requires no map API key.
+
 Trigger a **Vercel Production Redeploy** so Next.js bakes these `NEXT_PUBLIC_*` values. In **Razorpay Dashboard (Test Mode) → Webhooks**, register `<ApiBaseUrl>/payments/webhook` for `payment.captured` & `payment.failed` with matching `razorpay-webhook-secret`.
 
 ### Step 13 — Live Multi-Role End-to-End Test
