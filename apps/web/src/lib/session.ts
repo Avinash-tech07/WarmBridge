@@ -12,6 +12,10 @@ import {
   type CognitoAuthAdapter,
   type CognitoAuthSession
 } from "./cognito-auth";
+import {
+  resolveEffectiveAccountCapabilities,
+  resolveMembershipWorkspaceHref
+} from "./effective-role";
 
 export type SessionLoadResult =
   | {
@@ -56,28 +60,7 @@ export function resolveMembershipTarget(
   organisationId: string,
   scopeId?: string
 ): string {
-  if (role === "SUPER_ADMIN") return "/admin";
-  if (role === "NGO_ADMIN") {
-    return `/ngo/overview?orgId=${encodeURIComponent(organisationId)}`;
-  }
-  if (role === "CENTRE_MANAGER") {
-    const qs = new URLSearchParams({
-      orgId: organisationId,
-      ...(scopeId ? { centreId: scopeId } : {})
-    });
-    return `/centre?${qs.toString()}`;
-  }
-  if (role === "SHELTER_MANAGER") {
-    const qs = new URLSearchParams({
-      orgId: organisationId,
-      ...(scopeId ? { shelterId: scopeId } : {})
-    });
-    return `/shelter?${qs.toString()}`;
-  }
-  if (role === "VOLUNTEER") {
-    return `/volunteer?orgId=${encodeURIComponent(organisationId)}`;
-  }
-  return "/donor";
+  return resolveMembershipWorkspaceHref(role, organisationId, scopeId);
 }
 
 export function resolveDefaultPostLoginRoute(
@@ -89,33 +72,7 @@ export function resolveDefaultPostLoginRoute(
     return safeNext;
   }
 
-  const active = memberships.filter((m) => m.status === "ACTIVE");
-  const hasSuperAdmin = active.some((m) => m.role === "SUPER_ADMIN");
-  const operational = active.filter(
-    (m) =>
-      m.role !== "SUPER_ADMIN" &&
-      m.role !== "DONOR" &&
-      m.role !== "APPLICANT"
-  );
-
-  if (hasSuperAdmin && operational.length === 0) {
-    return "/admin";
-  }
-
-  if (!hasSuperAdmin && operational.length === 1) {
-    const only = operational[0]!;
-    return resolveMembershipTarget(
-      only.role,
-      only.organisationId,
-      only.scopeId
-    );
-  }
-
-  if ((hasSuperAdmin && operational.length > 0) || operational.length > 1) {
-    return "/workspaces";
-  }
-
-  return "/welcome";
+  return resolveEffectiveAccountCapabilities(memberships).defaultWorkspaceHref;
 }
 
 type SessionStoreListener = (event: {

@@ -9,6 +9,7 @@ import {
   PackagePlus
 } from "lucide-react";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
+import { DonorOnlyRouteGuard } from "@/components/auth/donor-only-gate";
 import {
   DonationStatusPill,
   DonorSidebar
@@ -31,6 +32,7 @@ import {
   formatInrFromPaise,
   type PaymentRecord
 } from "@/lib/platform-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 import { cn } from "@/lib/utils";
 
 const STATUS_FILTER_OPTIONS: Array<{
@@ -47,6 +49,7 @@ const STATUS_FILTER_OPTIONS: Array<{
 
 export default function DonorDonationsHistoryPage() {
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
   const [statusFilter, setStatusFilter] = React.useState<"" | DonationStatus>(
     ""
   );
@@ -59,7 +62,13 @@ export default function DonorDonationsHistoryPage() {
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (session.status !== "authenticated" || !session.accessToken) return;
+    if (
+      session.status !== "authenticated" ||
+      !session.accessToken ||
+      caps.hasSpecializedRole
+    ) {
+      return;
+    }
     let active = true;
     const token = session.accessToken;
 
@@ -92,7 +101,7 @@ export default function DonorDonationsHistoryPage() {
     return () => {
       active = false;
     };
-  }, [session.status, session.accessToken, statusFilter]);
+  }, [session.status, session.accessToken, statusFilter, caps.hasSpecializedRole]);
 
   async function handleFilterChange(next: "" | DonationStatus) {
     setStatusFilter(next);
@@ -144,6 +153,18 @@ export default function DonorDonationsHistoryPage() {
 
   const loading = session.status === "authenticated" && !loaded;
   const nav = DonorSidebar({ activeRoute: "history" });
+
+  if (session.status !== "authenticated" || caps.hasSpecializedRole) {
+    return (
+      <DonorOnlyRouteGuard
+        session={session}
+        actionTitle="Personal Donation History Restricted"
+        actionDescription="Personal donation history and pledge cancellation belong exclusively to Donor accounts."
+      >
+        {null}
+      </DonorOnlyRouteGuard>
+    );
+  }
 
   return (
     <DashboardShell
@@ -200,7 +221,7 @@ export default function DonorDonationsHistoryPage() {
           </AlertBanner>
         ) : null}
 
-        {session.status === "loading" || loading ? (
+        {loading ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2
               size={ICON_SIZES.header}

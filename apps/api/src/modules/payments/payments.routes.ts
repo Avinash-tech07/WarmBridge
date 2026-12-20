@@ -17,6 +17,7 @@ import {
   type AuthenticatedRequest
 } from "../../middleware/auth.js";
 import { AppError } from "../../middleware/errorHandler.js";
+import { requireEffectiveDonorAccount } from "../../middleware/effectiveRole.js";
 import { requireMembership, type RbacRequest } from "../../middleware/rbac.js";
 import type { RequestWithId } from "../../middleware/requestId.js";
 import type {
@@ -148,6 +149,10 @@ export function createPaymentsRouter(deps: {
   router.post(
     "/payments/orders",
     requireAuth(deps.verifier),
+    requireEffectiveDonorAccount(
+      deps.membershipRepo,
+      "initiate personal financial donations"
+    ),
     async (req, res, next) => {
       try {
         const auth = (req as AuthenticatedRequest).auth;
@@ -317,6 +322,10 @@ export function createPaymentsRouter(deps: {
   router.post(
     "/payments/verify",
     requireAuth(deps.verifier),
+    requireEffectiveDonorAccount(
+      deps.membershipRepo,
+      "verify personal financial donations"
+    ),
     async (req, res, next) => {
       try {
         const auth = (req as AuthenticatedRequest).auth;

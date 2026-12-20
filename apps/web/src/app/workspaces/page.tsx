@@ -31,9 +31,14 @@ import {
 } from "@/lib/onboarding-api";
 import { cn } from "@/lib/utils";
 import { resolveMembershipTarget } from "@/lib/session";
+import {
+  formatRoleDisplayName,
+  resolveEffectiveAccountCapabilities
+} from "@/lib/effective-role";
 
 export default function WorkspacesPage() {
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
   const [orgApps, setOrgApps] = React.useState<OrganisationApplication[]>([]);
   const [volApps, setVolApps] = React.useState<VolunteerApplicationSummary[]>(
     []
@@ -125,34 +130,36 @@ export default function WorkspacesPage() {
                   Select a Workspace
                 </h1>
                 <p className="max-w-prose text-body-md text-light-on-surface-muted">
-                  Choose an active membership to open its workspace. Backend
-                  RBAC verifies organisation and role authority on every
-                  request.
+                  {caps.hasSpecializedRole
+                    ? `Active specialized permissions (${caps.activeSpecializedRoles.map(formatRoleDisplayName).join(", ")}) determine your available workspaces. Personal Donor and onboarding paths are restricted.`
+                    : "Choose your personal Donor workspace or track your submitted onboarding applications."}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-wb-sm">
-                <Link
-                  href="/invitations/accept"
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "action"
-                  })}
-                >
-                  <MailPlus size={ICON_SIZES.ui} aria-hidden="true" />
-                  <span>Accept Invitation</span>
-                </Link>
-                <Link
-                  href="/welcome"
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "action"
-                  })}
-                >
-                  <Plus size={ICON_SIZES.ui} aria-hidden="true" />
-                  <span>Request New Role</span>
-                </Link>
-              </div>
+              {!caps.hasSpecializedRole ? (
+                <div className="flex flex-wrap items-center gap-wb-sm">
+                  <Link
+                    href="/invitations/accept"
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "action"
+                    })}
+                  >
+                    <MailPlus size={ICON_SIZES.ui} aria-hidden="true" />
+                    <span>Accept Invitation</span>
+                  </Link>
+                  <Link
+                    href="/welcome"
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "action"
+                    })}
+                  >
+                    <Plus size={ICON_SIZES.ui} aria-hidden="true" />
+                    <span>Request New Role</span>
+                  </Link>
+                </div>
+              ) : null}
             </div>
 
             {appsError ? (
@@ -162,51 +169,53 @@ export default function WorkspacesPage() {
             ) : null}
 
             <div className="grid grid-cols-1 items-stretch gap-wb-lg lg:grid-cols-3">
-              {/* Default Personal Donor Workspace */}
-              <Card
-                padding="feature"
-                elevation="default"
-                spacing="relaxed"
-                className="justify-between"
-              >
-                <div className="flex flex-col gap-wb-md">
-                  <div className="flex items-center justify-between gap-wb-sm">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-md bg-primary-tint text-primary-blue">
-                      <HeartHandshake
-                        size={ICON_SIZES.feature}
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <StatusPill tone="primary" label="ACTIVE" />
-                  </div>
-
-                  <div className="flex flex-col gap-wb-xs">
-                    <h2 className="text-title-lg text-light-on-surface">
-                      Personal Donor Workspace
-                    </h2>
-                    <p className="text-body-sm text-light-on-surface-muted">
-                      Scope: WarmBridge Personal Identity
-                    </p>
-                    <p className="text-label-md text-primary-blue">
-                      Role: Donor (Default)
-                    </p>
-                  </div>
-                </div>
-
-                <Link
-                  href="/donor"
-                  className={cn(
-                    buttonVariants({ variant: "default", size: "action" }),
-                    "w-full justify-between"
-                  )}
+              {/* Personal Donor Workspace (Donor accounts only) */}
+              {!caps.hasSpecializedRole ? (
+                <Card
+                  padding="feature"
+                  elevation="default"
+                  spacing="relaxed"
+                  className="justify-between"
                 >
-                  <span>Open Donor Workspace</span>
-                  <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
-                </Link>
-              </Card>
+                  <div className="flex flex-col gap-wb-md">
+                    <div className="flex items-center justify-between gap-wb-sm">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-md bg-primary-tint text-primary-blue">
+                        <HeartHandshake
+                          size={ICON_SIZES.feature}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <StatusPill tone="primary" label="ACTIVE" />
+                    </div>
 
-              {/* Active Backend Memberships */}
-              {(session.memberships ?? []).map((membership) => (
+                    <div className="flex flex-col gap-wb-xs">
+                      <h2 className="text-title-lg text-light-on-surface">
+                        Personal Donor Workspace
+                      </h2>
+                      <p className="text-body-sm text-light-on-surface-muted">
+                        Scope: WarmBridge Personal Identity
+                      </p>
+                      <p className="text-label-md text-primary-blue">
+                        Role: Donor (Default)
+                      </p>
+                    </div>
+                  </div>
+
+                  <Link
+                    href="/donor"
+                    className={cn(
+                      buttonVariants({ variant: "default", size: "action" }),
+                      "w-full justify-between"
+                    )}
+                  >
+                    <span>Open Donor Workspace</span>
+                    <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
+                  </Link>
+                </Card>
+              ) : null}
+
+              {/* Active Backend Specialized Memberships */}
+              {caps.activeSpecializedMemberships.map((membership) => (
                 <Card
                   key={membership.membershipId}
                   padding="feature"
@@ -284,23 +293,30 @@ export default function WorkspacesPage() {
                 </p>
               ) : orgApps.length === 0 && volApps.length === 0 ? (
                 <Card padding="standard" elevation="flat">
-                  <p className="text-body-sm text-light-on-surface-muted">
-                    No NGO or volunteer applications submitted yet. You can{" "}
-                    <Link
-                      href="/ngo/apply"
-                      className="font-medium text-primary-blue underline"
-                    >
-                      register an NGO
-                    </Link>{" "}
-                    or{" "}
-                    <Link
-                      href="/volunteer/apply"
-                      className="font-medium text-primary-blue underline"
-                    >
-                      apply as a volunteer
-                    </Link>
-                    .
-                  </p>
+                  {!caps.hasSpecializedRole ? (
+                    <p className="text-body-sm text-light-on-surface-muted">
+                      No NGO or volunteer applications submitted yet. You can{" "}
+                      <Link
+                        href="/ngo/apply"
+                        className="font-medium text-primary-blue underline"
+                      >
+                        register an NGO
+                      </Link>{" "}
+                      or{" "}
+                      <Link
+                        href="/volunteer/apply"
+                        className="font-medium text-primary-blue underline"
+                      >
+                        apply as a volunteer
+                      </Link>
+                      .
+                    </p>
+                  ) : (
+                    <p className="text-body-sm text-light-on-surface-muted">
+                      No historical onboarding applications recorded for this
+                      account.
+                    </p>
+                  )}
                 </Card>
               ) : (
                 <div className="grid grid-cols-1 gap-wb-md md:grid-cols-2">

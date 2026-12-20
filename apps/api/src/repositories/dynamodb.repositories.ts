@@ -72,6 +72,7 @@ import {
   organisationGsi1Keys,
   organisationGsi3Keys,
   organisationMetaKey,
+  orgCreatorOwnershipKey,
   orgRegistrationUniqueKey,
   paymentGsi1Keys,
   paymentGsi2Keys,
@@ -751,24 +752,43 @@ export class DynamoOrganisationRepository implements OrganisationRepository {
     auditEvent: AuditEventRecord;
   }): Promise<OrganisationRecord> {
     const existingApps = await this.listByCreator(params.organisation.createdBy);
-    if (
-      existingApps.some(
-        (org) =>
-          org.status === "PENDING_REVIEW" ||
-          org.status === "NEEDS_INFO" ||
-          org.status === "APPROVED"
-      )
-    ) {
+    const activeOrBlocking = existingApps.find(
+      (org) =>
+        org.status === "PENDING_REVIEW" ||
+        org.status === "NEEDS_INFO" ||
+        org.status === "APPROVED" ||
+        org.status === "SUSPENDED"
+    );
+    if (activeOrBlocking) {
       throw new AppError(
         409,
         "CONFLICT",
-        "You already have an active or pending NGO application."
+        activeOrBlocking.status === "NEEDS_INFO"
+          ? "Your existing NGO application requires updates. Resubmit that application instead of registering a second NGO."
+          : activeOrBlocking.status === "PENDING_REVIEW"
+            ? "You already have an NGO application pending Super Admin review."
+            : "This account already owns an NGO. One account may own only one NGO."
       );
     }
 
     const transactItems: NonNullable<
       ConstructorParameters<typeof TransactWriteCommand>[0]["TransactItems"]
     > = [
+      {
+        Put: {
+          TableName: this.tableName,
+          Item: {
+            ...orgCreatorOwnershipKey(params.organisation.createdBy),
+            organisationId: params.organisation.organisationId,
+            status: params.organisation.status,
+            updatedAt: params.organisation.updatedAt
+          },
+          ConditionExpression:
+            "attribute_not_exists(PK) OR #status = :rejected",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: { ":rejected": "REJECTED" }
+        }
+      },
       {
         Put: {
           TableName: this.tableName,
@@ -1022,6 +1042,17 @@ export class DynamoOrganisationRepository implements OrganisationRepository {
           }
         }
       },
+      {
+        Put: {
+          TableName: this.tableName,
+          Item: {
+            ...orgCreatorOwnershipKey(params.applicantId),
+            organisationId: updated.organisationId,
+            status: "PENDING_REVIEW",
+            updatedAt: params.nowIso
+          }
+        }
+      },
       buildAuditPutItem(this.tableName, params.auditEvent)
     ];
 
@@ -1128,6 +1159,17 @@ export class DynamoOrganisationRepository implements OrganisationRepository {
             ...(params.decision === "APPROVE"
               ? { ":reviewer": params.reviewerId }
               : {})
+          }
+        }
+      },
+      {
+        Put: {
+          TableName: this.tableName,
+          Item: {
+            ...orgCreatorOwnershipKey(existing.createdBy),
+            organisationId: existing.organisationId,
+            status: nextStatus,
+            updatedAt: params.nowIso
           }
         }
       },

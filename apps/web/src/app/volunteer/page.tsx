@@ -9,7 +9,6 @@ import {
   History,
   KeyRound,
   Loader2,
-  PackageSearch,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -40,10 +39,12 @@ import {
   formatCountdownRemaining,
   isPickupClaimExpired
 } from "@/lib/deliveries-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 import { cn } from "@/lib/utils";
 
 function VolunteerDashboardContent() {
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
   const scope = useVolunteerScope(session);
 
   const [tasks, setTasks] = React.useState<PickupTaskRecord[]>([]);
@@ -161,18 +162,29 @@ function VolunteerDashboardContent() {
               claim blanket pickups and generate shelter delivery codes.
             </p>
             <div className="mt-wb-sm flex flex-wrap gap-wb-sm">
-              <Link
-                href="/volunteer/apply"
-                className={buttonVariants({ variant: "default", size: "compact" })}
-              >
-                Apply to Volunteer
-              </Link>
-              <Link
-                href="/volunteer/status"
-                className={buttonVariants({ variant: "outline", size: "compact" })}
-              >
-                Check Application Status
-              </Link>
+              {!caps.hasSpecializedRole ? (
+                <>
+                  <Link
+                    href="/volunteer/apply"
+                    className={buttonVariants({ variant: "default", size: "compact" })}
+                  >
+                    Apply to Volunteer
+                  </Link>
+                  <Link
+                    href="/volunteer/status"
+                    className={buttonVariants({ variant: "outline", size: "compact" })}
+                  >
+                    Check Application Status
+                  </Link>
+                </>
+              ) : (
+                <Link
+                  href={caps.defaultWorkspaceHref}
+                  className={buttonVariants({ variant: "default", size: "compact" })}
+                >
+                  Open Active Workspace
+                </Link>
+              )}
               <Link
                 href="/workspaces"
                 className={buttonVariants({ variant: "outline", size: "compact" })}
@@ -390,25 +402,6 @@ function VolunteerDashboardContent() {
               </Card>
             </DashboardPanelGrid>
             </div>
-
-            <Card padding="standard" className="flex flex-wrap items-center justify-between gap-wb-md">
-              <div className="flex items-center gap-wb-sm">
-                <PackageSearch
-                  size={ICON_SIZES.header}
-                  className="text-primary-blue"
-                  aria-hidden="true"
-                />
-                <span className="text-body-sm text-light-on-surface-muted">
-                  Want to apply to another NGO or check pending applications?
-                </span>
-              </div>
-              <Link
-                href="/volunteer/status"
-                className={buttonVariants({ variant: "outline", size: "compact" })}
-              >
-                Volunteer Applications
-              </Link>
-            </Card>
           </>
         )}
       </DashboardContent>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, Info, Loader2 } from "lucide-react";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
+import { DonorOnlyRouteGuard } from "@/components/auth/donor-only-gate";
 import { DonorSidebar } from "@/components/donations/role-sidebars";
 import { DashboardShell } from "@/components/layout/app-shell";
 import { DashboardContent } from "@/components/layout/containers";
@@ -14,18 +15,25 @@ import { StatusPill } from "@/components/shared/status-pill";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { fetchDonationDetail, type DonationRecord } from "@/lib/donations-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 
 function DonorConfirmationContent() {
   const searchParams = useSearchParams();
   const donationId = searchParams.get("donationId")?.trim() ?? "";
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
 
   const [donation, setDonation] = React.useState<DonationRecord | null>(null);
   const [loaded, setLoaded] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (!donationId || session.status !== "authenticated" || !session.accessToken) {
+    if (
+      !donationId ||
+      session.status !== "authenticated" ||
+      !session.accessToken ||
+      caps.hasSpecializedRole
+    ) {
       return;
     }
     let active = true;
@@ -50,9 +58,21 @@ function DonorConfirmationContent() {
     return () => {
       active = false;
     };
-  }, [donationId, session.status, session.accessToken]);
+  }, [donationId, session.status, session.accessToken, caps.hasSpecializedRole]);
 
   const nav = DonorSidebar({ activeRoute: "pledge" });
+
+  if (session.status !== "authenticated" || caps.hasSpecializedRole) {
+    return (
+      <DonorOnlyRouteGuard
+        session={session}
+        actionTitle="Personal Donation Confirmation Restricted"
+        actionDescription="Personal pledge confirmations are restricted to Donor accounts."
+      >
+        {null}
+      </DonorOnlyRouteGuard>
+    );
+  }
 
   return (
     <DashboardShell
@@ -78,7 +98,7 @@ function DonorConfirmationContent() {
               Submit a blanket pledge first or view your submitted pledges under
               My Donations.
             </AlertBanner>
-          ) : session.status === "loading" || !loaded ? (
+          ) : !loaded ? (
             <Card padding="feature" className="flex items-center gap-wb-md">
               <Loader2
                 size={ICON_SIZES.header}

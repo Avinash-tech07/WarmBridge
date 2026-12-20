@@ -62,6 +62,16 @@ export function orgRegistrationUniqueKey(
   };
 }
 
+export function orgCreatorOwnershipKey(userId: string): {
+  PK: string;
+  SK: string;
+} {
+  return {
+    PK: `USER#${userId}`,
+    SK: "ORG_OWNERSHIP"
+  };
+}
+
 export function membershipBaseKey(
   orgId: string,
   userId: string,

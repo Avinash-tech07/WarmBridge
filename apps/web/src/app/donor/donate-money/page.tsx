@@ -11,6 +11,7 @@ import {
   ShieldCheck
 } from "lucide-react";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
+import { DonorOnlyRouteGuard } from "@/components/auth/donor-only-gate";
 import { DonorSidebar } from "@/components/donations/role-sidebars";
 import { DashboardShell } from "@/components/layout/app-shell";
 import { DashboardContent } from "@/components/layout/containers";
@@ -34,6 +35,7 @@ import {
   type PaymentConfigStatus,
   type PaymentRecord
 } from "@/lib/platform-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 import { cn } from "@/lib/utils";
 
 interface RazorpaySuccessPayload {
@@ -80,6 +82,7 @@ const PRESET_AMOUNTS_INR = [100, 250, 500, 1000] as const;
 
 export default function DonateMoneyPage() {
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
   const [centres, setCentres] = React.useState<PublicCentreSummary[]>([]);
   const [selectedOrgId, setSelectedOrgId] = React.useState("");
   const [amountRupees, setAmountRupees] = React.useState<number>(500);
@@ -100,7 +103,13 @@ export default function DonateMoneyPage() {
   } | null>(null);
 
   React.useEffect(() => {
-    if (session.status !== "authenticated" || !session.accessToken) return;
+    if (
+      session.status !== "authenticated" ||
+      !session.accessToken ||
+      caps.hasSpecializedRole
+    ) {
+      return;
+    }
     let active = true;
     const token = session.accessToken;
 
@@ -134,7 +143,7 @@ export default function DonateMoneyPage() {
     return () => {
       active = false;
     };
-  }, [session.status, session.accessToken]);
+  }, [session.status, session.accessToken, caps.hasSpecializedRole]);
 
   const approvedOrgs = React.useMemo(
     () => extractApprovedOrganisationOptions(centres),
@@ -315,7 +324,12 @@ export default function DonateMoneyPage() {
   }
 
   return (
-    <DashboardShell
+    <DonorOnlyRouteGuard
+      session={session}
+      actionTitle="Personal Financial Donations Restricted"
+      actionDescription="Razorpay Test Mode contributions are restricted to Donor accounts and cannot be created from specialized role accounts."
+    >
+      <DashboardShell
       sidebar={nav.sidebar}
       sidebarFooter={nav.footer}
       headerRight={
@@ -588,5 +602,6 @@ export default function DonateMoneyPage() {
         )}
       </DashboardContent>
     </DashboardShell>
+    </DonorOnlyRouteGuard>
   );
 }

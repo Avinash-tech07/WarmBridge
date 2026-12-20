@@ -12,6 +12,10 @@ import {
 } from "../../middleware/auth.js";
 import { AppError } from "../../middleware/errorHandler.js";
 import {
+  loadEffectiveAccountCapabilities,
+  requireEffectiveDonorAccount
+} from "../../middleware/effectiveRole.js";
+import {
   resolveAuthoritativeOrgMembership,
   requireMembership,
   type RbacRequest
@@ -35,6 +39,10 @@ export function createVolunteersRouter(deps: {
   router.post(
     "/volunteer-applications",
     requireAuth(deps.verifier),
+    requireEffectiveDonorAccount(
+      deps.membershipRepo,
+      "submit a volunteer application"
+    ),
     async (req, res, next) => {
       try {
         const auth = (req as AuthenticatedRequest).auth;
@@ -100,6 +108,21 @@ export function createVolunteersRouter(deps: {
             400,
             "VALIDATION_ERROR",
             "Target NGO is not approved for volunteer applications."
+          );
+        }
+
+        const existingApps = await deps.volunteerAppsRepo.listByApplicant(
+          auth.userId
+        );
+        if (
+          existingApps.some(
+            (item) => item.status === "PENDING" || item.status === "APPROVED"
+          )
+        ) {
+          throw new AppError(
+            409,
+            "CONFLICT",
+            "You already have a pending or approved volunteer application."
           );
         }
 
@@ -255,6 +278,20 @@ export function createVolunteersRouter(deps: {
             "FORBIDDEN",
             "Users cannot approve their own volunteer application."
           );
+        }
+
+        if (decision === "APPROVE") {
+          const applicantCaps = await loadEffectiveAccountCapabilities(
+            deps.membershipRepo,
+            existing.userId
+          );
+          if (applicantCaps.hasSpecializedRole) {
+            throw new AppError(
+              409,
+              "CONFLICT",
+              `Applicant already holds an active specialized role (${applicantCaps.activeSpecializedRoles.join(", ")}) and cannot activate a conflicting volunteer membership.`
+            );
+          }
         }
 
         const nowIso = new Date().toISOString();

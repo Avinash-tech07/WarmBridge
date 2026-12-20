@@ -14,6 +14,7 @@ import {
   useAuthenticatedSession,
   WorkspaceTopBar
 } from "@/components/auth/session-header";
+import { DonorOnlyRouteGuard } from "@/components/auth/donor-only-gate";
 import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -35,6 +36,7 @@ import {
   type AllowedEvidenceMimeType,
   type OrganisationApplication
 } from "@/lib/onboarding-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 
 const REGISTRATION_TYPES = [
   "Registered Trust",
@@ -49,6 +51,7 @@ function NgoApplyContent() {
   const resubmitOrgId = searchParams.get("resubmit")?.trim() || null;
 
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
 
   const [existingApp, setExistingApp] =
     React.useState<OrganisationApplication | null>(null);
@@ -71,7 +74,13 @@ function NgoApplyContent() {
   const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
-    if (session.status !== "authenticated" || !session.accessToken) return;
+    if (
+      session.status !== "authenticated" ||
+      !session.accessToken ||
+      caps.hasSpecializedRole
+    ) {
+      return;
+    }
     const token = session.accessToken;
     let active = true;
 
@@ -105,7 +114,12 @@ function NgoApplyContent() {
     return () => {
       active = false;
     };
-  }, [session.status, session.accessToken, resubmitOrgId]);
+  }, [
+    session.status,
+    session.accessToken,
+    resubmitOrgId,
+    caps.hasSpecializedRole
+  ]);
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
@@ -219,6 +233,27 @@ function NgoApplyContent() {
     }
   }
 
+  if (session.status !== "authenticated" || caps.hasSpecializedRole) {
+    return (
+      <DonorOnlyRouteGuard
+        session={session}
+        actionTitle="NGO Registration Restricted"
+        actionDescription="Only personal Donor accounts without an active specialized role may submit a first-time NGO registration application."
+      >
+        {null}
+      </DonorOnlyRouteGuard>
+    );
+  }
+
+  const blockedByExistingApp = Boolean(
+    !resubmitOrgId &&
+      existingApp &&
+      (existingApp.status === "PENDING_REVIEW" ||
+        existingApp.status === "NEEDS_INFO" ||
+        existingApp.status === "APPROVED" ||
+        existingApp.status === "SUSPENDED")
+  );
+
   return (
     <div className="flex min-h-screen flex-col bg-light-surface-subtle text-light-on-surface">
       <WorkspaceTopBar
@@ -254,30 +289,38 @@ function NgoApplyContent() {
           Organisations cannot approve themselves.
         </AlertBanner>
 
-        {!resubmitOrgId &&
-        existingApp &&
-        (existingApp.status === "PENDING_REVIEW" ||
-          existingApp.status === "NEEDS_INFO" ||
-          existingApp.status === "APPROVED") ? (
-          <AlertBanner
-            tone="warning"
-            icon={AlertCircle}
-            title="Existing Application Found"
-          >
-            <p>
-              You already have an application for{" "}
-              <strong>{existingApp.name}</strong> ({existingApp.status}).
-            </p>
-            <Link
-              href="/ngo/application"
-              className="mt-wb-xs inline-block text-label-md text-primary-blue underline"
+        {blockedByExistingApp && existingApp ? (
+          <Card padding="feature" elevation="default" className="flex flex-col gap-wb-md">
+            <AlertBanner
+              tone="warning"
+              icon={AlertCircle}
+              title="One NGO Application Per Account"
             >
-              View NGO Application Status
-            </Link>
-          </AlertBanner>
-        ) : null}
-
-        <Card padding="feature" elevation="default">
+              <p>
+                You already have an application for{" "}
+                <strong>{existingApp.name}</strong> ({existingApp.status}). One
+                account may register or own only one NGO.
+              </p>
+            </AlertBanner>
+            <div className="flex flex-wrap gap-wb-sm">
+              {existingApp.status === "NEEDS_INFO" ? (
+                <Link
+                  href={`/ngo/apply?resubmit=${encodeURIComponent(existingApp.organisationId)}`}
+                  className={buttonVariants({ variant: "default", size: "action" })}
+                >
+                  Update &amp; Resubmit Existing Application
+                </Link>
+              ) : null}
+              <Link
+                href="/ngo/application"
+                className={buttonVariants({ variant: "outline", size: "action" })}
+              >
+                Track Existing NGO Application
+              </Link>
+            </div>
+          </Card>
+        ) : (
+          <Card padding="feature" elevation="default">
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-wb-lg">
             {formError ? (
               <AlertBanner
@@ -493,6 +536,7 @@ function NgoApplyContent() {
             </div>
           </form>
         </Card>
+        )}
       </main>
     </div>
   );

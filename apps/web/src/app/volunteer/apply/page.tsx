@@ -7,6 +7,7 @@ import {
   useAuthenticatedSession,
   WorkspaceTopBar
 } from "@/components/auth/session-header";
+import { DonorOnlyRouteGuard } from "@/components/auth/donor-only-gate";
 import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -18,10 +19,12 @@ import {
 } from "@/components/ui/input";
 import { ApiError } from "@/lib/api-client";
 import {
+  fetchMyVolunteerApplications,
   fetchPublicCentres,
   submitVolunteerApplication,
   type VolunteerApplicationSummary
 } from "@/lib/onboarding-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 
 interface ApprovedNgoOption {
   organisationId: string;
@@ -42,6 +45,9 @@ const TRANSPORT_OPTIONS = [
 
 export default function VolunteerApplyPage() {
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
+  const [existingVolunteerApp, setExistingVolunteerApp] =
+    React.useState<VolunteerApplicationSummary | null>(null);
   const [ngos, setNgos] = React.useState<ApprovedNgoOption[]>([]);
   const [selectedOrgId, setSelectedOrgId] = React.useState("");
   const [manualOrgId, setManualOrgId] = React.useState("");
@@ -54,6 +60,31 @@ export default function VolunteerApplyPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [submitted, setSubmitted] =
     React.useState<VolunteerApplicationSummary | null>(null);
+
+  React.useEffect(() => {
+    if (
+      session.status !== "authenticated" ||
+      !session.accessToken ||
+      caps.hasSpecializedRole
+    ) {
+      return;
+    }
+    let active = true;
+    void fetchMyVolunteerApplications(session.accessToken)
+      .then((apps) => {
+        if (!active) return;
+        const blocking = apps.find(
+          (a) => a.status === "PENDING" || a.status === "APPROVED"
+        );
+        setExistingVolunteerApp(blocking ?? null);
+      })
+      .catch(() => {
+        // Ignore; submit route enforces on server.
+      });
+    return () => {
+      active = false;
+    };
+  }, [session.status, session.accessToken, caps.hasSpecializedRole]);
 
   React.useEffect(() => {
     let active = true;
@@ -123,6 +154,18 @@ export default function VolunteerApplyPage() {
     }
   }
 
+  if (session.status !== "authenticated" || caps.hasSpecializedRole) {
+    return (
+      <DonorOnlyRouteGuard
+        session={session}
+        actionTitle="Volunteer Application Restricted"
+        actionDescription="Volunteer onboarding applications are restricted to Donor accounts without an active specialized role."
+      >
+        {null}
+      </DonorOnlyRouteGuard>
+    );
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-light-surface-subtle text-light-on-surface">
       <WorkspaceTopBar
@@ -154,6 +197,26 @@ export default function VolunteerApplyPage() {
 
         <div className="grid grid-cols-1 items-start gap-wb-lg lg:grid-cols-3">
           <Card padding="feature" elevation="default" className="lg:col-span-2">
+            {existingVolunteerApp ? (
+              <div className="flex flex-col gap-wb-md">
+                <AlertBanner
+                  tone="warning"
+                  icon={AlertCircle}
+                  title="Active or Pending Volunteer Application Found"
+                >
+                  You already have a volunteer application ({existingVolunteerApp.status}) for{" "}
+                  <strong>{existingVolunteerApp.organisationId}</strong>.
+                </AlertBanner>
+                <div>
+                  <Link
+                    href="/volunteer/status"
+                    className={buttonVariants({ variant: "outline", size: "action" })}
+                  >
+                    Track Volunteer Application Status
+                  </Link>
+                </div>
+              </div>
+            ) : (
             <form
               onSubmit={handleSubmit}
               noValidate
@@ -299,6 +362,7 @@ export default function VolunteerApplyPage() {
                 </Button>
               </div>
             </form>
+            )}
           </Card>
 
           <Card padding="standard" elevation="default" spacing="tight">

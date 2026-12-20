@@ -759,6 +759,287 @@ test(
       view = await cdp.waitForText("5 blankets received — DELIVERED");
       assert.ok(view.body.includes("5 blankets received — DELIVERED"));
 
+      // Six-role UX & route-restriction E2E across desktop (1440px) & mobile (390px)
+      const setRoleSession = async (params: {
+        sub: string;
+        email: string;
+        name: string;
+        memberships: Array<Record<string, string>>;
+      }) => {
+        const aJwt = makeJwt({
+          sub: params.sub,
+          token_use: "access",
+          client_id: CLIENT_ID,
+          scope: "aws.cognito.signin.user.admin",
+          exp: Math.floor(Date.now() / 1000) + 3600
+        });
+        const iJwt = makeJwt({
+          sub: params.sub,
+          token_use: "id",
+          email: params.email,
+          exp: Math.floor(Date.now() / 1000) + 3600
+        });
+        currentUser = {
+          userId: params.sub,
+          email: params.email,
+          name: params.name
+        };
+        currentMemberships = params.memberships;
+        await cdp.evalExpr(`(() => {
+          const prefix = "CognitoIdentityServiceProvider.${CLIENT_ID}";
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(prefix)) localStorage.removeItem(k);
+          }
+          localStorage.setItem(prefix + ".LastAuthUser", ${JSON.stringify(params.sub)});
+          localStorage.setItem(prefix + "." + ${JSON.stringify(params.sub)} + ".accessToken", ${JSON.stringify(aJwt)});
+          localStorage.setItem(prefix + "." + ${JSON.stringify(params.sub)} + ".idToken", ${JSON.stringify(iJwt)});
+          localStorage.setItem(prefix + "." + ${JSON.stringify(params.sub)} + ".refreshToken", "dummy-refresh-token");
+        })()`);
+      };
+
+      const assertNoDonorOnboardingCtas = async (context: string) => {
+        const snapshot = await cdp.evalExpr<{
+          hrefs: string[];
+          actionTexts: string[];
+        }>(`({
+          hrefs: Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href') || ''),
+          actionTexts: Array.from(document.querySelectorAll('a, button')).map((el) => (el.textContent || '').trim())
+        })`);
+
+        for (const prefix of ["/donor", "/ngo/apply", "/volunteer/apply", "/invitations/accept"]) {
+          const badHref = snapshot.hrefs.find((h) => h.startsWith(prefix));
+          assert.equal(
+            badHref,
+            undefined,
+            `${context} unexpectedly rendered restricted link href="${badHref}"`
+          );
+        }
+
+        for (const forbidden of [
+          "Donate Blankets",
+          "Donate Money",
+          "Apply as Volunteer",
+          "Become a Volunteer",
+          "Register Your NGO"
+        ]) {
+          const badText = snapshot.actionTexts.find((t) => t.includes(forbidden));
+          assert.equal(
+            badText,
+            undefined,
+            `${context} unexpectedly rendered restricted CTA "${badText}"`
+          );
+        }
+      };
+
+      // Role 1: DONOR -> allowed full personal & onboarding CTAs on desktop & mobile
+      await setRoleSession({
+        sub: "user-donor-e2e",
+        email: "donor-e2e@example.org",
+        name: "Diya Donor",
+        memberships: []
+      });
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/` });
+      view = await cdp.waitForText("Open your Donor Dashboard");
+      assert.ok(view.body.includes("Donate Blankets"));
+      assert.ok(view.body.includes("Become a Volunteer"));
+      assert.ok(view.body.includes("Register Your NGO"));
+      assert.ok(view.body.includes("Donate Money (Test Mode)"));
+      assert.equal(
+        await cdp.evalExpr<boolean>(`document.documentElement.scrollWidth > window.innerWidth`),
+        false
+      );
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/welcome` });
+      view = await cdp.waitForText("Choose Your WarmBridge Path");
+      assert.ok(view.body.includes("Donate Blankets"));
+      assert.ok(view.body.includes("Register Your NGO"));
+
+      // Role 2: SUPER_ADMIN -> zero Donor/Volunteer/NGO registration CTAs; direct /donor/pledge & /ngo/apply blocked
+      await setRoleSession({
+        sub: "user-super-e2e",
+        email: "super-e2e@warmbridge.org",
+        name: "Platform Admin",
+        memberships: [
+          {
+            membershipId: "m_super_e2e",
+            organisationId: "PLATFORM",
+            userId: "user-super-e2e",
+            role: "SUPER_ADMIN",
+            scopeType: "PLATFORM",
+            scopeId: "PLATFORM",
+            status: "ACTIVE",
+            createdAt: "2026-12-20T00:00:00.000Z",
+            updatedAt: "2026-12-20T00:00:00.000Z"
+          }
+        ]
+      });
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/` });
+      view = await cdp.waitForText("Open Super Admin Workspace");
+      await assertNoDonorOnboardingCtas("SUPER_ADMIN /");
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 2,
+        mobile: true
+      });
+      assert.equal(
+        await cdp.evalExpr<boolean>(`document.documentElement.scrollWidth > window.innerWidth`),
+        false
+      );
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false
+      });
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/welcome` });
+      view = await cdp.waitForText("Open Super Admin Dashboard");
+      await assertNoDonorOnboardingCtas("SUPER_ADMIN /welcome");
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/donor/pledge` });
+      view = await cdp.waitForText("Personal Blanket Pledges Restricted");
+      assert.equal(view.href.includes("/donor/pledge"), true);
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/ngo/apply` });
+      view = await cdp.waitForText("NGO Registration Restricted");
+      assert.equal(view.href.includes("/ngo/apply"), true);
+
+      // Role 3: NGO_ADMIN (even with legacy DONOR membership) -> Donor/NGO apply blocked; multi-centre/shelter pages open cleanly
+      await setRoleSession({
+        sub: "user-ngo-dual-e2e",
+        email: "ngo-dual@example.org",
+        name: "Neha NGO",
+        memberships: [
+          {
+            membershipId: "m_donor_legacy",
+            organisationId: "org_pet_1",
+            userId: "user-ngo-dual-e2e",
+            role: "DONOR",
+            scopeType: "ORGANISATION",
+            scopeId: "ORGANISATION",
+            status: "ACTIVE",
+            createdAt: "2026-12-20T00:00:00.000Z",
+            updatedAt: "2026-12-20T00:00:00.000Z"
+          },
+          {
+            membershipId: "m_ngo_e2e",
+            organisationId: "org_pet_1",
+            userId: "user-ngo-dual-e2e",
+            role: "NGO_ADMIN",
+            scopeType: "ORGANISATION",
+            scopeId: "ORGANISATION",
+            status: "ACTIVE",
+            createdAt: "2026-12-20T00:00:00.000Z",
+            updatedAt: "2026-12-20T00:00:00.000Z"
+          }
+        ]
+      });
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/workspaces` });
+      view = await cdp.waitForText("Role: NGO_ADMIN");
+      assert.ok(view.body.includes("Open Workspace"));
+      await assertNoDonorOnboardingCtas("NGO_ADMIN /workspaces");
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/donor/donate-money` });
+      view = await cdp.waitForText("Personal Financial Donations Restricted");
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/ngo/apply` });
+      view = await cdp.waitForText("One account may own only one NGO");
+      await cdp.send("Page.reload", { ignoreCache: true });
+      view = await cdp.waitForText("One account may own only one NGO");
+
+      await cdp.send("Page.navigate", {
+        url: `http://localhost:${WEB_PORT}/ngo/shelters?orgId=org_pet_1`
+      });
+      view = await cdp.waitForText("Register Partner Shelter");
+      assert.ok(view.body.includes("Register Partner Shelter"));
+
+      // Role 4: CENTRE_MANAGER -> scoped workspace only, Donor history blocked
+      await setRoleSession({
+        sub: "user-cm-e2e",
+        email: "cm-e2e@example.org",
+        name: "Chetan Centre",
+        memberships: [
+          {
+            membershipId: "m_cm_e2e",
+            organisationId: "org_pet_1",
+            userId: "user-cm-e2e",
+            role: "CENTRE_MANAGER",
+            scopeType: "CENTRE",
+            scopeId: "centre-1",
+            status: "ACTIVE",
+            createdAt: "2026-12-20T00:00:00.000Z",
+            updatedAt: "2026-12-20T00:00:00.000Z"
+          }
+        ]
+      });
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/welcome` });
+      view = await cdp.waitForText("Open Collection Centre Manager Workspace");
+      await assertNoDonorOnboardingCtas("CENTRE_MANAGER /welcome");
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/donor/donations` });
+      view = await cdp.waitForText("Personal Donation History Restricted");
+
+      // Role 5: SHELTER_MANAGER -> /welcome clean, /volunteer/apply blocked
+      await setRoleSession({
+        sub: "user-sm-e2e",
+        email: "sm-e2e@example.org",
+        name: "Sara Shelter",
+        memberships: [
+          {
+            membershipId: "m_sm_e2e",
+            organisationId: "org_pet_1",
+            userId: "user-sm-e2e",
+            role: "SHELTER_MANAGER",
+            scopeType: "SHELTER",
+            scopeId: "shelter-1",
+            status: "ACTIVE",
+            createdAt: "2026-12-20T00:00:00.000Z",
+            updatedAt: "2026-12-20T00:00:00.000Z"
+          }
+        ]
+      });
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/welcome` });
+      view = await cdp.waitForText("Open Shelter Manager Workspace");
+      await assertNoDonorOnboardingCtas("SHELTER_MANAGER /welcome");
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/volunteer/apply` });
+      view = await cdp.waitForText("Volunteer Application Restricted");
+
+      // Role 6: VOLUNTEER -> /volunteer clean (no apply-other-NGO card), / & /invitations/accept restricted
+      await setRoleSession({
+        sub: "user-vol-e2e",
+        email: "vol-e2e@example.org",
+        name: "Vikram Volunteer",
+        memberships: [
+          {
+            membershipId: "m_vol_e2e",
+            organisationId: "org_pet_1",
+            userId: "user-vol-e2e",
+            role: "VOLUNTEER",
+            scopeType: "ORGANISATION",
+            scopeId: "ORGANISATION",
+            status: "ACTIVE",
+            createdAt: "2026-12-20T00:00:00.000Z",
+            updatedAt: "2026-12-20T00:00:00.000Z"
+          }
+        ]
+      });
+      await cdp.send("Page.navigate", {
+        url: `http://localhost:${WEB_PORT}/volunteer?orgId=org_pet_1`
+      });
+      view = await cdp.waitForText("Welcome, Vikram Volunteer");
+      await assertNoDonorOnboardingCtas("VOLUNTEER /volunteer");
+      assert.equal(view.body.includes("Apply to Volunteer with Another NGO"), false);
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/` });
+      view = await cdp.waitForText("Open Volunteer Workspace");
+      await assertNoDonorOnboardingCtas("VOLUNTEER /");
+
+      await cdp.send("Page.navigate", { url: `http://localhost:${WEB_PORT}/invitations/accept` });
+      view = await cdp.waitForText("Role Invitation Acceptance Restricted");
+
       cdp.close();
     } finally {
       if (process.platform === "win32") {

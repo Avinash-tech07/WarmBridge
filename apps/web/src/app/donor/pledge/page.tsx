@@ -12,6 +12,7 @@ import {
   PackagePlus
 } from "lucide-react";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
+import { DonorOnlyRouteGuard } from "@/components/auth/donor-only-gate";
 import { DonorSidebar } from "@/components/donations/role-sidebars";
 import { DashboardShell } from "@/components/layout/app-shell";
 import {
@@ -36,11 +37,13 @@ import {
   validateBlanketPledgeInput
 } from "@/lib/donations-api";
 import type { PublicCentreItem } from "@/lib/onboarding-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 import { cn } from "@/lib/utils";
 
 export default function DonorPledgePage() {
   const router = useRouter();
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
 
   const [centres, setCentres] = React.useState<PublicCentreItem[]>([]);
   const [centresLoaded, setCentresLoaded] = React.useState(false);
@@ -172,6 +175,18 @@ export default function DonorPledgePage() {
 
   const nav = DonorSidebar({ activeRoute: "pledge" });
 
+  if (session.status !== "authenticated" || caps.hasSpecializedRole) {
+    return (
+      <DonorOnlyRouteGuard
+        session={session}
+        actionTitle="Personal Blanket Pledges Restricted"
+        actionDescription="Physical blanket pledge creation is only permitted for personal Donor accounts."
+      >
+        {null}
+      </DonorOnlyRouteGuard>
+    );
+  }
+
   return (
     <DashboardShell
       sidebar={nav.sidebar}
@@ -181,7 +196,7 @@ export default function DonorPledgePage() {
       }
     >
       <DashboardContent>
-        {session.status === "loading" || !centresLoaded ? (
+        {!centresLoaded ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2
               size={ICON_SIZES.header}

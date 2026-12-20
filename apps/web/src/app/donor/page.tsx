@@ -14,6 +14,7 @@ import {
   XCircle
 } from "lucide-react";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
+import { DonorOnlyRouteGuard } from "@/components/auth/donor-only-gate";
 import {
   DonationStatusPill,
   DonorSidebar
@@ -27,19 +28,27 @@ import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { MetricCard } from "@/components/shared/metric-card";
 import { StatusPill } from "@/components/shared/status-pill";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { fetchMyDonations, type DonationRecord } from "@/lib/donations-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 import { cn } from "@/lib/utils";
 
 export default function DonorDashboardPage() {
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
   const [donations, setDonations] = React.useState<DonationRecord[]>([]);
   const [loaded, setLoaded] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (session.status !== "authenticated" || !session.accessToken) return;
+    if (
+      session.status !== "authenticated" ||
+      !session.accessToken ||
+      caps.hasSpecializedRole
+    ) {
+      return;
+    }
     let active = true;
     const token = session.accessToken;
 
@@ -64,10 +73,22 @@ export default function DonorDashboardPage() {
     return () => {
       active = false;
     };
-  }, [session.status, session.accessToken]);
+  }, [session.status, session.accessToken, caps.hasSpecializedRole]);
 
   const loading = session.status === "authenticated" && !loaded;
   const nav = DonorSidebar({ activeRoute: "overview" });
+
+  if (session.status !== "authenticated" || caps.hasSpecializedRole) {
+    return (
+      <DonorOnlyRouteGuard
+        session={session}
+        actionTitle="Personal Donor Workspace Restricted"
+        actionDescription="Personal blanket pledges, financial donations, and donor dashboards are restricted to Donor accounts."
+      >
+        {null}
+      </DonorOnlyRouteGuard>
+    );
+  }
 
   const totalPledges = donations.length;
   const activePledges = donations.filter((d) => d.status === "PLEDGED").length;
@@ -94,7 +115,7 @@ export default function DonorDashboardPage() {
       }
     >
       <DashboardContent>
-        {session.status === "loading" || loading ? (
+        {loading ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2
               size={ICON_SIZES.header}
@@ -105,19 +126,6 @@ export default function DonorDashboardPage() {
               Loading your Donor workspace...
             </span>
           </Card>
-        ) : session.status === "error" ? (
-          <AlertBanner tone="error" icon={AlertCircle} title="Session Error">
-            <p>{session.errorMessage}</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="compact"
-              className="mt-wb-sm"
-              onClick={() => void session.reload()}
-            >
-              Retry
-            </Button>
-          </AlertBanner>
         ) : (
           <>
             <Card

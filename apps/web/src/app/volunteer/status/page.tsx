@@ -16,9 +16,11 @@ import {
   fetchMyVolunteerApplications,
   type VolunteerApplicationSummary
 } from "@/lib/onboarding-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 
 export default function VolunteerStatusPage() {
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
   const [applications, setApplications] = React.useState<
     VolunteerApplicationSummary[]
   >([]);
@@ -104,15 +106,20 @@ export default function VolunteerStatusPage() {
                 <span>Refresh</span>
               </Button>
             ) : null}
-            <Link
-              href="/volunteer/apply"
-              className={buttonVariants({
-                variant: "default",
-                size: "action"
-              })}
-            >
-              New Application
-            </Link>
+            {!caps.hasSpecializedRole &&
+            !applications.some(
+              (a) => a.status === "PENDING" || a.status === "APPROVED"
+            ) ? (
+              <Link
+                href="/volunteer/apply"
+                className={buttonVariants({
+                  variant: "default",
+                  size: "action"
+                })}
+              >
+                New Application
+              </Link>
+            ) : null}
           </div>
         </div>
 
@@ -136,21 +143,43 @@ export default function VolunteerStatusPage() {
             <h2 className="text-title-lg text-light-on-surface">
               No volunteer applications yet
             </h2>
-            <p className="text-body-md text-light-on-surface-muted">
-              Apply to an approved partner NGO to become eligible for blanket
-              delivery tasks.
-            </p>
-            <div>
-              <Link
-                href="/volunteer/apply"
-                className={buttonVariants({
-                  variant: "secondary",
-                  size: "action"
-                })}
-              >
-                Apply to Volunteer
-              </Link>
-            </div>
+            {!caps.hasSpecializedRole ? (
+              <>
+                <p className="text-body-md text-light-on-surface-muted">
+                  Apply to an approved partner NGO to become eligible for blanket
+                  delivery tasks.
+                </p>
+                <div>
+                  <Link
+                    href="/volunteer/apply"
+                    className={buttonVariants({
+                      variant: "secondary",
+                      size: "action"
+                    })}
+                  >
+                    Apply to Volunteer
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col gap-wb-sm">
+                <p className="text-body-md text-light-on-surface-muted">
+                  Your account already holds an active specialized membership and
+                  cannot apply as a volunteer.
+                </p>
+                <div>
+                  <Link
+                    href={caps.defaultWorkspaceHref}
+                    className={buttonVariants({
+                      variant: "default",
+                      size: "action"
+                    })}
+                  >
+                    Open Active Workspace
+                  </Link>
+                </div>
+              </div>
+            )}
           </Card>
         ) : (
           <div className="flex flex-col gap-wb-base">

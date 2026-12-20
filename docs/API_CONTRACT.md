@@ -20,17 +20,17 @@
 | `GET /health` | none → `{ status: "ok", timestamp }` | Public (no internal secrets/details) |
 | `POST /auth/profile-sync` | `{}` (attributes read from Cognito `GetUser`, optional fallback `{ name?, phone? }`) → `{ user }` | Authenticated |
 | `GET /me/memberships` | none → `{ items: Membership[] }` | Authenticated (own memberships across orgs) |
-| `POST /uploads/presign` | `{ purpose: "NGO_EVIDENCE", contentType: "image/jpeg"\|"image/png"\|"application/pdf", sizeBytes: 1..5242880 }` → `{ uploadId, s3Key, uploadUrl, expiresAt }` | Authenticated |
+| `POST /uploads/presign` | `{ purpose: "NGO_EVIDENCE", contentType: "image/jpeg"\|"image/png"\|"application/pdf", sizeBytes: 1..5242880 }` → `{ uploadId, s3Key, uploadUrl, expiresAt }` | Authenticated effective `DONOR` (zero `ACTIVE` specialized roles; returns `403 FORBIDDEN` for specialized accounts) |
 | `GET /uploads/:uploadId/download` | none → `{ downloadUrl, expiresAt }` | Owning uploader (`APPLICANT`) or `SUPER_ADMIN` |
 
 ### NGO Onboarding & Platform Review
 | Method & Path | Input → Response `data` | Authorization |
 |---|---|---|
-| `POST /organisations/applications` | `{ name, registrationType?, registrationNumber?, representative, contact, address, evidenceKeys: string[] }` → `{ organisation }` (`201`) | Authenticated (validates uploaded S3 objects <=5 MB & magic bytes) |
+| `POST /organisations/applications` | `{ name, registrationType?, registrationNumber?, representative, contact, address, evidenceKeys: string[] }` → `{ organisation }` (`201`) | Effective `DONOR` only (`403` for active specialized roles; `409` if non-rejected NGO already exists; atomic `ORG_OWNERSHIP` lock; validates S3 objects <=5 MB & magic bytes) |
 | `GET /organisations/applications/me` | `?limit&cursor` → `{ items, nextCursor }` | Authenticated (own applications) |
-| `POST /organisations/:orgId/resubmit` | `{ name?, registrationType?, registrationNumber?, representative?, contact?, address?, evidenceKeys? }` → `{ organisation }` | `APPLICANT` owning org in `NEEDS_INFO` |
+| `POST /organisations/:orgId/resubmit` | `{ name?, registrationType?, registrationNumber?, representative?, contact?, address?, evidenceKeys? }` → `{ organisation }` | Effective `DONOR` (`APPLICANT` owning org in `NEEDS_INFO`; `403` if active specialized role exists) |
 | `GET /admin/organisations` | `?status&limit&cursor` → `{ items, nextCursor }` | `SUPER_ADMIN` |
-| `POST /admin/organisations/:orgId/review` | `{ decision: "APPROVE"\|"REJECT"\|"NEEDS_INFO"\|"SUSPEND", reason? }` → `{ organisation, membership? }` | `SUPER_ADMIN` (`reason` required for `REJECT`/`NEEDS_INFO`/`SUSPEND`) |
+| `POST /admin/organisations/:orgId/review` | `{ decision: "APPROVE"\|"REJECT"\|"NEEDS_INFO"\|"SUSPEND", reason? }` → `{ organisation, membership? }` | `SUPER_ADMIN` (`reason` required for `REJECT`/`NEEDS_INFO`/`SUSPEND`; `APPROVE` returns `409` if applicant already holds an active specialized role) |
 
 ### Public Discovery, Centres, Shelters & Memberships
 | Method & Path | Input → Response `data` | Authorization |
@@ -43,17 +43,18 @@
 | `GET /organisations/:orgId/shelters` | `?limit&cursor` → `{ items, nextCursor }` | Active member of own `APPROVED` org |
 | `POST /memberships/invitations` | `{ email, role: "NGO_ADMIN"\|"CENTRE_MANAGER"\|"SHELTER_MANAGER"\|"VOLUNTEER", scopeId }` → `{ invitation, inviteToken }` (`201`; 24h TTL) | `NGO_ADMIN` (`X-Organisation-Id` `APPROVED`; valid scopeId for role) |
 | `GET /memberships/invitations` | `?status&limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`) |
-| `POST /memberships/invitations/accept` | `{ token }` → `{ membership }` | Authenticated; Cognito `GetUser` `email_verified=true` must match invite email |
-| `POST /volunteer-applications` | `{ organisationId, availability, transport? }` → `{ application }` (`201`) | Authenticated (`organisationId` must be `APPROVED`) |
+| `POST /memberships/invitations/accept` | `{ token }` → `{ membership }` | Effective `DONOR` only (`403` if caller already holds an active specialized role); Cognito `GetUser` `email_verified=true` must match invite email; `409` if already used/revoked |
+| `POST /volunteer-applications` | `{ organisationId, availability, transport? }` → `{ application }` (`201`) | Effective `DONOR` only (`403` for active specialized roles; `409` on duplicate active/pending application; `organisationId` must be `APPROVED`) |
 | `GET /volunteer-applications` | `?status&limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`), or own via `?mine=true` |
-| `POST /volunteer-applications/:applicationId/review` | `{ decision: "APPROVE"\|"REJECT", reason? }` → `{ application, membership? }` | `NGO_ADMIN` (`X-Organisation-Id`) |
+| `POST /volunteer-applications/:applicationId/review` | `{ decision: "APPROVE"\|"REJECT", reason? }` → `{ application, membership? }` | `NGO_ADMIN` (`X-Organisation-Id`; `APPROVE` returns `409` if applicant already holds an active specialized role) |
 | `GET /memberships` | `?role&status&limit&cursor` → `{ items, nextCursor }` | `NGO_ADMIN` (`X-Organisation-Id`) |
 | `POST /memberships/:membershipId/status` | `{ status: "ACTIVE"\|"SUSPENDED"\|"REVOKED", reason? }` → `{ membership }` | `NGO_ADMIN` (`X-Organisation-Id`; cannot revoke last active `NGO_ADMIN` or `SUPER_ADMIN`) |
 
 ### Donations & Inventory
 | Method & Path | Input → Response `data` | Authorization |
 |---|---|---|
-| `POST /donations/pledges` | `{ organisationId, centreId, category, pledgedQty }` → `{ donation }` (`201`) | Authenticated `DONOR`; target org `APPROVED` & centre `ACTIVE` |
+| `POST /donations/pledges` | `{ organisationId, centreId, category, pledgedQty }` → `{ donation }` (`201`) | Effective `DONOR` only (`403 FORBIDDEN` for active specialized roles); target org `APPROVED` & centre `ACTIVE` |
+| `POST /donations/:donationId/cancel` | `{ reason? }` → `{ donation }` | Effective `DONOR` owning pledge in `PLEDGED` status (`403 FORBIDDEN` for active specialized roles) |
 | `GET /donations` | `?centreId&status&mine&limit&cursor` → `{ items, nextCursor }` | `DONOR` (`mine=true`), `NGO_ADMIN` (`X-Organisation-Id`), `CENTRE_MANAGER` (assigned centre) |
 | `POST /centres/:centreId/donations/walk-in` | `{ category, receivedQty, acceptedQty, rejectedQty, donorNote? }` → `{ donation, balance }` (`201`) | Assigned `CENTRE_MANAGER` (`X-Organisation-Id`) |
 | `POST /donations/:donationId/inspect-and-receive` | `{ receivedQty, acceptedQty, rejectedQty }` → `{ donation, balance }` | Assigned `CENTRE_MANAGER` (`X-Organisation-Id`; donation must be `PLEDGED`) |
@@ -87,8 +88,8 @@
 ### Payments (Razorpay Test Mode, Separate Ledger), Analytics & Audit
 | Method & Path | Input → Response `data` | Authorization |
 |---|---|---|
-| `POST /payments/orders` | `{ organisationId, amount, currency: "INR" }` (`100 <= amount <= 5000000` paise, i.e., ₹1–₹50,000) → `{ payment, providerOrder }` (`201`) | Authenticated `DONOR`; `organisationId` must be `APPROVED` |
-| `POST /payments/verify` | `{ orderId, paymentId, signature }` → `{ payment }` | Owning `DONOR`; constant-time HMAC signature verified server-side |
+| `POST /payments/orders` | `{ organisationId, amount, currency: "INR" }` (`100 <= amount <= 5000000` paise, i.e., ₹1–₹50,000) → `{ payment, providerOrder }` (`201`) | Effective `DONOR` only (`403 FORBIDDEN` for active specialized roles); `organisationId` must be `APPROVED` |
+| `POST /payments/verify` | `{ orderId, paymentId, signature }` → `{ payment }` | Owning effective `DONOR` (`403 FORBIDDEN` for active specialized roles); constant-time HMAC signature verified server-side |
 | `POST /payments/webhook` | Raw Razorpay JSON body + `X-Razorpay-Signature` + `X-Razorpay-Event-Id` → `{ received: true }` | Public endpoint authenticated strictly by Razorpay webhook signature + event deduplication |
 | `GET /payments` | `?mine&limit&cursor` → `{ items, nextCursor }` | `DONOR` (`mine=true`) or `NGO_ADMIN` (`X-Organisation-Id`) |
 | `GET /analytics/overview` | `?centreId&shelterId` → `{ counts }` (pledges, stock buckets, requests, tasks, test payment totals) | `NGO_ADMIN`, `CENTRE_MANAGER`, or `SHELTER_MANAGER` (`X-Organisation-Id`, scoped) |

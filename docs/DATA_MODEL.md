@@ -6,6 +6,7 @@
 | Entity | PK / SK | Key Attributes & GSI Mapping |
 |---|---|---|
 | `User` | `USER#<userId>` / `PROFILE` | `userId` (Cognito `sub`), `email`, `emailVerified`, `name`, `phone`, `createdAt`, `updatedAt` |
+| `OrgOwnershipLock` | `USER#<userId>` / `ORG_OWNERSHIP` | `organisationId`, `status` (`PENDING_REVIEW` \| `NEEDS_INFO` \| `APPROVED` \| `SUSPENDED` \| `REJECTED`), `updatedAt`; conditional atomic lock enforcing One-NGO-Per-Account (re-registration allowed only when `REJECTED`) |
 | `Organisation` | `ORG#<orgId>` / `META` | `name`, `registrationType`, `registrationNumber`, `representative`, `contact`, `address`, `evidenceKeys[]`, `status`, `reviewReason`, `createdBy`, `approvedBy`, `GSI1`: `USER#<createdBy>` / `ORGAPP#<createdAt>#<orgId>`, `GSI3`: `ADMIN_QUEUE#ORGANISATION` / `<status>#<createdAt>#<orgId>` |
 | `OrgRegUnique` | `UNIQUE#ORG_REG#<regType>#<regNum>` / `META` | `orgId` (conditional item when `registrationNumber` supplied) |
 | `Membership` | `ORG#<orgId>` / `MEMBER#<userId>#<role>#<scopeId>` | `membershipId`, `userId`, `role`, `scopeType`, `scopeId`, `status`, `invitedBy`, `approvedBy`, `GSI1`: `USER#<userId>` / `MEMBERSHIP#<status>#<orgId>#<role>#<scopeId>`, `GSI2`: `SCOPE#<orgId>#<scopeId>#MEMBER` / `<status>#<role>#<userId>` |

@@ -318,18 +318,24 @@ export class InMemoryOrganisationRepository implements OrganisationRepository {
       throw new AppError(409, "CONFLICT", "Organisation already exists.");
     }
 
-    // Prevent duplicate active or pending NGO application per creator.
+    // Prevent duplicate or concurrent active/pending/suspended NGO registration per creator.
+    // Re-application is permitted ONLY if prior application(s) were REJECTED.
     for (const existing of this.orgsByKey.values()) {
       if (
         existing.createdBy === params.organisation.createdBy &&
         (existing.status === "PENDING_REVIEW" ||
           existing.status === "NEEDS_INFO" ||
-          existing.status === "APPROVED")
+          existing.status === "APPROVED" ||
+          existing.status === "SUSPENDED")
       ) {
         throw new AppError(
           409,
           "CONFLICT",
-          "You already have an active or pending NGO application."
+          existing.status === "NEEDS_INFO"
+            ? "Your existing NGO application requires updates. Resubmit that application instead of registering a second NGO."
+            : existing.status === "PENDING_REVIEW"
+              ? "You already have an NGO application pending Super Admin review."
+              : "This account already owns an NGO. One account may own only one NGO."
         );
       }
     }

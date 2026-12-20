@@ -9,6 +9,7 @@ import { PublicPageContainer } from "@/components/layout/containers";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { clearSession, resolveDefaultPostLoginRoute } from "@/lib/session";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -66,7 +67,16 @@ export function PublicHeader() {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const toggleBtnRef = React.useRef<HTMLButtonElement>(null);
 
-  const isAuthenticated = sharedAuth?.state.status === "authenticated";
+  const sessionStatus = sharedAuth?.state.status ?? "unauthenticated";
+  const isAuthenticated = sessionStatus === "authenticated";
+  const isLoadingSession = sessionStatus === "loading";
+  const caps = resolveEffectiveAccountCapabilities(
+    sharedAuth?.state.status === "authenticated"
+      ? sharedAuth.state.memberships
+      : []
+  );
+  const showWorkspacesLink =
+    isAuthenticated && (!caps.hasSpecializedRole || caps.isMultiSpecializedRole);
   const dashboardHref =
     sharedAuth?.state.status === "authenticated"
       ? resolveDefaultPostLoginRoute(sharedAuth.state.memberships)
@@ -121,18 +131,25 @@ export function PublicHeader() {
         </nav>
 
         <div className="hidden items-center gap-wb-md md:flex">
-          {isAuthenticated ? (
+          {isLoadingSession ? (
+            <span
+              aria-hidden="true"
+              className="h-9 w-28 animate-pulse rounded-btn bg-light-border/60"
+            />
+          ) : isAuthenticated ? (
             <>
-              <Link
-                href="/workspaces"
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "action" }),
-                  "gap-wb-xs text-label-lg text-primary-blue hover:bg-primary-tint"
-                )}
-              >
-                <ArrowLeftRight size={ICON_SIZES.badge} aria-hidden="true" />
-                <span>Workspaces</span>
-              </Link>
+              {showWorkspacesLink ? (
+                <Link
+                  href="/workspaces"
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "action" }),
+                    "gap-wb-xs text-label-lg text-primary-blue hover:bg-primary-tint"
+                  )}
+                >
+                  <ArrowLeftRight size={ICON_SIZES.badge} aria-hidden="true" />
+                  <span>Workspaces</span>
+                </Link>
+              ) : null}
               <Link
                 href={dashboardHref}
                 className={cn(
@@ -176,7 +193,7 @@ export function PublicHeader() {
         </div>
 
         <div className="flex items-center gap-wb-sm md:hidden">
-          {isAuthenticated ? (
+          {isLoadingSession ? null : isAuthenticated ? (
             <Link
               href={dashboardHref}
               className={buttonVariants({ variant: "default", size: "action-sm" })}
@@ -232,7 +249,7 @@ export function PublicHeader() {
               {item.label}
             </Link>
           ))}
-          {isAuthenticated ? (
+          {isLoadingSession ? null : isAuthenticated ? (
             <>
               <Link
                 href={dashboardHref}
@@ -244,16 +261,18 @@ export function PublicHeader() {
               >
                 Open Dashboard
               </Link>
-              <Link
-                href="/workspaces"
-                onClick={() => setMenuOpen(false)}
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "default" }),
-                  "w-full text-primary-blue"
-                )}
-              >
-                Switch Workspace
-              </Link>
+              {showWorkspacesLink ? (
+                <Link
+                  href="/workspaces"
+                  onClick={() => setMenuOpen(false)}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "default" }),
+                    "w-full text-primary-blue"
+                  )}
+                >
+                  Switch Workspace
+                </Link>
+              ) : null}
               <Button
                 type="button"
                 variant="destructive-outline"

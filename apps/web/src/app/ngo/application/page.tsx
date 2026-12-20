@@ -16,9 +16,11 @@ import {
   fetchMyOrganisationApplications,
   type OrganisationApplication
 } from "@/lib/onboarding-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 
 export default function NgoApplicationStatusPage() {
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
   const [applications, setApplications] = React.useState<
     OrganisationApplication[]
   >([]);
@@ -127,21 +129,43 @@ export default function NgoApplicationStatusPage() {
             <h2 className="text-title-lg text-light-on-surface">
               No NGO application submitted yet
             </h2>
-            <p className="text-body-md text-light-on-surface-muted">
-              Start an NGO application with private PDF/JPEG/PNG evidence to
-              apply for Super Admin verification.
-            </p>
-            <div className="pt-wb-sm">
-              <Link
-                href="/ngo/apply"
-                className={buttonVariants({
-                  variant: "default",
-                  size: "action"
-                })}
-              >
-                Register Your NGO
-              </Link>
-            </div>
+            {!caps.hasSpecializedRole ? (
+              <>
+                <p className="text-body-md text-light-on-surface-muted">
+                  Start an NGO application with private PDF/JPEG/PNG evidence to
+                  apply for Super Admin verification.
+                </p>
+                <div className="pt-wb-sm">
+                  <Link
+                    href="/ngo/apply"
+                    className={buttonVariants({
+                      variant: "default",
+                      size: "action"
+                    })}
+                  >
+                    Register Your NGO
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col gap-wb-sm">
+                <p className="text-body-md text-light-on-surface-muted">
+                  Your account operates under an active specialized role and
+                  cannot register a separate NGO.
+                </p>
+                <div>
+                  <Link
+                    href={caps.defaultWorkspaceHref}
+                    className={buttonVariants({
+                      variant: "default",
+                      size: "action"
+                    })}
+                  >
+                    Open Active Workspace
+                  </Link>
+                </div>
+              </div>
+            )}
           </Card>
         ) : (
           <>
@@ -242,14 +266,32 @@ export default function NgoApplicationStatusPage() {
                     {latest.name} is verified. Open your NGO workspace to manage
                     centres, shelters, invitations, and volunteer reviews.
                   </p>
-                  <Link
-                    href={`/ngo/volunteers?orgId=${encodeURIComponent(
-                      latest.organisationId
-                    )}`}
-                    className="mt-wb-sm inline-block text-label-md text-on-success-tint underline"
-                  >
-                    Enter NGO Workspace
-                  </Link>
+                  <div className="mt-wb-sm flex flex-wrap gap-wb-sm">
+                    <Link
+                      href={`/ngo/overview?orgId=${encodeURIComponent(
+                        latest.organisationId
+                      )}`}
+                      className={buttonVariants({ variant: "default", size: "compact" })}
+                    >
+                      Open NGO Overview
+                    </Link>
+                    <Link
+                      href={`/ngo/centres?orgId=${encodeURIComponent(
+                        latest.organisationId
+                      )}`}
+                      className={buttonVariants({ variant: "outline", size: "compact" })}
+                    >
+                      Manage Collection Centres
+                    </Link>
+                    <Link
+                      href={`/ngo/shelters?orgId=${encodeURIComponent(
+                        latest.organisationId
+                      )}`}
+                      className={buttonVariants({ variant: "outline", size: "compact" })}
+                    >
+                      Manage Shelters
+                    </Link>
+                  </div>
                 </AlertBanner>
               ) : (
                 <AlertBanner tone="error" title={`Status: ${latest.status}`}>

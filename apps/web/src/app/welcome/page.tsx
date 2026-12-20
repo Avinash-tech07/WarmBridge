@@ -31,18 +31,22 @@ import {
   clearSession,
   resolveMembershipTarget
 } from "@/lib/session";
+import {
+  formatRoleDisplayName,
+  resolveEffectiveAccountCapabilities
+} from "@/lib/effective-role";
 
 export default function WelcomePage() {
   const router = useRouter();
   const sessionState = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(sessionState.memberships);
 
-  const activeMemberships = (sessionState.memberships ?? []).filter(
-    (m) => m.status === "ACTIVE"
+  const isSuperAdmin = caps.activeSpecializedRoles.includes("SUPER_ADMIN");
+  const activeNgoAdmins = caps.activeSpecializedMemberships.filter(
+    (m) => m.role === "NGO_ADMIN"
   );
-  const isSuperAdmin = activeMemberships.some((m) => m.role === "SUPER_ADMIN");
-  const activeNgoAdmins = activeMemberships.filter((m) => m.role === "NGO_ADMIN");
-  const hasOperationalRole = activeMemberships.some(
-    (m) => m.role !== "DONOR" && m.role !== "APPLICANT"
+  const activeOperationalOthers = caps.activeSpecializedMemberships.filter(
+    (m) => m.role !== "SUPER_ADMIN" && m.role !== "NGO_ADMIN"
   );
 
   async function handleSignOut() {
@@ -72,12 +76,24 @@ export default function WelcomePage() {
                 label="Email Verified"
               />
             ) : null}
-            <Link
-              href="/workspaces"
-              className={buttonVariants({ variant: "outline", size: "compact" })}
-            >
-              <span>Workspaces</span>
-            </Link>
+            {sessionState.status === "authenticated" &&
+            (caps.isMultiSpecializedRole || !caps.hasSpecializedRole) ? (
+              <Link
+                href="/workspaces"
+                className={buttonVariants({ variant: "outline", size: "compact" })}
+              >
+                <span>Workspaces</span>
+              </Link>
+            ) : null}
+            {sessionState.status === "authenticated" &&
+            caps.hasSpecializedRole ? (
+              <Link
+                href={caps.defaultWorkspaceHref}
+                className={buttonVariants({ variant: "default", size: "compact" })}
+              >
+                <span>Open Workspace</span>
+              </Link>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -150,10 +166,12 @@ export default function WelcomePage() {
                 </strong>
                 .{" "}
                 {isSuperAdmin
-                  ? "Your Super Admin platform authority is active. Use the governance panel below or Switch Workspace for other roles."
+                  ? "Your Super Admin platform authority is active. Use the governance panel below to review applications and platform audit logs."
                   : activeNgoAdmins.length > 0
-                    ? "Your approved NGO Admin workspace is active. Use the NGO panel below to manage centres and operations, or switch to Personal Donor mode anytime."
-                    : "Your identity is active with default Donor permissions."}
+                    ? "Your approved NGO Admin workspace is active. Manage your NGO's centres, shelters, volunteers, and blanket operations below."
+                    : caps.hasSpecializedRole
+                      ? `Your active ${caps.activeSpecializedRoles.map(formatRoleDisplayName).join(", ")} role is ready. Open your assigned workspace below.`
+                      : "Your identity is active with default Donor permissions."}
               </p>
             </div>
 
@@ -181,9 +199,9 @@ export default function WelcomePage() {
                   <StatusPill tone="success" label="NGO_ADMIN ACTIVE" />
                 </div>
                 <p className="text-body-md text-light-on-surface-muted">
-                  Manage your NGO&apos;s collection centres, shelters, volunteers,
-                  blanket inventory, shelter allocations, and financial ledger
-                  separately from personal Donor activities.
+                  Manage your NGO&apos;s multiple collection centres, private
+                  shelters, volunteers, blanket inventory, shelter allocations,
+                  and financial oversight from your organisation dashboard.
                 </p>
                 <div className="flex flex-wrap gap-wb-sm pt-wb-xs">
                   {activeNgoAdmins.map((ngo) => (
@@ -201,14 +219,22 @@ export default function WelcomePage() {
                       >
                         <span>Manage Collection Centres</span>
                       </Link>
+                      <Link
+                        href={`/ngo/shelters?orgId=${encodeURIComponent(ngo.organisationId)}`}
+                        className={buttonVariants({ variant: "outline", size: "action" })}
+                      >
+                        <span>Manage Shelters</span>
+                      </Link>
                     </React.Fragment>
                   ))}
-                  <Link
-                    href="/workspaces"
-                    className={buttonVariants({ variant: "outline", size: "action" })}
-                  >
-                    <span>Switch Workspace</span>
-                  </Link>
+                  {caps.isMultiSpecializedRole ? (
+                    <Link
+                      href="/workspaces"
+                      className={buttonVariants({ variant: "outline", size: "action" })}
+                    >
+                      <span>Switch Workspace</span>
+                    </Link>
+                  ) : null}
                 </div>
               </Card>
             ) : null}
@@ -271,14 +297,58 @@ export default function WelcomePage() {
               </Card>
             ) : null}
 
+            {activeOperationalOthers.length > 0 ? (
+              <Card
+                padding="feature"
+                elevation="default"
+                spacing="tight"
+                className="border-primary-blue bg-light-surface"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-wb-sm">
+                  <div>
+                    <span className="text-label-sm uppercase tracking-wider text-primary-blue">
+                      Assigned Operational Workspace
+                    </span>
+                    <h2 className="text-headline-md text-light-on-surface">
+                      {activeOperationalOthers
+                        .map((m) => formatRoleDisplayName(m.role))
+                        .join(" • ")}
+                    </h2>
+                  </div>
+                  <StatusPill tone="success" label="ACTIVE ROLE" />
+                </div>
+                <div className="flex flex-wrap gap-wb-sm pt-wb-xs">
+                  {activeOperationalOthers.map((m) => (
+                    <Link
+                      key={m.membershipId}
+                      href={resolveMembershipTarget(
+                        m.role,
+                        m.organisationId,
+                        m.scopeId
+                      )}
+                      className={buttonVariants({
+                        variant: "default",
+                        size: "action"
+                      })}
+                    >
+                      <span>
+                        Open {formatRoleDisplayName(m.role)} Workspace
+                      </span>
+                      <ArrowRight size={ICON_SIZES.ui} aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              </Card>
+            ) : null}
+
             <AlertBanner
               tone="info"
               icon={ShieldAlert}
               title="Role governance enforced on backend"
             >
-              Creating an account signs you up as a regular user only. Volunteer
-              access requires partner NGO approval, and NGO workspaces require
-              submitting an NGO application plus Super Admin platform verification.
+              {caps.hasSpecializedRole
+                ? "Specialized role accounts operate strictly within their verified operational permissions."
+                : "Creating an account signs you up as a regular Donor. Volunteer access requires partner NGO approval, and NGO workspaces require Super Admin verification."}
             </AlertBanner>
 
             <Card padding="standard" elevation="default" spacing="tight">
@@ -293,14 +363,14 @@ export default function WelcomePage() {
                   {activeNgoAdmins.length > 0 ? (
                     <StatusPill tone="success" label="Approved Role: NGO_ADMIN" />
                   ) : null}
-                  <StatusPill
-                    tone="primary"
-                    label={
-                      hasOperationalRole
-                        ? "Personal Donor Mode Available"
-                        : "Default Context: DONOR"
-                    }
-                  />
+                  {!caps.hasSpecializedRole ? (
+                    <StatusPill tone="primary" label="Effective Role: DONOR" />
+                  ) : (
+                    <StatusPill
+                      tone="info"
+                      label={`Effective Role: ${caps.effectiveAccountRole}`}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -353,19 +423,20 @@ export default function WelcomePage() {
               )}
             </Card>
 
-            <div className="flex flex-col gap-wb-sm">
-              <h2 className="text-headline-md text-light-on-surface">
-                {hasOperationalRole
-                  ? "Personal Donor & New Onboarding Actions"
-                  : "Choose Your WarmBridge Path"}
-              </h2>
-              <p className="text-body-sm text-light-on-surface-muted">
-                Personal Donor pledges and payments remain strictly separated
-                from NGO Admin and Super Admin governance workspaces.
-              </p>
-            </div>
+            {!caps.hasSpecializedRole ? (
+              <>
+                <div className="flex flex-col gap-wb-sm">
+                  <h2 className="text-headline-md text-light-on-surface">
+                    Choose Your WarmBridge Path
+                  </h2>
+                  <p className="text-body-sm text-light-on-surface-muted">
+                    Use your personal Donor account to donate blankets or funds,
+                    apply to become a volunteer, or submit your first NGO
+                    application.
+                  </p>
+                </div>
 
-            <div className="grid grid-cols-1 gap-wb-lg lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-wb-lg lg:grid-cols-3">
               <Card
                 padding="feature"
                 elevation="default"
@@ -490,7 +561,9 @@ export default function WelcomePage() {
                   </Link>
                 </div>
               </Card>
-            </div>
+                </div>
+              </>
+            ) : null}
           </>
         ) : null}
       </main>

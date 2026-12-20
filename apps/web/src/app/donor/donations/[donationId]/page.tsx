@@ -10,6 +10,7 @@ import {
   ShieldAlert
 } from "lucide-react";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
+import { DonorOnlyRouteGuard } from "@/components/auth/donor-only-gate";
 import {
   DonationStatusPill,
   DonorSidebar
@@ -28,11 +29,13 @@ import {
   fetchDonationDetail,
   type DonationRecord
 } from "@/lib/donations-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 
 function DonorDonationDetailContent() {
   const params = useParams<{ donationId: string }>();
   const donationId = params?.donationId ?? "";
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
 
   const [donation, setDonation] = React.useState<DonationRecord | null>(null);
   const [loaded, setLoaded] = React.useState(false);
@@ -43,7 +46,8 @@ function DonorDonationDetailContent() {
     if (
       session.status !== "authenticated" ||
       !session.accessToken ||
-      !donationId
+      !donationId ||
+      caps.hasSpecializedRole
     ) {
       return;
     }
@@ -71,7 +75,7 @@ function DonorDonationDetailContent() {
     return () => {
       active = false;
     };
-  }, [session.status, session.accessToken, donationId]);
+  }, [session.status, session.accessToken, donationId, caps.hasSpecializedRole]);
 
   async function handleCancel() {
     if (!session.accessToken || !donation) return;
@@ -96,6 +100,18 @@ function DonorDonationDetailContent() {
   const loading = session.status === "authenticated" && !loaded;
   const nav = DonorSidebar({ activeRoute: "history" });
 
+  if (session.status !== "authenticated" || caps.hasSpecializedRole) {
+    return (
+      <DonorOnlyRouteGuard
+        session={session}
+        actionTitle="Personal Donation Detail Restricted"
+        actionDescription="Personal pledge details and cancellation are restricted to Donor accounts."
+      >
+        {null}
+      </DonorOnlyRouteGuard>
+    );
+  }
+
   return (
     <DashboardShell
       sidebar={nav.sidebar}
@@ -115,7 +131,7 @@ function DonorDonationDetailContent() {
           </Link>
         </div>
 
-        {session.status === "loading" || loading ? (
+        {loading ? (
           <Card padding="feature" className="flex items-center gap-wb-md">
             <Loader2
               size={ICON_SIZES.header}

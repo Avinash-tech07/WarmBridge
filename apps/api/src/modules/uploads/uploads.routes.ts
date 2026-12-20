@@ -11,6 +11,7 @@ import {
   type AuthenticatedRequest
 } from "../../middleware/auth.js";
 import { AppError } from "../../middleware/errorHandler.js";
+import { requireEffectiveDonorAccount } from "../../middleware/effectiveRole.js";
 import type {
   MembershipRepository,
   UploadRepository
@@ -38,6 +39,10 @@ export function createUploadsRouter(deps: {
   router.post(
     "/uploads/presign",
     requireAuth(deps.verifier),
+    requireEffectiveDonorAccount(
+      deps.membershipRepo,
+      "upload NGO registration evidence"
+    ),
     async (req, res, next) => {
       try {
         const auth = (req as AuthenticatedRequest).auth;

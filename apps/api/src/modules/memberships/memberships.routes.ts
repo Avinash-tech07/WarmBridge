@@ -17,6 +17,7 @@ import {
   type AuthenticatedRequest
 } from "../../middleware/auth.js";
 import { AppError } from "../../middleware/errorHandler.js";
+import { assertEffectiveDonorAccount } from "../../middleware/effectiveRole.js";
 import {
   requireMembership,
   type RbacRequest
@@ -402,6 +403,36 @@ export function createMembershipsRouter(deps: {
         if (!invitation) {
           throw new AppError(404, "NOT_FOUND", "Invitation token is invalid.");
         }
+        if (invitation.status !== "INVITED") {
+          throw new AppError(
+            409,
+            "CONFLICT",
+            "Invitation has already been accepted or revoked."
+          );
+        }
+        if (Date.parse(invitation.expiresAt) <= Date.now()) {
+          throw new AppError(
+            400,
+            "VALIDATION_ERROR",
+            "Invitation has expired."
+          );
+        }
+        if (
+          invitation.email.trim().toLowerCase() !==
+          cognitoUser.email.trim().toLowerCase()
+        ) {
+          throw new AppError(
+            403,
+            "FORBIDDEN",
+            "Verified account email does not match this invitation."
+          );
+        }
+
+        await assertEffectiveDonorAccount(
+          deps.membershipRepo,
+          auth.userId,
+          "accept a new role onboarding invitation"
+        );
 
         const org = await deps.organisationRepo.getById(
           invitation.organisationId

@@ -1,8 +1,26 @@
+"use client";
+
 import Link from "next/link";
+import { useOptionalAuthSession } from "@/components/auth/auth-session-provider";
 import { PublicPageContainer } from "@/components/layout/containers";
 import { WarmBridgeLogoMark } from "@/components/layout/public-header";
+import {
+  formatRoleDisplayName,
+  resolveEffectiveAccountCapabilities
+} from "@/lib/effective-role";
 
 export function PublicFooter() {
+  const sharedAuth = useOptionalAuthSession();
+  const status = sharedAuth?.state.status ?? "unauthenticated";
+  const caps = resolveEffectiveAccountCapabilities(
+    sharedAuth?.state.status === "authenticated"
+      ? sharedAuth.state.memberships
+      : []
+  );
+  const showDonorParticipate =
+    status !== "loading" &&
+    !(status === "authenticated" && caps.hasSpecializedRole);
+
   return (
     <footer className="bg-deep-berry py-wb-2xl text-on-deep-berry lg:py-wb-3xl">
       <PublicPageContainer className="flex flex-col gap-wb-xl">
@@ -60,41 +78,71 @@ export function PublicFooter() {
           </div>
 
           <div className="flex flex-col gap-wb-md lg:col-span-3">
-            <h3 className="text-title-md text-on-deep-berry">Participate</h3>
-            <ul className="flex flex-col gap-wb-sm">
-              <li>
-                <Link
-                  href="/donor/pledge"
-                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
-                >
-                  Donate Blankets
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/volunteer/apply"
-                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
-                >
-                  Become a Volunteer
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/ngo/apply"
-                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
-                >
-                  Register Your NGO
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/donor/donate-money"
-                  className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
-                >
-                  Donate Money (Test Mode)
-                </Link>
-              </li>
-            </ul>
+            <h3 className="text-title-md text-on-deep-berry">
+              {status === "authenticated" && caps.hasSpecializedRole
+                ? "Active Workspace"
+                : "Participate"}
+            </h3>
+            {status === "loading" ? (
+              <p className="text-body-sm text-berry-tint">
+                Checking role navigation...
+              </p>
+            ) : showDonorParticipate ? (
+              <ul className="flex flex-col gap-wb-sm">
+                <li>
+                  <Link
+                    href="/donor/pledge"
+                    className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                  >
+                    Donate Blankets
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/volunteer/apply"
+                    className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                  >
+                    Become a Volunteer
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/ngo/apply"
+                    className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                  >
+                    Register Your NGO
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/donor/donate-money"
+                    className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                  >
+                    Donate Money (Test Mode)
+                  </Link>
+                </li>
+              </ul>
+            ) : (
+              <ul className="flex flex-col gap-wb-sm">
+                <li>
+                  <Link
+                    href={caps.defaultWorkspaceHref}
+                    className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                  >
+                    Open {formatRoleDisplayName(caps.effectiveAccountRole)}{" "}
+                    Workspace
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/centres"
+                    className="rounded-sm text-body-sm text-berry-tint transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                  >
+                    Centres Directory
+                  </Link>
+                </li>
+              </ul>
+            )}
           </div>
 
           <div className="flex flex-col gap-wb-md lg:col-span-3">
@@ -102,22 +150,26 @@ export function PublicFooter() {
               Account &amp; Scope
             </h3>
             <ul className="flex flex-col gap-wb-sm text-body-sm text-berry-tint">
-              <li>
-                <Link
-                  href="/login"
-                  className="rounded-sm transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
-                >
-                  Sign In
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/register"
-                  className="rounded-sm transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
-                >
-                  Create Account
-                </Link>
-              </li>
+              {status !== "authenticated" && status !== "loading" ? (
+                <>
+                  <li>
+                    <Link
+                      href="/login"
+                      className="rounded-sm transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                    >
+                      Sign In
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/register"
+                      className="rounded-sm transition-colors duration-150 ease-out hover:text-on-deep-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-amber"
+                    >
+                      Create Account
+                    </Link>
+                  </li>
+                </>
+              ) : null}
               <li>Primary MVP Category: Blankets</li>
               <li>Private Shelter Details Protected</li>
               <li className="text-warm-amber">

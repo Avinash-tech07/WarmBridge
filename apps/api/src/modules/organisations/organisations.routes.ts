@@ -23,6 +23,10 @@ import {
   type AuthenticatedRequest
 } from "../../middleware/auth.js";
 import { AppError } from "../../middleware/errorHandler.js";
+import {
+  loadEffectiveAccountCapabilities,
+  requireEffectiveDonorAccount
+} from "../../middleware/effectiveRole.js";
 import { requireMembership, requirePlatformRole } from "../../middleware/rbac.js";
 import type {
   CentreRepository,
@@ -288,6 +292,10 @@ export function createOrganisationsRouter(deps: {
   router.post(
     "/organisations/applications",
     requireAuth(deps.verifier),
+    requireEffectiveDonorAccount(
+      deps.membershipRepo,
+      "submit a personal NGO registration application"
+    ),
     async (req, res, next) => {
       try {
         const auth = (req as AuthenticatedRequest).auth;
@@ -482,6 +490,10 @@ export function createOrganisationsRouter(deps: {
   router.post(
     "/organisations/:orgId/resubmit",
     requireAuth(deps.verifier),
+    requireEffectiveDonorAccount(
+      deps.membershipRepo,
+      "resubmit a personal NGO registration application"
+    ),
     async (req, res, next) => {
       try {
         const auth = (req as AuthenticatedRequest).auth;
@@ -717,6 +729,20 @@ export function createOrganisationsRouter(deps: {
             "FORBIDDEN",
             "Applicants cannot review or approve their own organisation."
           );
+        }
+
+        if (decision === "APPROVE") {
+          const applicantCaps = await loadEffectiveAccountCapabilities(
+            deps.membershipRepo,
+            existing.createdBy
+          );
+          if (applicantCaps.hasSpecializedRole) {
+            throw new AppError(
+              409,
+              "CONFLICT",
+              `Applicant already holds an active specialized role (${applicantCaps.activeSpecializedRoles.join(", ")}) and cannot be granted a second operational role.`
+            );
+          }
         }
 
         const nowIso = new Date().toISOString();

@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ApiError, assertAccessTokenJwt, fetchMyMemberships, syncUserProfile, type MembershipSummary } from "../src/lib/api-client";
 import {
-  ApiError,
-  assertAccessTokenJwt,
-  fetchMyMemberships,
-  syncUserProfile
-} from "../src/lib/api-client";
+  formatRoleDisplayName,
+  resolveEffectiveAccountCapabilities
+} from "../src/lib/effective-role";
 import {
   AmazonCognitoAuthAdapter,
   AuthServiceError,
@@ -682,4 +681,112 @@ test("restoreAndSyncSession preserves Cognito session if refreshSession fails wi
     assert.equal(res.code, "NETWORK_ERROR");
   }
   assert.equal(signOutCalled, 0);
+});
+
+test("resolveEffectiveAccountCapabilities enforces 6-role permissions, overrides legacy DONOR fallback, and ignores non-ACTIVE specialized roles", () => {
+  const mk = (
+    role: MembershipSummary["role"],
+    status: MembershipSummary["status"] = "ACTIVE",
+    organisationId = "org_1",
+    scopeType: MembershipSummary["scopeType"] = "ORGANISATION",
+    scopeId = "ORGANISATION"
+  ): MembershipSummary => ({
+    membershipId: `mem_${role}_${status}`,
+    organisationId,
+    userId: "user-cap",
+    role,
+    scopeType,
+    scopeId,
+    status,
+    createdAt: "2026-12-20T00:00:00.000Z",
+    updatedAt: "2026-12-20T00:00:00.000Z"
+  });
+
+  // 1. Default user / non-ACTIVE specialized memberships => DONOR with full personal capabilities
+  const donorCaps = resolveEffectiveAccountCapabilities([
+    mk("DONOR", "ACTIVE"),
+    mk("NGO_ADMIN", "REVOKED"),
+    mk("VOLUNTEER", "PENDING"),
+    mk("CENTRE_MANAGER", "SUSPENDED", "org_1", "CENTRE", "centre_1")
+  ]);
+  assert.equal(donorCaps.effectiveAccountRole, "DONOR");
+  assert.equal(donorCaps.hasSpecializedRole, false);
+  assert.equal(donorCaps.canDonateMoney, true);
+  assert.equal(donorCaps.canDonateBlankets, true);
+  assert.equal(donorCaps.canViewPersonalDonations, true);
+  assert.equal(donorCaps.canApplyAsVolunteer, true);
+  assert.equal(donorCaps.canRegisterNgo, true);
+  assert.equal(donorCaps.canAcceptRoleInvitation, true);
+  assert.equal(donorCaps.defaultWorkspaceHref, "/welcome");
+  assert.equal(formatRoleDisplayName(donorCaps.effectiveAccountRole), "Donor");
+
+  // 2. All 5 ACTIVE specialized roles strictly block personal Donor & onboarding capabilities
+  const specializedCases: Array<{
+    memberships: MembershipSummary[];
+    expectedRole: MembershipSummary["role"];
+    expectedHref: string;
+  }> = [
+    {
+      memberships: [mk("SUPER_ADMIN", "ACTIVE", "PLATFORM", "PLATFORM", "PLATFORM")],
+      expectedRole: "SUPER_ADMIN",
+      expectedHref: "/admin"
+    },
+    {
+      memberships: [mk("NGO_ADMIN", "ACTIVE", "org_hope")],
+      expectedRole: "NGO_ADMIN",
+      expectedHref: "/ngo/overview?orgId=org_hope"
+    },
+    {
+      memberships: [
+        mk("CENTRE_MANAGER", "ACTIVE", "org_hope", "CENTRE", "centre_9")
+      ],
+      expectedRole: "CENTRE_MANAGER",
+      expectedHref: "/centre?orgId=org_hope&centreId=centre_9"
+    },
+    {
+      memberships: [
+        mk("SHELTER_MANAGER", "ACTIVE", "org_hope", "SHELTER", "shelter_4")
+      ],
+      expectedRole: "SHELTER_MANAGER",
+      expectedHref: "/shelter?orgId=org_hope&shelterId=shelter_4"
+    },
+    {
+      memberships: [mk("VOLUNTEER", "ACTIVE", "org_hope")],
+      expectedRole: "VOLUNTEER",
+      expectedHref: "/volunteer?orgId=org_hope"
+    },
+    // Legacy DONOR + ACTIVE NGO_ADMIN coexistence MUST resolve to NGO_ADMIN and disable DONOR actions
+    {
+      memberships: [
+        mk("DONOR", "ACTIVE", "org_hope"),
+        mk("NGO_ADMIN", "ACTIVE", "org_hope")
+      ],
+      expectedRole: "NGO_ADMIN",
+      expectedHref: "/ngo/overview?orgId=org_hope"
+    }
+  ];
+
+  for (const c of specializedCases) {
+    const caps = resolveEffectiveAccountCapabilities(c.memberships);
+    assert.equal(caps.effectiveAccountRole, c.expectedRole);
+    assert.equal(caps.hasSpecializedRole, true);
+    assert.equal(caps.canDonateMoney, false);
+    assert.equal(caps.canDonateBlankets, false);
+    assert.equal(caps.canViewPersonalDonations, false);
+    assert.equal(caps.canApplyAsVolunteer, false);
+    assert.equal(caps.canRegisterNgo, false);
+    assert.equal(caps.canAcceptRoleInvitation, false);
+    assert.equal(caps.defaultWorkspaceHref, c.expectedHref);
+    assert.equal(resolveDefaultPostLoginRoute(c.memberships), c.expectedHref);
+  }
+
+  // 3. Multi-specialized role user goes to /workspaces and keeps specialized restriction
+  const multiCaps = resolveEffectiveAccountCapabilities([
+    mk("NGO_ADMIN", "ACTIVE", "org_hope"),
+    mk("VOLUNTEER", "ACTIVE", "org_hope")
+  ]);
+  assert.equal(multiCaps.isMultiSpecializedRole, true);
+  assert.equal(multiCaps.effectiveAccountRole, "NGO_ADMIN");
+  assert.equal(multiCaps.defaultWorkspaceHref, "/workspaces");
+  assert.equal(multiCaps.canDonateBlankets, false);
 });

@@ -1,29 +1,28 @@
-import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
   HeartHandshake,
   Info,
   Layers,
-  PackagePlus,
-  ShieldCheck,
-  Truck
+  ShieldCheck
 } from "lucide-react";
 import { ApiConnectivityStatus } from "@/components/landing/api-connectivity-status";
 import { HeroLogisticsSvg } from "@/components/landing/hero-logistics-svg";
 import {
   impactMetrics,
-  roleActionCards,
   trustPillars,
   workflowSteps
 } from "@/components/landing/landing-data";
+import {
+  PublicHeroActions,
+  PublicRoleParticipationSection
+} from "@/components/landing/role-aware-public-ctas";
 import {
   PublicPageContainer,
   PublicSection
 } from "@/components/layout/containers";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicHeader } from "@/components/layout/public-header";
-import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
 import { StatusPill } from "@/components/shared/status-pill";
 import { buttonVariants } from "@/components/ui/button";
@@ -107,47 +106,7 @@ export default function LandingPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-col gap-wb-md sm:flex-row sm:flex-wrap sm:items-center">
-                  <Link
-                    href="/donor/pledge"
-                    className={cn(
-                      buttonVariants({ variant: "default", size: "hero" }),
-                      "w-full gap-wb-sm sm:w-auto"
-                    )}
-                  >
-                    <PackagePlus size={ICON_SIZES.header} aria-hidden="true" />
-                    <span>Donate Blankets</span>
-                  </Link>
-                  <Link
-                    href="/volunteer/apply"
-                    className={cn(
-                      buttonVariants({ variant: "secondary", size: "hero" }),
-                      "w-full gap-wb-sm sm:w-auto"
-                    )}
-                  >
-                    <Truck size={ICON_SIZES.header} aria-hidden="true" />
-                    <span>Volunteer Delivery</span>
-                  </Link>
-                </div>
-
-                <p className="text-body-sm text-light-on-surface-muted">
-                  Ready to participate?{" "}
-                  <Link
-                    href="/register"
-                    className="font-medium text-primary-blue underline underline-offset-2"
-                  >
-                    Create an account
-                  </Link>{" "}
-                  or{" "}
-                  <Link
-                    href="/login"
-                    className="font-medium text-primary-blue underline underline-offset-2"
-                  >
-                    sign in
-                  </Link>
-                  . NGO onboarding, volunteer applications, and physical blanket
-                  pledges are built and require a configured live backend.
-                </p>
+                <PublicHeroActions />
               </div>
 
               <div className="lg:col-span-6">
@@ -319,103 +278,7 @@ export default function LandingPage() {
                 </p>
               </div>
 
-              <AlertBanner
-                tone="info"
-                icon={Info}
-                title="Workflows Implemented Locally — Live Operations Require Configured AWS Backend"
-              >
-                <Link
-                  href="/register"
-                  className="font-semibold underline underline-offset-2"
-                >
-                  Account registration
-                </Link>
-                ,{" "}
-                <Link
-                  href="/donor/pledge"
-                  className="font-semibold underline underline-offset-2"
-                >
-                  blanket pledges
-                </Link>
-                ,{" "}
-                <Link
-                  href="/ngo/apply"
-                  className="font-semibold underline underline-offset-2"
-                >
-                  NGO applications
-                </Link>
-                , and{" "}
-                <Link
-                  href="/donor/donate-money"
-                  className="font-semibold underline underline-offset-2"
-                >
-                  Razorpay Test Mode donations
-                </Link>{" "}
-                are implemented and tested offline. Live authenticated actions
-                and checkout require AWS Cognito, API Gateway, DynamoDB, and
-                test payment configuration.
-              </AlertBanner>
-
-              <div className="grid grid-cols-1 gap-wb-base md:grid-cols-2 lg:grid-cols-4 lg:gap-wb-lg">
-                {roleActionCards.map((card) => {
-                  const Icon = card.icon;
-                  return (
-                    <Card
-                      key={card.id}
-                      id={card.id}
-                      padding="standard"
-                      elevation="default"
-                      spacing="relaxed"
-                      className="scroll-mt-24 justify-between"
-                    >
-                      <div className="flex flex-col gap-wb-base">
-                        <div className="flex items-center justify-between gap-wb-sm">
-                          <div
-                            className={cn(
-                              "flex h-11 w-11 items-center justify-center rounded-md",
-                              card.iconBoxClass
-                            )}
-                          >
-                            <Icon size={ICON_SIZES.feature} aria-hidden="true" />
-                          </div>
-                          <StatusPill tone="primary" label="Active Flow" />
-                        </div>
-
-                        <div className="flex flex-col gap-wb-sm">
-                          <h3 className="text-title-lg text-light-on-surface">
-                            {card.title}
-                          </h3>
-                          <p className="text-body-sm text-light-on-surface-muted">
-                            {card.description}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col gap-wb-sm border-t border-light-border pt-wb-base">
-                        <span className="text-label-sm text-light-on-surface-muted">
-                          {card.readinessNote}
-                        </span>
-                        <Link
-                          href={card.ctaHref}
-                          className={cn(
-                            buttonVariants({
-                              variant: card.ctaVariant,
-                              size: "action"
-                            }),
-                            "w-full justify-between"
-                          )}
-                        >
-                          <span>{card.ctaLabel}</span>
-                          <ArrowRight
-                            size={ICON_SIZES.ui}
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
+              <PublicRoleParticipationSection />
             </div>
           </PublicPageContainer>
         </PublicSection>

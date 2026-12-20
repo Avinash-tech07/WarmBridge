@@ -11,6 +11,7 @@ import {
   ShieldCheck
 } from "lucide-react";
 import { AuthCenteredLayout } from "@/components/auth/auth-shell";
+import { DonorOnlyRouteGuard } from "@/components/auth/donor-only-gate";
 import { useAuthenticatedSession } from "@/components/auth/session-header";
 import { AlertBanner } from "@/components/shared/alert-banner";
 import { ICON_SIZES } from "@/components/shared/icon";
@@ -24,10 +25,12 @@ import {
 } from "@/components/ui/input";
 import { ApiError, type MembershipSummary } from "@/lib/api-client";
 import { acceptInvitation } from "@/lib/onboarding-api";
+import { resolveEffectiveAccountCapabilities } from "@/lib/effective-role";
 import { cn } from "@/lib/utils";
 
 function AcceptInvitationContent() {
   const session = useAuthenticatedSession();
+  const caps = resolveEffectiveAccountCapabilities(session.memberships);
   const searchParams = useSearchParams();
   const initialToken = searchParams.get("token") ?? "";
 
@@ -66,6 +69,21 @@ function AcceptInvitationContent() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (
+    !acceptedMembership &&
+    (session.status !== "authenticated" || caps.hasSpecializedRole)
+  ) {
+    return (
+      <DonorOnlyRouteGuard
+        session={session}
+        actionTitle="Role Invitation Acceptance Restricted"
+        actionDescription="New role onboarding invitations can only be accepted by personal Donor accounts without an active specialized membership."
+      >
+        {null}
+      </DonorOnlyRouteGuard>
+    );
   }
 
   return (

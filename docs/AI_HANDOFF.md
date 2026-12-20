@@ -1,8 +1,33 @@
 # AI HANDOFF - WarmBridge
-Updated: 19 Dec 2026 ~21:17 IST; Agent: Antigravity; Phase/task: WB-DELIVERY-OTP-REDESIGN; status: LOCAL IMPLEMENTATION COMPLETE (awaiting human review before commit/push and manual SAM backend deploy).
+Updated: 20 Dec 2026 ~13:45 IST; Agent: Antigravity; Phase/task: WB-ROLE-RBAC-UX-01 (Improvement 01/11); status: LOCAL COMMIT COMPLETE (awaiting human review before push, manual SAM backend deploy, and Vercel rollout).
 
 ## Goal / acceptance
-Redesign delivery verification from Volunteer-issued/Shelter-verified OTP to **Recipient-Owned OTP** (`Assigned Volunteer requests OTP` → `Destination Shelter Manager verifies blankets & generates 6-digit OTP` → `Shelter shares OTP directly` → `Assigned Volunteer enters OTP & atomically completes delivery`) while preserving DynamoDB single-table invariants, `/warmbridge/production/otp-hmac-secret`, Cognito RBAC, and Razorpay ledger isolation.
+Eliminate role confusion and authorization loopholes across all six WarmBridge roles (`DONOR`, `SUPER_ADMIN`, `NGO_ADMIN`, `CENTRE_MANAGER`, `SHELTER_MANAGER`, `VOLUNTEER`) by enforcing centralized `effectiveAccountRole` capability resolution (active specialized roles override default/legacy `DONOR` fallback) and atomic **One-NGO-Per-Account** ownership (`USER#<userId>` / `ORG_OWNERSHIP`) across frontend UI, backend Express API, and DynamoDB repositories, while preserving multi-centre and multi-shelter management within one approved NGO.
+
+## Summary of Fixes (`WB-ROLE-RBAC-UX-01`)
+- **Backend (`apps/api`):**
+  - Created `apps/api/src/middleware/effectiveRole.ts` (`resolveEffectiveAccountCapabilities`, `loadEffectiveAccountCapabilities`, `assertEffectiveDonorAccount`, `requireEffectiveDonorAccount` returning `403 FORBIDDEN`, never `401`).
+  - Added `orgCreatorOwnershipKey(userId)` (`PK: USER#<userId>`, `SK: ORG_OWNERSHIP`) in `apps/api/src/lib/dynamodbKeys.ts` and atomic lock enforcement in `dynamodb.repositories.ts` and `inMemory.repositories.ts` (`PENDING_REVIEW | NEEDS_INFO | APPROVED | SUSPENDED` blocked `409`; `REJECTED` unlocks fresh re-application; `NEEDS_INFO` permits own resubmit).
+  - Enforced `effectiveRole` on `donations.routes.ts`, `payments.routes.ts`, `uploads.routes.ts`, `organisations.routes.ts`, `volunteers.routes.ts` (+ cross-org duplicate check + review-approval `409` if applicant became specialized), and `memberships.routes.ts` (`403` on new invitation acceptance for active specialized users, preserving `409` on token replay). Preserved multi-centre and multi-shelter creation inside an approved NGO.
+- **Frontend (`apps/web`):**
+  - Added `apps/web/src/lib/effective-role.ts`, delegated `session.ts` routing to it, added `DonorOnlyRouteGuard` & `SpecializedRoleRestrictedCard` (`components/auth/donor-only-gate.tsx`), guarded all 6 `/donor/*` routes + `/ngo/apply`, `/ngo/application`, `/volunteer/apply`, `/volunteer/status`, and `/invitations/accept`, removed the active volunteer "Apply to Volunteer with Another NGO" card on `/volunteer`, and added role-aware landing/header/footer/welcome/workspaces/centres components (`role-aware-public-ctas.tsx`, `public-footer.tsx`, `public-header.tsx`, `welcome/page.tsx`, `workspaces/page.tsx`, `centres/page.tsx`).
+- **Verification (20 Dec 2026):** `npm run typecheck` **PASS**, `npm run lint` **PASS**, `npm run test` **PASS** (`85/85`: `37/37` web incl. 6-role Chrome CDP E2E at `1440px`/`390px` + `48/48` API across `11` Vitest suites), `npm run build` **PASS** (`56` routes + API), `sam validate --lint` **PASS**, `sam build` **PASS**, `git diff --check` **PASS**.
+
+## AWS Deployment Requirement (Human Execution Required — Deploy Backend First)
+**YES — AWS Lambda redeployment via SAM is required BEFORE relying on the updated Vercel frontend**, because Express backend capability guards (`effectiveRole.ts`), cross-org volunteer duplicate checks, review-approval conflict checks, and DynamoDB `ORG_OWNERSHIP` conditional lock writes changed in `apps/api`. No CloudFormation table/GSI schema changes, Cognito changes, or SSM secret edits are needed; note any pre-existing duplicate/test NGO records created prior to `ORG_OWNERSHIP` remain untouched and legacy `DONOR` memberships are safely overridden by active specialized roles.
+1. Deploy backend first (review changeset, do not deploy blindly):
+   ```powershell
+   $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
+   sam build --template-file infra/template.yaml --build-dir .aws-sam/build
+   sam deploy --template-file .aws-sam/build/template.yaml --stack-name warmbridge-dev --region ap-south-1 --resolve-s3 --capabilities CAPABILITY_IAM --no-execute-changeset
+   ```
+2. Inspect the CloudFormation changeset (`WarmBridgeApiFunction` Lambda code update only) and execute it manually.
+3. Push the approved local commit to `origin/main` so Vercel builds the matching frontend (`https://warmbridge-weld.vercel.app/`), then verify live 6-role UAT (Confirming `SUPER_ADMIN`/`NGO_ADMIN`/`CENTRE_MANAGER`/`SHELTER_MANAGER`/`VOLUNTEER` see zero Donor/Volunteer/NGO-apply actions, `NGO_ADMIN` can still create multiple centres/shelters, and `403` never triggers logout).
+
+---
+
+## Previous Handoff Snapshot (`WB-DELIVERY-OTP-REDESIGN` — 19 Dec 2026)
+- **Goal / acceptance:** Redesign delivery verification from Volunteer-issued/Shelter-verified OTP to **Recipient-Owned OTP** (`Assigned Volunteer requests OTP` → `Destination Shelter Manager verifies blankets & generates 6-digit OTP` → `Shelter shares OTP directly` → `Assigned Volunteer enters OTP & atomically completes delivery`).
 
 ## Summary of Fixes
 - **Backend (`apps/api`):**

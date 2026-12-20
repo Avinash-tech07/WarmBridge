@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Warehouse
 } from "lucide-react";
+import { useOptionalAuthSession } from "@/components/auth/auth-session-provider";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicPageContainer } from "@/components/layout/containers";
@@ -24,10 +25,24 @@ import { StatusPill } from "@/components/shared/status-pill";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { PublicCentreSummary } from "@/lib/donations-api";
+import {
+  formatRoleDisplayName,
+  resolveEffectiveAccountCapabilities
+} from "@/lib/effective-role";
 import { publicEnv } from "@/lib/env";
 import { fetchFilteredPublicCentres } from "@/lib/platform-api";
 
 export default function PublicCentresDirectoryPage() {
+  const sharedAuth = useOptionalAuthSession();
+  const authStatus = sharedAuth?.state.status ?? "unauthenticated";
+  const caps = resolveEffectiveAccountCapabilities(
+    sharedAuth?.state.status === "authenticated"
+      ? sharedAuth.state.memberships
+      : []
+  );
+  const showDonorOnboardingCtas =
+    authStatus !== "loading" &&
+    !(authStatus === "authenticated" && caps.hasSpecializedRole);
   const apiConfigured = Boolean(publicEnv.isApiConfigured);
   const [centres, setCentres] = React.useState<PublicCentreSummary[]>([]);
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -124,25 +139,42 @@ export default function PublicCentresDirectoryPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-wb-sm">
-                <Link
-                  href="/donor/pledge"
-                  className={buttonVariants({
-                    variant: "default",
-                    size: "action"
-                  })}
-                >
-                  Donate Blankets
-                </Link>
-                <Link
-                  href="/ngo/apply"
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "action"
-                  })}
-                >
-                  <Building2 size={ICON_SIZES.ui} aria-hidden="true" />
-                  <span>Register Your NGO</span>
-                </Link>
+                {showDonorOnboardingCtas ? (
+                  <>
+                    <Link
+                      href="/donor/pledge"
+                      className={buttonVariants({
+                        variant: "default",
+                        size: "action"
+                      })}
+                    >
+                      Donate Blankets
+                    </Link>
+                    <Link
+                      href="/ngo/apply"
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "action"
+                      })}
+                    >
+                      <Building2 size={ICON_SIZES.ui} aria-hidden="true" />
+                      <span>Register Your NGO</span>
+                    </Link>
+                  </>
+                ) : authStatus === "authenticated" && caps.hasSpecializedRole ? (
+                  <Link
+                    href={caps.defaultWorkspaceHref}
+                    className={buttonVariants({
+                      variant: "default",
+                      size: "action"
+                    })}
+                  >
+                    <span>
+                      Open {formatRoleDisplayName(caps.effectiveAccountRole)}{" "}
+                      Workspace
+                    </span>
+                  </Link>
+                ) : null}
               </div>
             </div>
 
@@ -258,8 +290,12 @@ export default function PublicCentresDirectoryPage() {
                   icon={Warehouse}
                   title="No active collection centres published yet"
                   description="Approved NGOs with active collection centres appear here once live database storage is populated."
-                  actionLabel="Apply to Onboard an NGO"
-                  actionHref="/ngo/apply"
+                  actionLabel={
+                    showDonorOnboardingCtas
+                      ? "Apply to Onboard an NGO"
+                      : undefined
+                  }
+                  actionHref={showDonorOnboardingCtas ? "/ngo/apply" : undefined}
                 />
               </Card>
             ) : (
@@ -304,15 +340,19 @@ export default function PublicCentresDirectoryPage() {
                       <span className="text-label-sm text-light-on-surface-muted">
                         Blankets Accepted
                       </span>
-                      <Link
-                        href="/donor/pledge"
-                        className={buttonVariants({
-                          variant: "outline",
-                          size: "compact"
-                        })}
-                      >
-                        Pledge Blankets
-                      </Link>
+                      {showDonorOnboardingCtas ? (
+                        <Link
+                          href="/donor/pledge"
+                          className={buttonVariants({
+                            variant: "outline",
+                            size: "compact"
+                          })}
+                        >
+                          Pledge Blankets
+                        </Link>
+                      ) : (
+                        <StatusPill tone="primary" label="Verified Hub" />
+                      )}
                     </div>
                   </Card>
                 ))}

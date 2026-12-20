@@ -19,6 +19,7 @@ import {
   type AuthenticatedRequest
 } from "../../middleware/auth.js";
 import { AppError } from "../../middleware/errorHandler.js";
+import { requireEffectiveDonorAccount } from "../../middleware/effectiveRole.js";
 import {
   requireMembership,
   resolveAuthoritativeOrgMembership,
@@ -201,6 +202,10 @@ export function createDonationsRouter(deps: {
   router.post(
     "/donations/pledges",
     requireAuth(deps.verifier),
+    requireEffectiveDonorAccount(
+      deps.membershipRepo,
+      "create personal blanket pledges"
+    ),
     async (req, res, next) => {
       try {
         const auth = (req as AuthenticatedRequest).auth;
@@ -473,6 +478,10 @@ export function createDonationsRouter(deps: {
   router.post(
     "/donations/:donationId/cancel",
     requireAuth(deps.verifier),
+    requireEffectiveDonorAccount(
+      deps.membershipRepo,
+      "cancel personal blanket pledges"
+    ),
     async (req, res, next) => {
       try {
         const auth = (req as AuthenticatedRequest).auth;
